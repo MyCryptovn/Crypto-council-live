@@ -1,0 +1,399 @@
+#!/usr/bin/env python3
+"""Sổ lệnh paper + chấm điểm PnL. Chỉ dùng thư viện chuẩn, giá lấy từ Hyperliquid.
+
+  python scripts/paper_ledger.py record   # ghi quyết định của lần chạy này vào sổ
+  python scripts/paper_ledger.py score    # chốt lệnh đến hạn / chạm SL-TP + báo cáo
+"""
+import json
+import os
+import sys
+import time
+import urllib.parse
+import urllib.request
+from datetime import datetime, timezone
+
+RESULT_FILE = os.getenv("RESULT_FILE", "tradingagents-paper-results/decisions.json")
+LEDGER = os.getenv("LEDGER_FILE", "paper-ledger-hl/ledger.json")
+REPORT = os.path.join(os.path.dirname(LEDGER) or ".", "report.md")
+HORIZON_H = float(os.getenv("HORIZON_HOURS", "24"))       # giữ lệnh tối đa
+SL = float(os.getenv("STOP_LOSS_PCT", "3")) / 100          # cắt lỗ
+TP = float(os.getenv("TAKE_PROFIT_PCT", "0")) / 100        # 0 = tắt TP cứng, để reversal chốt
+FEE = float(os.getenv("FEE_PCT", "0.26"))                  # phí taker mỗi chiều (%)
+SLIP = float(os.getenv("SLIPPAGE_PCT", "0.05"))            # trượt giá mỗi chiều (%)
+COST = 2 * (FEE + SLIP) / 100                              # chi phí khứ hồi
+HL_API = "https://api.hyperliquid.xyz/info"
+HL_INTERVAL = "15m"
+
+
+def now():
+    return int(time.time())
+
+
+def hl_post(body):
+    req = urllib.request.Request(
+        HL_API,
+        data=json.dumps(body).encode("utf-8"),
+        headers={"Content-Type": "application/json",
+                 "User-Agent": "TradingAgents-Profect/paper-ledger"},
+    )
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.load(r)
+
+
+def coin_of(sym):
+    """Tên coin Hyperliquid từ BTC/USD, BTC-USD, kPEPE-USD, kPEPE/USD, xyz:CL/USD."""
+    base = sym.strip().split("/", 1)[0].split("-", 1)[0]
+    return {"XBT": "BTC", "XDG": "DOGE"}.get(base.upper(), base)
+
+# Coins bị chặn khỏi danh sách mở lệnh paper
+BLOCKED_TRADE_ASSETS = {
+    "KPEPE",
+}
+
+def is_trade_allowed(sym):
+    coin = coin_of(sym)
+    if not coin:
+        return False
+    return coin.upper() not in BLOCKED_TRADE_ASSETS
+
+
+def trade_coin(t):
+    """Luôn suy ra từ symbol, nên lệnh cũ có pair kiểu Kraken vẫn chấm đúng."""
+    return coin_of(t["symbol"])
+
+
+def book(coin):
+    """Mid và spread (phân số) từ sổ lệnh L2 Hyperliquid."""
+    d = hl_post({"type": "l2Book", "coin": coin})
+    bid = float(d["levels"][0][0]["px"])
+    ask = float(d["levels"][1][0]["px"])
+    mid = (bid + ask) / 2
+    return mid, (ask - bid) / mid
+
+
+def price(coin):
+    return book(coin)[0]
+
+
+def spread(coin):
+    return book(coin)[1]
+
+
+
+def candles(coin, since, interval=HL_INTERVAL):
+    """Nến ĐÃ ĐÓNG từ mốc since (giây), dạng [ts, o, h, l, c, v]. interval: 1m, 5m, 15m..."""
+    now_ms = int(time.time() * 1000)
+    rows = hl_post({"type": "candleSnapshot", "req": {
+        "coin": coin, "interval": interval,
+        "startTime": int(since) * 1000, "endTime": now_ms}})
+    out = []
+    for r in rows:
+        if int(r["T"]) > now_ms:      # bỏ nến đang chạy
+            continue
+        out.append([int(r["t"]) / 1000, float(r["o"]), float(r["h"]),
+                    float(r["l"]), float(r["c"]), float(r["v"])])
+    return sorted(out, key=lambda x: x[0])
+
+def price_at(coin, ts):
+    rows = candles(coin, ts - 900)
+    return rows[0][4] if rows else price(coin)
+
+
+def extract(data):
+    """Đọc decisions.json theo nhiều dạng phổ biến -> [(symbol, BUY|SELL|HOLD, raw)]."""
+    items = data
+    if isinstance(data, dict):
+        for k in ("decisions", "results", "candidates", "items"):
+            if isinstance(data.get(k), list):
+                items = data[k]
+                break
+        else:
+            items = [
+                dict(v, symbol=k) if isinstance(v, dict) else {"symbol": k, "decision": v}
+                for k, v in data.items()
+            ]
+    out = []
+    for it in items if isinstance(items, list) else []:
+        if not isinstance(it, dict):
+            continue
+        sym = next((it[k] for k in ("symbol", "ticker", "pair", "coin", "asset") if it.get(k)), None)
+        raw = str(next((it[k] for k in ("decision", "action", "rating", "signal", "final_decision")
+                        if it.get(k)), "HOLD")).upper()
+        act = "BUY" if ("BUY" in raw or "OVERWEIGHT" in raw) else \
+                        "SELL" if ("SELL" in raw or "UNDERWEIGHT" in raw) else "HOLD"
+        if sym:
+            out.append((str(sym), act, raw))
+    return out
+
+
+def load():
+    try:
+        with open(LEDGER) as f:
+            return json.load(f)
+    except Exception:
+        return {"trades": []}
+
+
+def save(led):
+    os.makedirs(os.path.dirname(LEDGER) or ".", exist_ok=True)
+    with open(LEDGER, "w") as f:
+        json.dump(led, f, indent=1)
+
+def council_exit(led, sym, act):
+    op = [t for t in led["trades"] if t["symbol"] == sym and t["status"] == "open" and t["action"] != "HOLD"]
+    if not op:
+        return False
+    t = op[0]     
+    t["council_checked_at"] = now()
+    try:
+        settle(t)
+    except Exception:
+        pass
+    if t["status"] != "open":
+        return True
+    if (t["action"], act) not in (("BUY", "SELL"), ("SELL", "BUY")):
+        return True
+    px = price(trade_coin(t))
+    d = 1 if t["action"] == "BUY" else -1
+    t.update(status="closed", exit=px, t1=now(), reason="COUNCIL",
+             pnl_pct=round((d * (px / t["entry"] - 1) - COST - t.get("spread", 0)) * 100, 3))
+    print("Hội đồng đóng lệnh:", sym, t["action"], px)
+    return True
+
+def record():
+    if not os.path.exists(RESULT_FILE):
+        print("Không thấy", RESULT_FILE)
+        return
+    with open(RESULT_FILE) as f:
+        data = json.load(f)
+    decisions = extract(data)
+    scans = {d.get("symbol"): d.get("scan", "") for d in data if isinstance(d, dict)}
+    led = load()
+    known = {t["id"] for t in led["trades"]}
+    run = os.getenv("GITHUB_RUN_ID", str(now()))
+    btc0 = price("BTC")
+    for sym, act, raw in decisions:
+        if raw == "REVIEW" or council_exit(led, sym, act):
+            continue
+        if not is_trade_allowed(sym):
+            print(f"[PAPER SKIP] Blocked asset: {sym}")
+            continue
+        tid = f"{run}-{sym}"
+        if tid in known:
+            continue
+        try:
+            coin = coin_of(sym)
+            entry, sp = book(coin)
+        except Exception as e:
+            print("Bỏ qua", sym, e)
+            continue
+        led["trades"].append({"id": tid, "symbol": sym, "pair": coin, "action": act, "raw": raw,
+                              "t0": now(), "entry": entry, "btc0": btc0, "status": "open",
+                              "spread": sp, "scan": scans.get(sym, ""),
+                              "cfg": os.getenv("CONFIG_TAG", "v1"), "src": "hyperliquid"})
+        print("Ghi:", sym, act, entry)
+    save(led)
+
+def trail_pnl(t):
+    coin = trade_coin(t)
+    end = t["t0"] + HORIZON_H * 3600
+    d = 1 if t["action"] == "BUY" else -1
+    e = t["entry"]
+    peak = e
+    exit_px = None
+    for c in candles(coin, t["t0"]):
+        ts, hi, lo = int(c[0]), float(c[2]), float(c[3])
+        if ts >= end:
+            break
+        stop = peak * (1 - d * 0.03)
+        if (d == 1 and lo <= stop) or (d == -1 and hi >= stop):
+            exit_px = stop
+            break
+        peak = max(peak, hi) if d == 1 else min(peak, lo)
+    if exit_px is None:
+        exit_px = price_at(coin, end)
+    return round((d * (exit_px / e - 1) - COST - t.get("spread", 0)) * 100, 3)
+
+def settle(t):
+    coin = trade_coin(t)
+    end = t["t0"] + HORIZON_H * 3600
+    if t["action"] == "HOLD":
+        if now() < end:
+            return
+        px = price_at(coin, end)
+        t.update(status="closed", exit=px, t1=end,
+                 move_pct=round((px / t["entry"] - 1) * 100, 3))
+        return
+    d = 1 if t["action"] == "BUY" else -1
+    e = t["entry"]
+    sl, tp = e * (1 - d * SL), e * (1 + d * TP)
+    exit_px = reason = t1 = None
+    best = 0.0
+    for c in candles(coin, t["t0"]):
+        ts, hi, lo = int(c[0]), float(c[2]), float(c[3])
+        if ts >= end:
+            break
+        fav = (hi / e - 1) if d == 1 else (1 - lo / e)
+        best = max(best, fav)
+        sl_hit = lo <= sl if d == 1 else hi >= sl
+        tp_hit = (TP > 0) and (hi >= tp if d == 1 else lo <= tp)
+        if sl_hit:
+            exit_px, reason, t1 = sl, "SL", ts
+            break
+        if tp_hit:
+            exit_px, reason, t1 = tp, "TP", ts
+            break
+    if exit_px is None:
+        if now() < end:
+            return
+        exit_px, reason, t1 = price_at(coin, end), "TIME", end
+    t.update(status="closed", exit=exit_px, t1=t1, reason=reason,
+             pnl_pct=round((d * (exit_px / e - 1) - COST - t.get("spread", 0)) * 100, 3),
+             mfe_pct=round(best * 100, 3))
+  
+def report(led):
+    T = led["trades"]
+    B = [t for t in T if t.get("base")]
+    T = [t for t in T if not t.get("base")]
+    cl = sorted([t for t in T if t["status"] == "closed" and t["action"] != "HOLD"], key=lambda t: t["t1"])
+    op = [t for t in T if t["status"] == "open" and t["action"] != "HOLD"]
+    hd = [t for t in T if t["action"] == "HOLD" and t["status"] == "closed"]
+    L = ["# Báo cáo paper trading",
+         f"Cập nhật: {datetime.now(timezone.utc):%Y-%m-%d %H:%M} UTC", "",
+         f"- Lệnh đã chốt: **{len(cl)}** | đang mở: {len(op)} | HOLD đã chấm: {len(hd)}",
+         f"- Thiết lập: giữ tối đa {HORIZON_H:g}h, SL {SL*100:g}%, TP {'tắt' if TP <= 0 else f'{TP*100:g}%'} (reversal ưu tiên), "
+         f"chi phí khứ hồi {COST*100:.2f}%"]
+    if cl:
+        p = [t["pnl_pct"] for t in cl]
+        w = [x for x in p if x > 0]
+        l = [x for x in p if x <= 0]
+        eq = peak = dd = 0.0
+        for x in p:
+            eq += x
+            peak = max(peak, eq)
+            dd = max(dd, peak - eq)
+        pf = f"{sum(w) / abs(sum(l)):.2f}" if l and sum(l) else "n/a"
+        bench = sum(t.get("bench_pct",0) for t in cl)
+        L += ["", "## Kết quả lệnh BUY/SELL",
+              f"- Win rate: **{len(w) / len(p) * 100:.1f}%** ({len(w)}/{len(p)})",
+              f"- PnL trung bình/lệnh: {sum(p) / len(p):+.3f}%",
+              f"- Tổng PnL (cộng dồn): **{sum(p):+.2f}%**",
+              f"- Profit factor: {pf}",
+              f"- Max drawdown: {dd:.2f}%",
+              f"- Benchmark (cùng hướng, cùng kỳ, theo BTC): {bench:+.2f}%  "
+              f"-> bot {'THẮNG' if sum(p) > bench else 'THUA'} benchmark"]
+        if len(cl) < 20:
+            L.append("- ⚠️ Dưới 20 lệnh: chưa đủ ý nghĩa thống kê.")
+        L += ["", "## 10 lệnh gần nhất", "| Coin | Hướng | Vào | Ra | Lý do | PnL % |", "|---|---|---|---|---|---|"]
+        for t in cl[-10:][::-1]:
+            L.append(f"| {t['symbol']} | {t['action']} | {t['entry']:.6g} | {t['exit']:.6g} | "
+                     f"{t['reason']} | {t['pnl_pct']:+.2f} |")
+        mf = [t["mfe_pct"] for t in cl if "mfe_pct" in t]
+        if mf:
+            L.append(f"- Lãi tối đa từng đạt (trung bình): {sum(mf) / len(mf):.2f}% ({len(mf)} lệnh)")
+    if hd:
+        big = [h for h in hd if abs(h["move_pct"]) >= SL * 100]
+        L += ["", "## Quyết định HOLD",
+              f"- Sau {HORIZON_H:g}h, giá biến động ≥ {SL*100:g}% ở {len(big)}/{len(hd)} lần "
+              f"(có thể đã bỏ lỡ cơ hội hoặc tránh được lỗ)",
+              f"- Biến động tuyệt đối trung bình: {sum(abs(h['move_pct']) for h in hd) / len(hd):.2f}%"]
+        up = [h for h in big if h["move_pct"] > 0]
+        down = [h for h in big if h["move_pct"] < 0]
+        L += [f"- Trong số đó: tăng ≥ {SL*100:g}% = {len(up)} lần (HOLD bỏ lỡ BUY), "
+              f"giảm ≥ {SL*100:g}% = {len(down)} lần (HOLD tránh được lỗ)",
+              f"- Biến động trung bình có dấu: {sum(h['move_pct'] for h in hd) / len(hd):+.2f}%"]
+    text = "\n".join(L) + "\n"
+    os.makedirs("paper-ledger", exist_ok=True)
+    with open(REPORT, "w") as f:
+        f.write(text)
+    summ = os.getenv("GITHUB_STEP_SUMMARY")
+    if summ:
+        with open(summ, "a") as f:
+            f.write(text)
+    print(text)
+
+def fill_trail(led):
+    for t in led["trades"]:
+        if t["status"] != "closed" or t["action"] == "HOLD" or t.get("base"):
+            continue
+        if "trail_pnl_pct" in t:
+            continue
+        if now() < t["t0"] + HORIZON_H * 3600 or now() - t["t0"] > 6 * 86400:
+            continue
+        try:
+            t["trail_pnl_pct"] = trail_pnl(t)
+        except Exception as e:
+            print("Lỗi trail", t["id"], e)
+
+
+def extra(led):
+    cl = [t for t in led["trades"] if t["status"] == "closed" and t["action"] != "HOLD" and not t.get("base")]
+    L = ["", "## Số đo phụ"]
+    sh = [t for t in cl if "rev_pnl_pct" in t]
+    if sh:
+        L.append(f"- Canh gác (chế độ bóng): {len(sh)} lệnh có tín hiệu đảo chiều. "
+                 f"Nếu đóng ngay: {sum(t['rev_pnl_pct'] for t in sh):+.2f}%, "
+                 f"thực tế: {sum(t['pnl_pct'] for t in sh):+.2f}%")
+    tr = [t for t in cl if "trail_pnl_pct" in t]
+    if tr:
+        L.append(f"- Trailing stop: {len(tr)} lệnh, tổng {sum(t['trail_pnl_pct'] for t in tr):+.2f}% "
+                 f"so với thực tế {sum(t['pnl_pct'] for t in tr):+.2f}%")
+    if len(L) == 2:
+        L.append("- Chưa có lệnh nào có số đo phụ.")
+    text = "\n".join(L) + "\n"
+    summ = os.getenv("GITHUB_STEP_SUMMARY")
+    if summ:
+        with open(summ, "a") as f:
+            f.write(text)
+    print(text)
+
+def by_cfg(led):
+    cl = [t for t in led["trades"] if t["status"] == "closed" and t["action"] != "HOLD" and not t.get("base")]
+    groups = {}
+    for t in cl:
+        groups.setdefault(t.get("cfg", "cũ"), []).append(t["pnl_pct"])
+    L = ["", "## Kết quả theo phiên bản cấu hình"]
+    for tag, p in groups.items():
+        w = [x for x in p if x > 0]
+        l = [x for x in p if x <= 0]
+        pf = f"{sum(w) / abs(sum(l)):.2f}" if l and sum(l) else "n/a"
+        L.append(f"- {tag}: {len(p)} lệnh, thắng {len(w) / len(p) * 100:.0f}%, tổng {sum(p):+.2f}%, profit factor {pf}")
+    text = "\n".join(L) + "\n"
+    summ = os.getenv("GITHUB_STEP_SUMMARY")
+    if summ:
+        with open(summ, "a") as f:
+            f.write(text)
+    print(text)
+
+def overdue_report(led):
+    limit = HORIZON_H * 3600
+    n = now()
+    late = [
+        t for t in led["trades"]
+        if t.get("status") == "open"
+        and t.get("action") in ("BUY", "SELL")
+        and n - int(t.get("t0", n)) > limit
+    ]
+    print(f"OVERDUE OPEN TRADES: {len(late)}")
+    for t in late:
+        hours = (n - int(t["t0"])) / 3600
+        print(f"OVERDUE {t['id']} {t['symbol']} {t['action']} open {hours:.1f}h (quá {HORIZON_H:g}h)")
+
+def score():
+    led = load()
+    for t in led["trades"]:
+        if t["status"] == "open":
+            try:
+                settle(t)
+            except Exception as e:
+                print("Lỗi chấm", t["id"], e)
+    fill_trail(led)
+    overdue_report(led)
+    save(led)
+    report(led)
+    extra(led)
+    by_cfg(led)
+
+
+if __name__ == "__main__":
+    {"record": record}.get(sys.argv[1] if len(sys.argv) > 1 else "score", score)()
