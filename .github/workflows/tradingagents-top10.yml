@@ -3,7 +3,7 @@ name: TradingAgents Top-10 Paper play
 on:
   workflow_dispatch:
   schedule:
-    - cron: "25 */3 * * *"
+    - cron: "25 */12 * * *"
 permissions:
   contents: write
 
@@ -28,7 +28,7 @@ jobs:
         run: pip install "git+https://github.com/TauricResearch/TradingAgents.git@be952b8eccb49720509af544c6675233bc1f10d0"
 
       - name: Validate crypto-native adapter
-        run: python -m py_compile scripts/crypto_market_data.py scripts/crypto_overlay.py scripts/tradingagents_paper.py scripts/market_scanner.py scripts/paper_ledger.py scripts/hl_feeder.py scripts/coinalyze_note.py 
+        run: python -m py_compile scripts/market_data.py scripts/crypto_overlay.py scripts/tradingagents_paper.py scripts/market_scanner.py scripts/paper_ledger.py scripts/hl_feeder.py scripts/coinalyze_note.py 
     
       - name: Run Top-10 TradingAgents paper
         env:
