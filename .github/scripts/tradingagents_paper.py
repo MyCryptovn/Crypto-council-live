@@ -358,7 +358,7 @@ def run_tradingagents(ticker: str, trade_date: str) -> str:
     from tradingagents.default_config import DEFAULT_CONFIG
     from tradingagents.agents.analysts import market_analyst as market_analyst_module
     from tradingagents.graph import trading_graph as trading_graph_module
-    from scripts.crypto_market_data import crypto_identity
+    from scripts.market_data import crypto_identity
     from scripts.crypto_overlay import apply_overlay, verify
     from tradingagents.agents.utils.agent_utils import build_instrument_context
     
