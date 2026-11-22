@@ -422,8 +422,8 @@ def run_tradingagents(ticker: str, trade_date: str) -> str:
     config["llm_provider"] = os.getenv("TRADINGAGENTS_LLM_PROVIDER", "google")
     config["deep_think_llm"] = os.getenv("TRADINGAGENTS_DEEP_THINK_LLM", config["deep_think_llm"])
     config["quick_think_llm"] = os.getenv("TRADINGAGENTS_QUICK_THINK_LLM", config["quick_think_llm"])
-    config["max_debate_rounds"] = int(os.getenv("TRADINGAGENTS_MAX_DEBATE_ROUNDS", "2"))
-    config["max_risk_discuss_rounds"] = int(os.getenv("TRADINGAGENTS_MAX_RISK_ROUNDS", "2"))
+    config["max_debate_rounds"] = int(os.getenv("TRADINGAGENTS_MAX_DEBATE_ROUNDS", "1"))
+    config["max_risk_discuss_rounds"] = int(os.getenv("TRADINGAGENTS_MAX_RISK_ROUNDS", "1"))
     config["llm_max_retries"] = int(os.getenv("TRADINGAGENTS_LLM_MAX_RETRIES", "3"))
 
     # Fundamentals are intentionally omitted for crypto: company balance sheets
@@ -593,7 +593,7 @@ def scanner_direction(symbol: str) -> str:
 def main() -> int:
     provider = os.getenv("TRADINGAGENTS_LLM_PROVIDER", "google")
     if provider == "google" and not os.getenv("GOOGLE_API_KEY"):
-        print("TRADINGAGENTS PAPER PIPELINE: GOOGLE_API_KEY is not configured")
+        print("TRADINGAGENTS PAPER LIVE: GOOGLE_API_KEY is not configured")
         print("PAPER BUY = LONG/SELL = SHORT: NOT RUN — LLM provider credential is required")
         print("LIVE TRADING GATE: DISABLED")
         return 0
@@ -668,7 +668,7 @@ def main() -> int:
     trade_date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     decisions: list[Decision] = []
 
-    print("TRADINGAGENTS TOP-10 PAPER PIPELINE")
+    print("TRADINGAGENTS TOP-10 PAPER LIVE")
     print("DATA: HYPERLIQUID (price/candles/book/funding) + COINALYZE NOTE + KRAKEN")
     print("DATA: COINALYZE (perp open interest, funding, liquidations, context only)")
     print("DATA: KRAKEN (taker trade money flow / future & spot depth live)")
