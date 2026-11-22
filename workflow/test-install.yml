@@ -1,0 +1,17 @@
+name: Test pinned TradingAgents install
+
+on:
+  workflow_dispatch:
+
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pinned TradingAgents
+        run: |
+          pip install "git+https://github.com/TauricResearch/TradingAgents.git@be952b8eccb49720509af544c6675233bc1f10d0"
+          python -c "import tradingagents; print('OK', tradingagents.__file__)"
