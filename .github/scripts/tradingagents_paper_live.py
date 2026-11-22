@@ -593,7 +593,7 @@ def scanner_direction(symbol: str) -> str:
 def main() -> int:
     provider = os.getenv("TRADINGAGENTS_LLM_PROVIDER", "google")
     if provider == "google" and not os.getenv("GOOGLE_API_KEY"):
-        print("TRADINGAGENTS PAPER LIVE: GOOGLE_API_KEY is not configured")
+        print("TRADINGAGENTS PAPER: GOOGLE_API_KEY is not configured")
         print("PAPER BUY = LONG/SELL = SHORT: NOT RUN — LLM provider credential is required")
         print("LIVE TRADING GATE: DISABLED")
         return 0
@@ -668,7 +668,7 @@ def main() -> int:
     trade_date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     decisions: list[Decision] = []
 
-    print("TRADINGAGENTS TOP-10 PAPER LIVE")
+    print("TRADINGAGENTS TOP-10 PAPER")
     print("DATA: HYPERLIQUID (price/candles/book/funding) + COINALYZE NOTE + KRAKEN")
     print("DATA: COINALYZE (perp open interest, funding, liquidations, context only)")
     print("DATA: KRAKEN (taker trade money flow / future & spot depth live)")
