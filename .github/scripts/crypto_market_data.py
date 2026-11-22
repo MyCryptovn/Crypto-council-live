@@ -2,7 +2,6 @@
 
 - Daily history: Hyperliquid candleSnapshot 1d.
 - Live context: Hyperliquid metaAndAssetCtxs (mark price, 24h notional volume, OI, funding).
-- Coinalyze and Kraken are NOT called here. They are context notes built in the pipeline.
 """
 
 from __future__ import annotations
@@ -19,7 +18,7 @@ import pandas as pd
 from langchain_core.tools import tool
 
 HL_INFO_URL = "https://api.hyperliquid.xyz/info"
-USER_AGENT = "TradingAgents-Profect/hl-data"
+USER_AGENT = "Crypto-council-live/hl-data"
 MAX_HISTORY_ROWS = 720
 
 
