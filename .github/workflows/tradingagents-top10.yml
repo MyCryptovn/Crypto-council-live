@@ -64,7 +64,7 @@ jobs:
           python - <<'PY'
           import json
           from pathlib import Path
-          p = Path("tradingagents-paper-results/decisions.json")
+          p = Path("tradingagents-paper-review/decisions.json")
           rows = json.loads(p.read_text())
           successful = [r for r in rows if r.get("outcome_status") != "ERROR"]
           if rows and not successful:
@@ -89,6 +89,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: tradingagents-top10-paper-results
-          path: tradingagents-paper-results/
+          name: tradingagents-top10-paper-review
+          path: tradingagents-paper-review/
           retention-days: 7
