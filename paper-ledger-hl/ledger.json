@@ -1,0 +1,79 @@
+{
+ "trades": [
+  {
+   "id": "45098973774-AVAX/USD",
+   "symbol": "AVAX/USD",
+   "pair": "AVAX",
+   "action": "SELL",
+   "raw": "SELL",
+   "t0": 1795400706,
+   "entry": 6.6046499999999995,
+   "btc0": 60710.5,
+   "status": "open",
+   "spread": 0.00013626762962466854,
+   "scan": "01 AVAX/USD direction=SHORT score=66.53 long_score=40.47 short_score=66.53 mtf_score=0.6653 vol24h=$2,582,679 spread=0.606 depth10bps=$191,244",
+   "cfg": "hl-v7",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "45098973774-INJ/USD",
+   "symbol": "INJ/USD",
+   "pair": "INJ",
+   "action": "SELL",
+   "raw": "SELL",
+   "t0": 1795400706,
+   "entry": 6.1160499999999995,
+   "btc0": 60710.5,
+   "status": "open",
+   "spread": 0.00027795717824420646,
+   "scan": "02 INJ/USD direction=SHORT score=63.21 long_score=43.79 short_score=63.21 mtf_score=0.6321 vol24h=$2,329,227 spread=1.630 depth10bps=$56,773",
+   "cfg": "hl-v7",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "45098973774-XRP/USD",
+   "symbol": "XRP/USD",
+   "pair": "XRP",
+   "action": "SELL",
+   "raw": "SELL",
+   "t0": 1795400706,
+   "entry": 0.9184950000000001,
+   "btc0": 60710.5,
+   "status": "open",
+   "spread": 1.0887375543638766e-05,
+   "scan": "03 XRP/USD direction=SHORT score=60.48 long_score=40.88 short_score=60.48 mtf_score=0.6048 vol24h=$26,792,814 spread=0.109 depth10bps=$324,739",
+   "cfg": "hl-v7",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "45098973774-GRAM/USD",
+   "symbol": "GRAM/USD",
+   "pair": "GRAM",
+   "action": "SELL",
+   "raw": "SELL",
+   "t0": 1795400707,
+   "entry": 0.9662299999999999,
+   "btc0": 60710.5,
+   "status": "open",
+   "spread": 0.0005174751353198058,
+   "scan": "04 GRAM/USD direction=SHORT score=58.55 long_score=41.45 short_score=58.55 mtf_score=0.5855 vol24h=$2,724,251 spread=1.447 depth10bps=$29,524",
+   "cfg": "hl-v7",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "45098973774-HYPE/USD",
+   "symbol": "HYPE/USD",
+   "pair": "HYPE",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1795400707,
+   "entry": 61.8805,
+   "btc0": 60710.5,
+   "status": "open",
+   "spread": 0.00011312125790835395,
+   "scan": "05 HYPE/USD direction=SHORT score=58.29 long_score=42.91 short_score=58.29 mtf_score=0.5829 vol24h=$265,547,066 spread=0.161 depth10bps=$279,341",
+   "cfg": "hl-v7",
+   "src": "hyperliquid"
+  }
+ ]
+}
