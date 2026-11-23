@@ -49,13 +49,6 @@ jobs:
           LEDGER_FILE: "paper-ledger-hl/ledger.json"
         run: python scripts/paper_ledger.py record
 
-      - name: Watch open paper trades 
-        env:
-          WATCH_MODE: shadow
-          WATCH_LEDGER: paper-ledger-hl/ledger.json
-          WATCH_LOOP_MINUTES: "0"
-        run: python -m scripts.watch_hl
-
       - name: Score paper ledger
         env:
           LEDGER_FILE: "paper-ledger-hl/ledger.json"
