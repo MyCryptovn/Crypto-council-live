@@ -115,10 +115,10 @@ def normalize_side(raw_side: Any) -> str:
     """Chuẩn hóa mọi tên chiều lệnh về 'BUY' hoặc 'SELL'."""
     s = str(raw_side or "").strip().upper()
     if s in {"BUY", "LONG", "B"}:
-        return "BUY"
+        return "LONG"
     if s in {"SELL", "SHORT", "A", "S"}:
-        return "SELL"
-    return "BUY"
+        return "SHORT"
+    return None
 
 
 def extract_position_state(pos: Mapping[str, Any]) -> dict[str, Any]:
@@ -141,10 +141,9 @@ def extract_position_state(pos: Mapping[str, Any]) -> dict[str, Any]:
     )
     coin = normalize_hl_coin(str(raw_coin))
     side = normalize_side(
-        pos.get("side")
+        pos.get("action")
+        or pos.get("side")
         or pos.get("direction")
-        or pos.get("dir")
-        or pos.get("pos_side")
     )
 
     pnl_pct = _to_float(
@@ -206,7 +205,7 @@ def post_hl_info(payload: Mapping[str, Any], timeout: float = 6.0, retries: int 
         except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, ValueError) as exc:
             last_err = exc
             if attempt < retries:
-                time.sleep(0.25 * (attempt + 1))
+                time.sleep(0 * (attempt + 1))
     raise RuntimeError(f"HL info request failed ({payload.get('type')}): {last_err}")
 
 
@@ -383,6 +382,112 @@ def evaluate_hl_exit(
 
     return False, f"HOLD align={flow.aligned_with_side:+.2f} share={flow.taker_buy_share:.2f}"
 
+ROUND_TRIP_COST_PCT = 0.62  # khớp chi phí khứ hồi trong sổ paper
+
+
+def _ema(values: list[float], n: int) -> float | None:
+    if not values:
+        return None
+    k = 2.0 / (n + 1)
+    e = values[0]
+    for v in values[1:]:
+        e = v * k + e * (1.0 - k)
+    return e
+
+
+def _rsi(closes: list[float], n: int = 14) -> float | None:
+    if len(closes) < n + 1:
+        return None
+    ch = [closes[i] - closes[i - 1] for i in range(1, len(closes))]
+    gains = [max(c, 0.0) for c in ch]
+    losses = [max(-c, 0.0) for c in ch]
+    ag = sum(gains[:n]) / n
+    al = sum(losses[:n]) / n
+    for i in range(n, len(ch)):
+        ag = (ag * (n - 1) + gains[i]) / n
+        al = (al * (n - 1) + losses[i]) / n
+    if al == 0:
+        return 100.0 if ag > 0 else 50.0
+    return 100.0 - 100.0 / (1.0 + ag / al)
+
+
+def hl_candle_summary(coin: str, interval: str, minutes: int, now_ms: int) -> dict:
+    """Nến đã đóng -> EMA9/EMA21/RSI14. Chỉ đọc."""
+    start = now_ms - minutes * 60_000
+    rows = post_hl_info(
+        {"type": "candleSnapshot",
+         "req": {"coin": coin, "interval": interval,
+                 "startTime": start, "endTime": now_ms}},
+        timeout=6.0,
+    )
+    if not isinstance(rows, list):
+        return {"valid": False}
+    closed = [r for r in rows
+              if isinstance(r, dict) and _to_float(r.get("T")) <= now_ms]
+    closed.sort(key=lambda r: _to_float(r.get("t")))
+    closes = [_to_float(r.get("c")) for r in closed]
+    closes = [c for c in closes if c > 0]
+    if len(closes) < 22:
+        return {"valid": False, "n": len(closes)}
+    e9 = _ema(closes[-60:], 9)
+    e21 = _ema(closes[-60:], 21)
+    return {
+        "valid": True,
+        "n": len(closes),
+        "close": closes[-1],
+        "ema9": e9,
+        "ema21": e21,
+        "rsi14": _rsi(closes),
+        "trend": "UP" if e9 > e21 else "DOWN",
+    }
+
+
+def hl_market_context(coin: str, cache: dict, now_ms: int) -> dict:
+    """Mark, OI (USD), funding, volume 24h + nến 1m/15m/1h. Cache theo vòng."""
+    if "mids" not in cache:
+        mids = post_hl_info({"type": "allMids"})
+        cache["mids"] = mids if isinstance(mids, dict) else {}
+    if "meta" not in cache:
+        data = post_hl_info({"type": "metaAndAssetCtxs"})
+        names = [u.get("name") for u in data[0].get("universe", [])]
+        ctxs = data[1]
+        cache["meta"] = {n: c for n, c in zip(names, ctxs) if n and isinstance(c, dict)}
+
+    hl_coin = normalize_hl_coin(coin)
+    ctx = cache["meta"].get(hl_coin, {})
+    mark = _to_float(cache["mids"].get(hl_coin)) or _to_float(ctx.get("markPx"))
+    oi_units = _to_float(ctx.get("openInterest"))
+
+    key = f"candles:{hl_coin}"
+    if key not in cache:
+        cache[key] = {
+            "1m": hl_candle_summary(hl_coin, "1m", 180, now_ms),
+            "15m": hl_candle_summary(hl_coin, "15m", 60 * 15 * 2, now_ms),
+            "1h": hl_candle_summary(hl_coin, "1h", 60 * 24 * 10, now_ms),
+        }
+
+    return {
+        "mark": mark if mark > 0 else None,
+        "oi_usd": oi_units * mark if mark > 0 else None,
+        "funding": _to_float(ctx.get("funding")),
+        "vol24h_usd": _to_float(ctx.get("dayNtlVlm")),
+        "tf": cache[key],
+    }
+
+
+def pnl_pct_from(side: str, entry: float, px: float) -> float:
+    """PnL ròng (%) sau chi phí khứ hồi, cùng cách ghi trong sổ."""
+    d = 1.0 if normalize_side(side) == "BUY" else -1.0
+    gross = d * (px / entry - 1.0) * 100.0
+    return gross - ROUND_TRIP_COST_PCT
+
+
+def _fmt_tf(name: str, t: dict | None) -> str:
+    if not t or not t.get("valid"):
+        return f"{name}=NA"
+    return (f"{name}={t['trend']} rsi={t['rsi14']:.0f} "
+            f"px={t['close']:.6g} e9={t['ema9']:.6g} e21={t['ema21']:.6g}")
+
 
 # ---------------------------------------------------------------------------
 # Đọc / ghi Ledger an toàn & chạy vòng lặp Watch
@@ -414,26 +519,42 @@ def run_watch_cycle(
     config: HLWatchConfig,
     round_idx: int = 1,
 ) -> tuple[list[str], int]:
-    """Chạy 1 vòng quét cho toàn bộ vị thế đang mở. Trả về (dòng log, số lệnh đóng vòng này)."""
     ts_utc = time.strftime("%H:%M:%S UTC", time.gmtime())
-    logs: list[str] = [f"WATCH VÒNG {round_idx} {ts_utc} | mode={config.watch_mode} | open={len(positions)}"]
+    logs: list[str] = [
+        f"WATCH VÒNG {round_idx} {ts_utc} | mode={config.watch_mode} | open={len(positions)}"
+    ]
     closed_this_round = 0
+    cache: dict[str, Any] = {}          # mids + meta + nến, dùng chung cả vòng
+    now_ms = int(time.time() * 1000)
 
     for pos in positions:
         if not isinstance(pos, dict):
             continue
-        status = str(pos.get("status") or "OPEN").upper()
-        if status not in {"OPEN", "ACTIVE", ""}:
+        if str(pos.get("status") or "open").lower() != "open":
             continue
-
-        state = extract_position_state(pos)
+        if pos.get("base"):
+            continue
+        state = extract_position_state(pos)  # đọc coin/side/pnl hiện tại
         coin = state["coin"]
         side = state["side"]
-        if not coin:
-            logs.append("  -> Bỏ qua vị thế thiếu mã coin/symbol")
+        if side is None:
+           logs.append(f"  [HL] {coin} warn=chiều không rõ (action={pos.get('action')!r}) -> GIỮ LỆNH AN TOÀN")
+           continue
+        
+        try:
+            ctx = hl_market_context(coin, cache, now_ms)
+        except Exception as exc:
+            logs.append(f"  [HL] {coin} {side} warn=ctx {exc} -> GIỮ LỆNH AN TOÀN")
             continue
 
-        # Cập nhật lại peak_pnl_pct vào dict vị thế để lần quét sau tính giveback chính xác
+        px = ctx["mark"]
+        if entry <= 0 or not px:
+            logs.append(f"  [HL] {coin} {side} PNL_UNKNOWN -> GIỮ LỆNH AN TOÀN")
+            continue
+
+        # Ghi PnL thật vào vị thế rồi đọc lại state để có peak/giveback đúng
+        pos["pnl_pct"] = round(pnl_pct_from(side, entry, px), 3)
+        state = extract_position_state({**pos, "side": side})
         pos["peak_pnl_pct"] = state["peak_pnl_pct"]
 
         try:
@@ -442,27 +563,37 @@ def run_watch_cycle(
                 window_seconds=config.trade_window_seconds,
                 timeout=config.http_timeout,
             )
-            flow = compute_hl_flow_snapshot(coin=coin, side=side, trades=trades, book=book, config=config)
-            should_exit, reason = evaluate_hl_exit(state=state, flow=flow, config=config)
-
-            line = (
-                f"  [HL] {coin} {side} pnl={state['pnl_pct']:+.2f}% give={state['giveback_pct']:.2f}% "
-                f"buy_share={flow.taker_buy_share:.2f} book={flow.book_imbalance:+.2f} "
-                f"align={flow.aligned_with_side:+.2f} n_tr={flow.trade_count} -> {reason}"
+            flow = compute_hl_flow_snapshot(
+                coin=coin, side=side, trades=trades, book=book, config=config
             )
-            logs.append(line)
-
-            if should_exit and config.watch_mode == "close":
-                pos["status"] = "CLOSED"
-                pos["close_reason"] = reason
-                pos["closed_at_utc"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-                closed_this_round += 1
-                logs.append(f"  -> ĐÓNG LỆNH: {coin} {side} ({reason})")
+            should_exit, reason = evaluate_hl_exit(state=state, flow=flow, config=config)
         except Exception as exc:
-            logs.append(f"  [HL] {coin} {side} warn={exc} -> GIỮ LỆNH AN TOÀN")
+            logs.append(f"  [HL] {coin} {side} warn=flow {exc} -> GIỮ LỆNH AN TOÀN")
+            continue
+
+        oi_txt = f"{ctx['oi_usd']:,.0f}" if ctx["oi_usd"] else "NA"
+        tf = ctx["tf"]
+        logs.append(
+            f"  [HL] {coin} {side} px={px:.6g} pnl={state['pnl_pct']:+.2f}% "
+            f"give={state['giveback_pct']:.2f}% peak={state['peak_pnl_pct']:+.2f}% "
+            f"| OI=${oi_txt} fund={ctx['funding']:+.6f} vol24h=${ctx['vol24h_usd']:,.0f} "
+            f"| {_fmt_tf('1m', tf['1m'])} | {_fmt_tf('15m', tf['15m'])} | {_fmt_tf('1h', tf['1h'])} "
+            f"| buy_share={flow.taker_buy_share:.2f} book={flow.book_imbalance:+.2f} "
+            f"align={flow.aligned_with_side:+.2f} n_tr={flow.trade_count} -> {reason}"
+        )
+
+        if should_exit and config.watch_mode == "close":
+            pos["status"] = "closed"
+            pos["exit"] = px
+            pos["t1"] = time.time()
+            pos["pnl_pct"] = round(pnl_pct_from(side, entry, px), 3)
+            pos["reason"] = reason.split(" ")[0]
+            pos["close_reason"] = reason
+            closed_this_round += 1
+            logs.append(f"  -> ĐÓNG LỆNH: {coin} {side} ({reason})")
 
     return logs, closed_this_round
-
+    
 
 def run_watch_loop(config: HLWatchConfig | None = None, max_rounds: int | None = None) -> None:
     cfg = config or HLWatchConfig.from_env()
@@ -481,7 +612,7 @@ def run_watch_loop(config: HLWatchConfig | None = None, max_rounds: int | None =
         for line in logs:
             print(line, flush=True)
 
-        if closed_count > 0:
+        if any_updated or closed_count > 0:
             save_ledger_safe(cfg.ledger_path, ledger_obj)
             print("  -> Đã lưu ledger Hyperliquid an toàn.", flush=True)
 
