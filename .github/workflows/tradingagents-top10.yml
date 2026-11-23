@@ -49,7 +49,7 @@ jobs:
           LEDGER_FILE: "paper-ledger-hl/ledger.json"
         run: python scripts/paper_ledger.py record
 
-      - name: Watch open paper trades (single pass)
+      - name: Watch open paper trades 
         env:
           WATCH_MODE: shadow
           WATCH_LEDGER: paper-ledger-hl/ledger.json
