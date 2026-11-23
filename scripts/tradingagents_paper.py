@@ -681,7 +681,7 @@ def main() -> int:
     decisions: list[Decision] = []
     successes = 0
 
-    for symbol in pool:
+    for idx, symbol in enumerate(pool):
         if successes >= MAX_LLM_CANDIDATES:
             break
         rank = len(decisions) + 1
@@ -695,8 +695,8 @@ def main() -> int:
             item.error = f"{type(exc).__name__}: {exc}"
             item.outcome_status = "ERROR"
             print(f"{rank:02d} {symbol:12} -> ERROR -> {item.error}")
-        decisions.append(item)
-        time.sleep(75)
+        if successes < MAX_LLM_CANDIDATES and idx < len(pool) - 1:
+            time.sleep(75 if item.outcome_status != "ERROR" else 5)
 
     wait_for_pending_candles(decisions)
     for item in decisions:
