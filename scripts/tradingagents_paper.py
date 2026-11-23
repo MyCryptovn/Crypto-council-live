@@ -622,12 +622,6 @@ def main() -> int:
         row = SCAN_ROWS.get(sym) or {}
         sc = row.get("scores") or {}
         return max(float(sc.get("long_score", 0)), float(sc.get("short_score", 0)))
-    
-    owned = [s for s in candidates if s in open_set]
-    others = [s for s in candidates if s not in open_set]
-    others = sorted(others, key=_strength, reverse=True)[:max(0, MAX_LLM_CANDIDATES - len(owned))]
-    candidates = owned + others
-    print(f"LLM CANDIDATES (max {MAX_LLM_CANDIDATES}, lệnh đang mở {len(owned)}): {candidates}")
 
     # ========== BỘ LỌC RỦI RO + CHẤT LƯỢNG ==========
     MAX_OPEN_POSITIONS = 3
@@ -682,7 +676,7 @@ def main() -> int:
     others = [s for s in candidates if s not in open_set]
     others = sorted(others, key=_strength, reverse=True)
     pool = owned + others
-    print(f"POOL: {len(pool)} coin, mục tiêu {MAX_LLM_CANDIDATES} phân tích thành công")
+    print(f"POOL: {len(pool)} coin (lệnh đang mở {len(owned)}), mục tiêu {MAX_LLM_CANDIDATES} phân tích thành công")
 
     decisions: list[Decision] = []
     successes = 0
