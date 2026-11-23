@@ -303,7 +303,6 @@ def run_scanner() -> list[str]:
         print(f"SCAN INFO: {SCAN_INFO[sym]}")
 
     if not symbols:
-        print("NO CANDIDATES: scanner không có coin LONG/SHORT lần này")
         OUT_DIR.mkdir(exist_ok=True)
         (OUT_DIR / "decisions.json").write_text("[]", encoding="utf-8")
         return []
@@ -587,16 +586,12 @@ def main() -> int:
     if provider == "google" and not os.getenv("GOOGLE_API_KEY"):
         print("TRADINGAGENTS PAPER: GOOGLE_API_KEY is not configured")
         print("PAPER BUY = LONG/SELL = SHORT: NOT RUN — LLM provider credential is required")
+        print("PAPER DECISIONS: 0 executable BUY/SELL-like decisions")
         print("LIVE TRADING GATE: DISABLED")
         return 0
 
     OUT_DIR.mkdir(exist_ok=True)
     candidates = run_scanner()
-    if not candidates:
-        print("PAPER DECISIONS: 0 executable BUY/SELL-like decisions")
-        print("LIVE TRADING GATE: DISABLED")
-        return 0
-    
     try:
         open_syms = [t["symbol"] for t in json.load(open(os.getenv("LEDGER_FILE", "paper-ledger/ledger.json")))["trades"] if t["status"] == "open" and t["action"] != "HOLD"]
     except Exception:
