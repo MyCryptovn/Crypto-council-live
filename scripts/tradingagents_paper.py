@@ -303,9 +303,10 @@ def run_scanner() -> list[str]:
         print(f"SCAN INFO: {SCAN_INFO[sym]}")
 
     if not symbols:
-        raise RuntimeError(
-            "Scanner produced no valid Top candidates"
-        )
+        print("NO CANDIDATES: scanner không có coin LONG/SHORT lần này")
+        OUT_DIR.mkdir(exist_ok=True)
+        (OUT_DIR / "decisions.json").write_text("[]", encoding="utf-8")
+        return []
 
     print(f"FINAL SCANNER SYMBOLS: {symbols}")
 
@@ -591,6 +592,11 @@ def main() -> int:
 
     OUT_DIR.mkdir(exist_ok=True)
     candidates = run_scanner()
+    if not candidates:
+        print("PAPER DECISIONS: 0 executable BUY/SELL-like decisions")
+        print("LIVE TRADING GATE: DISABLED")
+        return 0
+    
     try:
         open_syms = [t["symbol"] for t in json.load(open(os.getenv("LEDGER_FILE", "paper-ledger/ledger.json")))["trades"] if t["status"] == "open" and t["action"] != "HOLD"]
     except Exception:
