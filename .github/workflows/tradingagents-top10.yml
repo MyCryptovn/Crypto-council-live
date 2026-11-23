@@ -33,7 +33,7 @@ jobs:
       - name: Run Top-10 TradingAgents paper
         env:
           GOOGLE_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GOOGLE_API_BASE_URL: https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent
+          GOOGLE_API_BASE_URL: https://generativelanguage.googleapis.com
           LEDGER_FILE: "paper-ledger-hl/ledger.json"
           TRADINGAGENTS_LLM_PROVIDER: google
           TRADINGAGENTS_DEEP_THINK_LLM: gemini-3.5-flash-lite
