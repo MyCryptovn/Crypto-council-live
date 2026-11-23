@@ -3,8 +3,6 @@
 Data sources:
 - Hyperliquid perp: scanner universe, candles, order book, funding, open interest, and the paper outcome evaluator.
 - Liquidity context in the prompt: hl_perp_note (from scanner data).
-- Kraken: SPOT taker flow and SPOT order book depth only (flow_note). Not the Hyperliquid perp; context only
-- Coinalyze: aggregated perpetual OI, funding and liquidation context (coinalyze_note). Context only.
 
 The pinned TradingAgents source remains unchanged. BUY=LONG/SELL=SHORT are paper decisions only;
 live orders stay disabled.
@@ -34,7 +32,6 @@ OUT_DIR = Path("tradingagents-paper-results")
 INTERVAL_MINUTES = 60
 INTERVAL_SECONDS = INTERVAL_MINUTES * 60
 HYPER_API = "https://api.hyperliquid.xyz/info"
-KRAKEN_API = "https://api.kraken.com/0/public/"
 
 @dataclass
 class Decision:
@@ -379,12 +376,6 @@ def run_tradingagents(ticker: str, trade_date: str) -> str:
         print(f"HL_RICH IMPORT ERROR: {type(e).__name__}: {e}")
         def hl_rich_note(ticker: str) -> str:
             return ""
-    try:
-        from scripts.coinalyze_note import coinalyze_note
-    except Exception as e:
-        print(f"COINALYZE IMPORT ERROR: {type(e).__name__}: {e}")
-        def coinalyze_note(ticker: str) -> str:
-            return ""
 
     # Tool overlay (Hyperliquid, chặn Yahoo) được gắn bởi scripts/crypto_overlay.py
     # trước khi dựng graph, không gán trực tiếp ở đây.
@@ -413,7 +404,7 @@ def run_tradingagents(ticker: str, trade_date: str) -> str:
                 )
             else:
                 rules = SHORT_RULES
-            return (build_instrument_context(symbol, asset_type, crypto_identity(symbol)) + SHORT_NOTE + hl_perp_note(symbol) + flow_note(symbol) + candle_note(symbol) + hl_note(symbol) + hl_rich_note(symbol) + coinalyze_note(symbol) + " SCANNER SNAPSHOT: " + SCAN_INFO.get(symbol.replace("-", "/"), "") + rules)
+            return (build_instrument_context(symbol, asset_type, crypto_identity(symbol)) + SHORT_NOTE + hl_perp_note(symbol) + flow_note(symbol) + candle_note(symbol) + hl_note(symbol) + hl_rich_note(symbol) + " SCANNER SNAPSHOT: " + SCAN_INFO.get(symbol.replace("-", "/"), "") + rules)
         return original_resolve_context(self, symbol, asset_type)
 
     TradingAgentsGraph.resolve_instrument_context = crypto_resolve_context
@@ -669,8 +660,7 @@ def main() -> int:
     decisions: list[Decision] = []
 
     print("TRADINGAGENTS TOP-10 PAPER")
-    print("DATA: HYPERLIQUID (price/candles/book/funding) + COINALYZE NOTE + KRAKEN")
-    print("DATA: COINALYZE (perp open interest, funding, liquidations, context only)")
+    print("DATA: HYPERLIQUID (price/candles/book/funding) + KRAKEN")
     print("DATA: KRAKEN (taker trade money flow / future & spot depth live)")
     print("AI: TRADINGAGENTS")
     print(f"LLM PROVIDER: {provider}")
