@@ -13,7 +13,8 @@
    "spread": 0.00013626762962466854,
    "scan": "01 AVAX/USD direction=SHORT score=66.53 long_score=40.47 short_score=66.53 mtf_score=0.6653 vol24h=$2,582,679 spread=0.606 depth10bps=$191,244",
    "cfg": "hl-v7",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "council_checked_at": 1795403686
   },
   {
    "id": "45098973774-INJ/USD",
@@ -28,7 +29,8 @@
    "spread": 0.00027795717824420646,
    "scan": "02 INJ/USD direction=SHORT score=63.21 long_score=43.79 short_score=63.21 mtf_score=0.6321 vol24h=$2,329,227 spread=1.630 depth10bps=$56,773",
    "cfg": "hl-v7",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "council_checked_at": 1795403686
   },
   {
    "id": "45098973774-XRP/USD",
