@@ -22,18 +22,18 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
-
-      - name: Install pinned TradingAgents source
-        run: pip install "git+https://github.com/TauricResearch/TradingAgents.git@be952b8eccb49720509af544c6675233bc1f10d0"
+          python-version: "3.12
 
       - name: Validate crypto-native adapter
-        run: python -m py_compile scripts/market_data.py scripts/crypto_overlay.py scripts/tradingagents_paper.py scripts/market_scanner.py scripts/paper_ledger.py scripts/hl_feeder.py
-      
+        run: |
+          python -m py_compile scripts/crypto_council.py scripts/tradingagents_paper.py scripts/watch_hl.py
+          python -c "from scripts.crypto_council import run_crypto_council; print('crypto_council OK')"
+
       - name: Run Top-10 TradingAgents paper
         env:
-          GOOGLE_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GOOGLE_OPENAI_BASE_URL: "https://generativelanguage.googleapis.com/v1beta/openai/"
+          GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          CUSTOM_GEMINI_MODEL: gemini-3.5-flash-lite
           LEDGER_FILE: "paper-ledger-hl/ledger.json"
           TRADINGAGENTS_LLM_PROVIDER: google
           TRADINGAGENTS_DEEP_THINK_LLM: gemini-3.5-flash-lite
@@ -90,5 +90,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: tradingagents-top10-paper-review
-          path: tradingagents-paper-review/
+          path: tradingagents-paper-results/
           retention-days: 7
