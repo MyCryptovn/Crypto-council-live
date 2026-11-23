@@ -29,14 +29,6 @@ jobs:
 
       - name: Validate crypto-native adapter
         run: python -m py_compile scripts/market_data.py scripts/crypto_overlay.py scripts/tradingagents_paper.py scripts/market_scanner.py scripts/paper_ledger.py scripts/hl_feeder.py
-    
-      - name: Check Gemini model list
-        env:
-          GEMINI_KEY: ${{ secrets.GEMINI_API_KEY }}
-        run: |
-          curl -s "https://generativelanguage.googleapis.com/v1beta/models?pageSize=200" \
-            -H "x-goog-api-key: $GEMINI_KEY" \
-            | python -c "import sys,json; d=json.load(sys.stdin); [print(m['name']) for m in d.get('models',[]) if 'gemini' in m['name']]"
       
       - name: Run Top-10 TradingAgents paper
         env:
