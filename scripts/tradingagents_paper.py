@@ -348,14 +348,30 @@ def hl_perp_note(symbol: str) -> str:
     )
 
 def run_tradingagents(ticker: str, trade_date: str) -> str:
-    """Run TradingAgents with crypto-native market tools over the pinned source."""
-    from tradingagents.graph.trading_graph import TradingAgentsGraph
-    from tradingagents.default_config import DEFAULT_CONFIG
-    from tradingagents.agents.analysts import market_analyst as market_analyst_module
-    from tradingagents.graph import trading_graph as trading_graph_module
+    """Run crypto-native multi-agent council over Hyperliquid market context."""
+    from scripts.crypto_council import run_crypto_council
     from scripts.market_data import crypto_identity
-    from scripts.crypto_overlay import apply_overlay, verify
-    from tradingagents.agents.utils.agent_utils import build_instrument_context
+
+    norm = ticker.replace("-", "/").strip().upper()
+    alt_sym = norm if "/" in norm else f"{norm}/USD"
+    scan_ctx = (
+        SCAN_INFO.get(norm)
+        or SCAN_INFO.get(alt_sym)
+        or SCAN_ROWS.get(norm)
+        or SCAN_ROWS.get(alt_sym)
+        or {}
+    )
+    if isinstance(scan_ctx, dict):
+        context: dict | str = {**scan_ctx, "identity": crypto_identity(alt_sym)}
+    else:
+        context = f"{scan_ctx}\n{crypto_identity(alt_sym)}"
+
+    res = run_crypto_council(
+        symbol=alt_sym,
+        trade_date=trade_date,
+        market_context=context,
+    )
+    return res["decision"]
     
     # Safe import candle_note
     try:
@@ -559,16 +575,32 @@ def is_small_alt(symbol: str) -> bool:
     except Exception:
         return True
         
-def run_with_retry(ticker, trade_date):
-    transient = ("429", "RESOURCE_EXHAUSTED", "503", "UNAVAILABLE", "high demand", "DEADLINE_EXCEEDED")
+def run_with_retry(ticker: str, trade_date: str) -> str:
+    # Tìm dữ liệu scanner tương ứng (hỗ trợ cả dạng 'BTC' lẫn 'BTC/USD')
+    norm = ticker.replace("-", "/").strip().upper()
+    alt_sym = norm if "/" in norm else f"{norm}/USD"
+    scan_ctx = (
+        SCAN_INFO.get(norm)
+        or SCAN_INFO.get(alt_sym)
+        or SCAN_ROWS.get(norm)
+        or SCAN_ROWS.get(alt_sym)
+        or ""
+    )
+
+    transient = ("429", "RESOURCE_EXHAUSTED", "503", "UNAVAILABLE", "high demand", "DEADLINE_EXCEEDED", "HTTP 429", "HTTP 503")
     for attempt in range(4):
         try:
-            return run_tradingagents(ticker, trade_date)
+            res = run_crypto_council(
+                symbol=alt_sym,
+                trade_date=trade_date,
+                market_context=scan_ctx,
+            )
+            return res["decision"]
         except Exception as exc:
             msg = str(exc)
             if attempt < 3 and any(k in msg for k in transient):
-                wait = 65 if ("429" in msg or "RESOURCE_EXHAUSTED" in msg) else 30 * (attempt + 1)
-                print(f"Gemini tạm lỗi ({msg[:60]}...), chờ {wait}s rồi thử lại ({attempt + 1}/3)")
+                wait = 20 if ("429" in msg or "RESOURCE_EXHAUSTED" in msg) else 10 * (attempt + 1)
+                print(f"Gemini tạm lỗi ({msg[:80]}...), chờ {wait}s rồi thử lại ({attempt + 1}/3)")
                 time.sleep(wait)
                 continue
             raise
