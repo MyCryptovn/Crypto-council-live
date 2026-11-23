@@ -534,7 +534,10 @@ def run_watch_cycle(
             continue
         if pos.get("base"):
             continue
-        state = extract_position_state((pos) coin = state["coin"] side = state["side"])
+        
+        state = extract_position_state(pos) 
+        coin = state["coin"] 
+        side = state["side"]
         if side is None:
            logs.append(f"  [HL] {coin} warn=chiều không rõ (action={pos.get('action')!r}) -> GIỮ LỆNH AN TOÀN")
            continue
