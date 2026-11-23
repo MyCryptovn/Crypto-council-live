@@ -14,7 +14,9 @@
    "scan": "01 AVAX/USD direction=SHORT score=66.53 long_score=40.47 short_score=66.53 mtf_score=0.6653 vol24h=$2,582,679 spread=0.606 depth10bps=$191,244",
    "cfg": "hl-v7",
    "src": "hyperliquid",
-   "council_checked_at": 1795403686
+   "council_checked_at": 1795403686,
+   "pnl_pct": -2.424,
+   "peak_pnl_pct": 0.0
   },
   {
    "id": "45098973774-INJ/USD",
@@ -25,12 +27,18 @@
    "t0": 1795400706,
    "entry": 6.1160499999999995,
    "btc0": 60710.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.00027795717824420646,
    "scan": "02 INJ/USD direction=SHORT score=63.21 long_score=43.79 short_score=63.21 mtf_score=0.6321 vol24h=$2,329,227 spread=1.630 depth10bps=$56,773",
    "cfg": "hl-v7",
    "src": "hyperliquid",
-   "council_checked_at": 1795403686
+   "council_checked_at": 1795403686,
+   "pnl_pct": -3.648,
+   "peak_pnl_pct": 0.0,
+   "exit": 6.2995315,
+   "t1": 1795419000,
+   "reason": "SL",
+   "mfe_pct": 0.666
   },
   {
    "id": "45098973774-XRP/USD",
@@ -41,11 +49,17 @@
    "t0": 1795400706,
    "entry": 0.9184950000000001,
    "btc0": 60710.5,
-   "status": "open",
+   "status": "closed",
    "spread": 1.0887375543638766e-05,
    "scan": "03 XRP/USD direction=SHORT score=60.48 long_score=40.88 short_score=60.48 mtf_score=0.6048 vol24h=$26,792,814 spread=0.109 depth10bps=$324,739",
    "cfg": "hl-v7",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "pnl_pct": -3.621,
+   "peak_pnl_pct": 0.0,
+   "exit": 0.9460498500000001,
+   "t1": 1795413600,
+   "reason": "SL",
+   "mfe_pct": 0.647
   },
   {
    "id": "45098973774-GRAM/USD",
@@ -56,11 +70,17 @@
    "t0": 1795400707,
    "entry": 0.9662299999999999,
    "btc0": 60710.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.0005174751353198058,
    "scan": "04 GRAM/USD direction=SHORT score=58.55 long_score=41.45 short_score=58.55 mtf_score=0.5855 vol24h=$2,724,251 spread=1.447 depth10bps=$29,524",
    "cfg": "hl-v7",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "pnl_pct": -3.672,
+   "peak_pnl_pct": 0.0,
+   "exit": 0.9952169,
+   "t1": 1795416300,
+   "reason": "SL",
+   "mfe_pct": 0.377
   },
   {
    "id": "45098973774-HYPE/USD",
