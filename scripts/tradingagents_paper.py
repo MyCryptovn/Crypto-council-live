@@ -299,7 +299,6 @@ def run_scanner() -> list[str]:
             f"long_score={long_score:.2f} "
             f"short_score={short_score:.2f}"
         )
-
         print(f"SCAN INFO: {SCAN_INFO[sym]}")
 
     if not symbols:
@@ -308,7 +307,6 @@ def run_scanner() -> list[str]:
         return []
 
     print(f"FINAL SCANNER SYMBOLS: {symbols}")
-
     return symbols[:TOP_N]
 
 
@@ -592,11 +590,22 @@ def main() -> int:
 
     OUT_DIR.mkdir(exist_ok=True)
     candidates = run_scanner()
+    ledger_path = os.getenv("LEDGER_FILE") or os.getenv("WATCH_LEDGER") or "paper-ledger-hl/ledger.json"
     try:
-        open_syms = [t["symbol"] for t in json.load(open(os.getenv("LEDGER_FILE", "paper-ledger/ledger.json")))["trades"] if t["status"] == "open" and t["action"] != "HOLD"]
+        with open(ledger_path, "r", encoding="utf-8") as f:
+            ledger_data = json.load(f)
+        trades = ledger_data.get("trades") or ledger_data.get("open_positions") or []
+        open_syms = [
+            t["symbol"]
+            for t in trades
+            if isinstance(t, dict)
+            and str(t.get("status", "")).lower() == "open"
+            and t.get("action") != "HOLD"
+            and "symbol" in t
+        ]
     except Exception:
         open_syms = []
-        
+
     open_set = set(open_syms)
 
     # Gọi LLM mỗi khi chạy có tín hiệu tốt từ mọi dữ liệu để LONG/SHORT, canh lệnh đang mở
