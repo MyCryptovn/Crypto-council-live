@@ -13,7 +13,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: tradingagents
+  group: 0
   cancel-in-progress: false
 
 jobs:
