@@ -8,17 +8,18 @@ import urllib.error
 import urllib.request
 from typing import Any, Mapping
 
+GOOGLE_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
 GEMINI_OPENAI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
 
 DEFAULT_MODEL_CHAIN = (
-    "gemini-3.5-flash",
+    "gemini-3.8-flash",
     "gemini-3.5-flash-lite",
 )
 
 
 def _get_model_chain() -> list[str]:
     custom = [
-        os.getenv("CUSTOM_GEMINI_MODEL", "").strip(),
+        os.getenv("GEMINI_API_MODEL", "").strip(),
         os.getenv("TRADINGAGENTS_QUICK_THINK_LLM", "").strip(),
         os.getenv("TRADINGAGENTS_DEEP_THINK_LLM", "").strip(),
     ]
