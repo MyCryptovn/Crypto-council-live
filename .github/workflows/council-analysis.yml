@@ -36,7 +36,6 @@ jobs:
         env:
           GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY || secrets.GEMINI_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          CUSTOM_GEMINI_MODEL: gemini-3.5-flash-lite
           LEDGER_FILE: "paper-ledger-hl/ledger.json"
           TRADINGAGENTS_LLM_PROVIDER: google
           TRADINGAGENTS_DEEP_THINK_LLM: gemini-3.5-flash-lite
