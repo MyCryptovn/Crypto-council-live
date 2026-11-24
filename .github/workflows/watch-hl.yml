@@ -3,7 +3,7 @@ on:
 
   workflow_run:
    workflows:
-    - "TradingAgents Top-10 Paper play"
+    - "TradingAgents-council-analysis"
    types:
     - completed
    branches:
@@ -13,7 +13,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: tradingagents-top10-paper
+  group: tradingagents-analysis-paper
   cancel-in-progress: false
 
 jobs:
