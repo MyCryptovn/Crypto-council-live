@@ -492,6 +492,7 @@ def wait_for_pending_candles(decisions: list[Decision]) -> None:
         time.sleep(wait_seconds)
         
 def run_with_retry(ticker: str, trade_date: str) -> str:
+    from scripts.crypto_council import run_crypto_council
     # Tìm dữ liệu scanner tương ứng (hỗ trợ cả dạng 'BTC' lẫn 'BTC/USD')
     norm = ticker.replace("-", "/").strip().upper()
     alt_sym = norm if "/" in norm else f"{norm}/USD"
