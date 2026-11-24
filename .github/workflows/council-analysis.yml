@@ -3,7 +3,7 @@ name: council-analysis
 on:
   workflow_dispatch:
   schedule:
-    - cron: "25 */12 * * *"
+    - cron: "20 */12 * * *"
 permissions:
   contents: write
 
@@ -14,7 +14,7 @@ concurrency:
 jobs:
   paper-analysis:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 35
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -22,8 +22,11 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.12
+          python-version: "3.12"
 
+      - name: Install dependencies
+        run: pip install requests
+        
       - name: Validate crypto-native adapter
         run: |
           python -m py_compile scripts/crypto_council.py scripts/tradingagents_paper.py scripts/watch_hl.py
