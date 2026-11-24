@@ -34,8 +34,11 @@ jobs:
 
       - name: Run Top-10 TradingAgents paper
         env:
-          GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY || secrets.GEMINI_API_KEY }}
+          GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          Base URL:	https://generativelanguage.googleapis.com/v1beta/interactions
+          WebSocket: wss://generativelanguage.googleapis.com/ws/...
+          Authentication	x-goog-api-key: $GEMINI_API_KEY
           LEDGER_FILE: "paper-ledger-hl/ledger.json"
           TRADINGAGENTS_LLM_PROVIDER: google
           TRADINGAGENTS_DEEP_THINK_LLM: gemini-3.5-flash-lite
