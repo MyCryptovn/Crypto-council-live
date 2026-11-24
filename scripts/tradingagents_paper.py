@@ -23,7 +23,7 @@ from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 
 # === CẤU HÌNH LỌC ALTCOIN NHỎ ===
-SMALL_ALT_VOLUME_USD = 300_000      # volume 24h dưới mức này coi là alt nhỏ
+SMALL_ALT_VOLUME_USD = 100_000      # volume 24h dưới mức này coi là alt nhỏ
 SMALL_ALT_TAKER_BUY = 0.52            # yêu cầu taker buy cao hơn
 NORMAL_TAKER_BUY = 0.50
 
@@ -76,18 +76,6 @@ BLOCKED_TRADE_ASSETS = {"KPEPE"}
 
 def is_blocked_asset(symbol: str) -> bool:
     return hl_coin_from_symbol(symbol).upper() in BLOCKED_TRADE_ASSETS
-
-
-def kraken_json(path: str, params: dict[str, str] | None = None) -> dict:
-    url = KRAKEN_API + path
-    if params:
-        url += "?" + urllib.parse.urlencode(params)
-    req = urllib.request.Request(url, headers={"User-Agent": "TradingAgents-Profect/paper-pipeline"})
-    with urllib.request.urlopen(req, timeout=30) as response:
-        payload = json.load(response)
-    if payload.get("error"):
-        raise RuntimeError(f"Kraken API error: {payload['error']}")
-    return payload["result"]
 
 
 def hyper_post(body: dict):
@@ -315,22 +303,6 @@ def to_crypto_ticker(symbol: str) -> str:
     base = {"XBT": "BTC", "XDG": "DOGE"}.get(base, base)
     return f"{base}-USD"
 
-def flow_note(ticker):
-    pair = ticker.replace("-", "")
-    try:
-        res = kraken_json("Trades", {"pair": pair})
-        key = next(k for k in res if k != "last")
-        trades = res[key][-500:]
-        buy = sum(float(t[0]) * float(t[1]) for t in trades if t[3] == "b")
-        sell = sum(float(t[0]) * float(t[1]) for t in trades if t[3] == "s")
-        span = (float(trades[-1][2]) - float(trades[0][2])) / 60
-        book = next(iter(kraken_json("Depth", {"pair": pair, "count": "20"}).values()))
-        bids = sum(float(x[1]) for x in book["bids"])
-        asks = sum(float(x[1]) for x in book["asks"])
-        return f" MONEY FLOW (KRAKEN SPOT, not the Hyperliquid perp; context only): last {span:.0f} minutes: taker buy ${buy:,.0f} vs taker sell ${sell:,.0f}, buy share {buy / max(buy + sell, 1):.0%}. Spot order book top 20 levels: bid volume {bids:,.0f} vs ask volume {asks:,.0f}."
-    except Exception:
-        return ""
-
 def hl_perp_note(symbol: str) -> str:
     row = SCAN_ROWS.get(symbol.replace("-", "/"))
     if not row:
@@ -388,6 +360,8 @@ def run_tradingagents(ticker: str, trade_date: str) -> str:
         trade_date=trade_date,
         market_context=context,
     )
+    REASONS[ticker] = str(res.get("judge_verdict", ""))[:1500]
+    print(f"REASON {ticker}: {REASONS[ticker][:600]}")
     return res["decision"]
 
 def is_small_alt(symbol: str) -> bool:
@@ -403,28 +377,7 @@ def is_small_alt(symbol: str) -> bool:
         return vol < SMALL_ALT_VOLUME_USD
     except Exception:
         return True
-
-    def crypto_resolve_context(self, symbol: str, asset_type: str = "stock") -> str:
-        if asset_type == "crypto":
-            # Rule khác nhau cho alt nhỏ và coin thường
-            if is_small_alt(symbol.replace("-", "/")):
-                rules = (
-                    " POSITION MODEL: This is perpetual / paper futures style. BUY means open or hold a LONG. SELL means open or hold a SHORT. HOLD means no new position. Do not treat SELL as only exiting a long; SELL is a valid directional short entry when bearish conditions are met "
-                    " ENTRY RULES FOR SMALL ALT (STRICT): Rate BUY only if ALL are true: "
-                    "1) RSI14 on 1m/5m/15m below < 72, "
-                    "2) trend15 positive AND trend_1m also positive, "
-                    "3) taker buy share at most 52 percent, "
-                    "4) order book bid volume clearly higher than ask, "
-                    "5) Hyperliquid funding not strongly positive. "
-                    "If ANY condition fails → HOLD. "
-                    "Prefer SELL when taker buy share <= 42% and both 1m + 15m are weak. "
-                    "Max risk about 1 percent of capital per trade. Hard stop-loss about 3 percent. No fixed take-profit required; exit on reversal or horizon."
-                )
-            else:
-                rules = SHORT_RULES
-            return (build_instrument_context(symbol, asset_type, crypto_identity(symbol)) + SHORT_NOTE + hl_perp_note(symbol) + candle_note(symbol) + hl_note(symbol) + hl_rich_note(symbol) + " SCANNER SNAPSHOT: " + SCAN_INFO.get(symbol.replace("-", "/"), "") + rules)
-
-
+           
 def realtime_long_candles(pair: str, resolution: str = "1m", limit: int = 50) -> list[list[float]]:
     """
     Lấy dữ liệu nến ngắn hạn (1m hoặc 15m) bao gồm cả nến đang chạy (real-time) 
@@ -489,7 +442,7 @@ def completed_ohlc(pair: str) -> list[list[float]]:
         for r in rows
     ]
 
-    # Chỉ loại nến chưa đóng, không loại nến cuối một cách vô điều kiện.
+    # không loại nến chưa đóng, không loại nến cuối một cách vô điều kiện.
     now_ts = time.time()
     return [
         row for row in out
@@ -621,7 +574,7 @@ def main() -> int:
     # ========== BỘ LỌC RỦI RO + CHẤT LƯỢNG ==========
     MAX_OPEN_POSITIONS = 3
     MIN_MTF_SCORE = 0.32
-    MAX_SPREAD_BPS = 38.0
+    MAX_SPREAD_BPS = 42.0
 
     filtered: list[str] = []
     for sym in candidates:
@@ -648,7 +601,7 @@ def main() -> int:
         
         # 4) Alt nhỏ: KHÔNG bỏ — chỉ log (rule chặt nằm trong resolve)
         if is_small_alt(sym):
-            print(f"SMALL ALT: {sym} → rule chặt hơn trong resolve")
+            print(f"SMALL ALT: {sym} → rule chặt áp dụng an toàn")
 
         filtered.append(sym)
 
@@ -659,9 +612,8 @@ def main() -> int:
     decisions: list[Decision] = []
 
     print("TRADINGAGENTS TOP-10 PAPER")
-    print("DATA: HYPERLIQUID (price/candles/book/funding) + KRAKEN")
-    print("DATA: KRAKEN (taker trade money flow / future & spot depth live)")
-    print("AI: TRADINGAGENTS")
+    print("DATA: HYPERLIQUID (price/candles/book/funding/oi)")
+    print("AI: CRYPTO_COUNCIL(TRADINGAGENTS)")
     print(f"LLM PROVIDER: {provider}")
     print("PAPER BUY/SELL: ENABLED")
     print("REAL ORDERS: DISABLED")
