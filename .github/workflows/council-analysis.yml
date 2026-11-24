@@ -34,7 +34,7 @@ jobs:
 
       - name: Run Top-10 TradingAgents paper
         env:
-          GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
+          GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY || secrets.GEMINI_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           CUSTOM_GEMINI_MODEL: gemini-3.5-flash-lite
           LEDGER_FILE: "paper-ledger-hl/ledger.json"
@@ -67,15 +67,13 @@ jobs:
           python - <<'PY'
           import json
           from pathlib import Path
-          p = Path("tradingagents-paper-review/decisions.json")
-          if not p.exists():
+          p = Path("tradingagents-paper-results/decisions.json")
           p = Path("tradingagents-paper-review/decisions.json")
           rows = json.loads(p.read_text())
-          successful = [r for r in rows if r.get("outcome_status") != "ERROR"]
-          if rows and not successful:
-              raise SystemExit("TradingAgents produced no successful analyses; failing the workflow instead of reporting a false green run.")
-          print(f"Successful TradingAgents analyses: {len(successful)}/{len(rows)}")
-          PY
+          ok = [r for r in rows if r.get("outcome_status") != "ERROR"]
+          if rows and not ok:
+          raise SystemExit("No successful analyses")
+          print(f"Successful analyses: {len(ok)}/{len(rows)}")
       
       - name: Show changed files
         run: git status --porcelain
