@@ -20,7 +20,8 @@
    "exit": 6.802789499999999,
    "t1": 1795441500,
    "reason": "SL",
-   "mfe_pct": 0.74
+   "mfe_pct": 0.74,
+   "trail_pnl_pct": -2.872
   },
   {
    "id": "45098973774-INJ/USD",
@@ -42,7 +43,8 @@
    "exit": 6.2995315,
    "t1": 1795419000,
    "reason": "SL",
-   "mfe_pct": 0.666
+   "mfe_pct": 0.666,
+   "trail_pnl_pct": -2.962
   },
   {
    "id": "45098973774-XRP/USD",
@@ -63,7 +65,8 @@
    "exit": 0.9460498500000001,
    "t1": 1795413600,
    "reason": "SL",
-   "mfe_pct": 0.647
+   "mfe_pct": 0.647,
+   "trail_pnl_pct": -2.954
   },
   {
    "id": "45098973774-GRAM/USD",
@@ -84,7 +87,8 @@
    "exit": 0.9952169,
    "t1": 1795416300,
    "reason": "SL",
-   "mfe_pct": 0.377
+   "mfe_pct": 0.377,
+   "trail_pnl_pct": -3.284
   },
   {
    "id": "45098973774-HYPE/USD",
@@ -95,11 +99,14 @@
    "t0": 1795400707,
    "entry": 61.8805,
    "btc0": 60710.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.00011312125790835395,
    "scan": "05 HYPE/USD direction=SHORT score=58.29 long_score=42.91 short_score=58.29 mtf_score=0.5829 vol24h=$265,547,066 spread=0.161 depth10bps=$279,341",
    "cfg": "hl-v7",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 63.437,
+   "t1": 1795487107.0,
+   "move_pct": 2.515
   }
  ]
 }
