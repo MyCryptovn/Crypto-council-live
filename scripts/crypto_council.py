@@ -13,7 +13,6 @@ GEMINI_OPENAI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/cha
 DEFAULT_MODEL_CHAIN = (
     "gemini-3.5-flash-lite",
     "gemini-3.8-flash",
-    "gemini-4-dragon",
 )
 
 
