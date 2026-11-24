@@ -366,39 +366,43 @@ def run_tradingagents(ticker: str, trade_date: str) -> str:
     else:
         context = f"{scan_ctx}\n{crypto_identity(alt_sym)}"
 
+    # Gộp thêm dữ liệu nến & dòng tiền chuyên sâu của Hyperliquid nếu có kèm báo cáo
+    for fn_import in (
+        ("scripts.candle_note", "candle_note"),
+        ("scripts.hl_note", "hl_note"),
+        ("scripts.hl_rich_note", "hl_rich_note"),
+    ):
+        try:
+            mod = __import__(fn_import[0], fromlist=[fn_import[1]])
+            note = getattr(mod, fn_import[1])(ticker)
+            if note:
+                if isinstance(context, dict):
+                    context[fn_import[1]] = note
+                else:
+                    context = f"{context}\n{note}"
+        except Exception:
+            pass
+
     res = run_crypto_council(
         symbol=alt_sym,
         trade_date=trade_date,
         market_context=context,
     )
     return res["decision"]
-    
-    # Safe import candle_note
-    try:
-        from scripts.candle_note import candle_note
-    except ModuleNotFoundError:
-        def candle_note(ticker: str) -> str:
-            return f"[STUB] Candle note missing for {ticker}"
-    try:
-        from scripts.hl_note import hl_note
-    except ModuleNotFoundError:
-        def hl_note(ticker: str) -> str:
-            return ""
-    try:
-        from scripts.hl_rich_note import hl_rich_note
-    except Exception as e:
-        print(f"HL_RICH IMPORT ERROR: {type(e).__name__}: {e}")
-        def hl_rich_note(ticker: str) -> str:
-            return ""
 
-    # Tool overlay (Hyperliquid, chặn Yahoo) được gắn bởi scripts/crypto_overlay.py
-    # trước khi dựng graph, không gán trực tiếp ở đây.
-    print("OVERLAY PATCHED:", apply_overlay())
-    left = verify()
-    if left:
-        raise RuntimeError(f"Yahoo tools còn gắn, dừng để không dùng dữ liệu cổ phiếu: {left}")
-
-    original_resolve_context = TradingAgentsGraph.resolve_instrument_context
+def is_small_alt(symbol: str) -> bool:
+    """Nhận diện altcoin nhỏ dựa trên volume 24h từ scanner."""
+    scan_line = SCAN_INFO.get(symbol, "")
+    # Ví dụ dòng scanner: ... vol24h=$1,234,567 ...
+    import re
+    m = re.search(r"vol24h=\$([0-9,]+)", scan_line)
+    if not m:
+        return True   # không lấy được volume → bỏ cho an toàn
+    try:
+        vol = float(m.group(1).replace(",", ""))
+        return vol < SMALL_ALT_VOLUME_USD
+    except Exception:
+        return True
 
     def crypto_resolve_context(self, symbol: str, asset_type: str = "stock") -> str:
         if asset_type == "crypto":
@@ -418,34 +422,7 @@ def run_tradingagents(ticker: str, trade_date: str) -> str:
                 )
             else:
                 rules = SHORT_RULES
-            return (build_instrument_context(symbol, asset_type, crypto_identity(symbol)) + SHORT_NOTE + hl_perp_note(symbol) + flow_note(symbol) + candle_note(symbol) + hl_note(symbol) + hl_rich_note(symbol) + " SCANNER SNAPSHOT: " + SCAN_INFO.get(symbol.replace("-", "/"), "") + rules)
-        return original_resolve_context(self, symbol, asset_type)
-
-    TradingAgentsGraph.resolve_instrument_context = crypto_resolve_context
-
-    config = dict(DEFAULT_CONFIG)
-    config["llm_provider"] = os.getenv("TRADINGAGENTS_LLM_PROVIDER", "google")
-    config["deep_think_llm"] = os.getenv("TRADINGAGENTS_DEEP_THINK_LLM", config["deep_think_llm"])
-    config["quick_think_llm"] = os.getenv("TRADINGAGENTS_QUICK_THINK_LLM", config["quick_think_llm"])
-    config["max_debate_rounds"] = int(os.getenv("TRADINGAGENTS_MAX_DEBATE_ROUNDS", "1"))
-    config["max_risk_discuss_rounds"] = int(os.getenv("TRADINGAGENTS_MAX_RISK_ROUNDS", "1"))
-    config["llm_max_retries"] = int(os.getenv("TRADINGAGENTS_LLM_MAX_RETRIES", "3"))
-
-    # Fundamentals are intentionally omitted for crypto: company balance sheets
-    # are not the correct data model. Macro/news/social analysts remain available.
-    graph = TradingAgentsGraph(
-        selected_analysts=("market",),
-        debug=False,
-        config=config,
-    )
-    # The paper pipeline has its own point-in-time outcome evaluator. Do not let
-    # the upstream stock-oriented memory resolver make a Yahoo Finance call for
-    # crypto while resolving old lessons.
-    graph._resolve_pending_entries = lambda _ticker: None
-    state, signal = graph.propagate(ticker, trade_date, asset_type="crypto")
-    REASONS[ticker] = str(state.get("final_trade_decision", ""))[:1500]
-    print(f"REASON {ticker}: {REASONS[ticker][:600]}")
-    return str(signal).strip().upper()
+            return (build_instrument_context(symbol, asset_type, crypto_identity(symbol)) + SHORT_NOTE + hl_perp_note(symbol) + candle_note(symbol) + hl_note(symbol) + hl_rich_note(symbol) + " SCANNER SNAPSHOT: " + SCAN_INFO.get(symbol.replace("-", "/"), "") + rules)
 
 
 def realtime_long_candles(pair: str, resolution: str = "1m", limit: int = 50) -> list[list[float]]:
@@ -560,20 +537,6 @@ def wait_for_pending_candles(decisions: list[Decision]) -> None:
     if wait_seconds > 0:
         print(f"WAITING FOR NEXT COMPLETED {INTERVAL_MINUTES}M CANDLE: {wait_seconds:.0f}s")
         time.sleep(wait_seconds)
-
-def is_small_alt(symbol: str) -> bool:
-    """Nhận diện altcoin nhỏ dựa trên volume 24h từ scanner."""
-    scan_line = SCAN_INFO.get(symbol, "")
-    # Ví dụ dòng scanner: ... vol24h=$1,234,567 ...
-    import re
-    m = re.search(r"vol24h=\$([0-9,]+)", scan_line)
-    if not m:
-        return True   # không lấy được volume → bỏ cho an toàn
-    try:
-        vol = float(m.group(1).replace(",", ""))
-        return vol < SMALL_ALT_VOLUME_USD
-    except Exception:
-        return True
         
 def run_with_retry(ticker: str, trade_date: str) -> str:
     # Tìm dữ liệu scanner tương ứng (hỗ trợ cả dạng 'BTC' lẫn 'BTC/USD')
