@@ -1,4 +1,4 @@
-name: TradingAgents Top-10 Paper play
+name: council-analysis
 
 on:
   workflow_dispatch:
@@ -8,7 +8,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: tradingagents-top10-paper
+  group: council-analysis
   cancel-in-progress: false 
 
 jobs:
@@ -64,6 +64,8 @@ jobs:
           python - <<'PY'
           import json
           from pathlib import Path
+          p = Path("tradingagents-paper-review/decisions.json")
+          if not p.exists():
           p = Path("tradingagents-paper-review/decisions.json")
           rows = json.loads(p.read_text())
           successful = [r for r in rows if r.get("outcome_status") != "ERROR"]
