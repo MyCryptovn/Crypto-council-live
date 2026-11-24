@@ -40,9 +40,9 @@ jobs:
           TRADINGAGENTS_LLM_PROVIDER: google
           TRADINGAGENTS_DEEP_THINK_LLM: gemini-3.5-flash-lite
           TRADINGAGENTS_QUICK_THINK_LLM: gemini-3.5-flash-lite
-          TRADINGAGENTS_MAX_DEBATE_ROUNDS: "3"
-          TRADINGAGENTS_MAX_RISK_ROUNDS: "3"
-          TRADINGAGENTS_LLM_MAX_RETRIES: "5"
+          TRADINGAGENTS_MAX_DEBATE_ROUNDS: "1"
+          TRADINGAGENTS_MAX_RISK_ROUNDS: "1"
+          TRADINGAGENTS_LLM_MAX_RETRIES: "3"
         run: python -m scripts.tradingagents_paper
 
       - name: Record paper ledger
