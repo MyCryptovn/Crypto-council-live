@@ -8,11 +8,10 @@ import urllib.error
 import urllib.request
 from typing import Any, Mapping
 
-GOOGLE_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
+GOOGLE_API_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
 GEMINI_OPENAI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
 
 DEFAULT_MODEL_CHAIN = (
-    "gemini-3.8-flash",
     "gemini-3.5-flash-lite",
 )
 
