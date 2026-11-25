@@ -72,6 +72,7 @@ jobs:
               raise SystemExit("TradingAgents produced no successful analyses; failing the workflow instead of reporting a false green run.")
           print(f"Successful TradingAgents analyses: {len(successful)}/{len(rows)}")
           PY
+          python -c "import json; print([(r['symbol'], r['decision'], r.get('outcome_status')) for r in json.load(open('tradingagents-paper-results/decisions.json'))])"
       
       - name: Show changed files
         run: git status --porcelain
