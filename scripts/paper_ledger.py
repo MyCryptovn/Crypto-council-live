@@ -34,7 +34,7 @@ def hl_post(body):
         HL_API,
         data=json.dumps(body).encode("utf-8"),
         headers={"Content-Type": "application/json",
-                 "User-Agent": "TradingAgents-Profect/paper-ledger"},
+                 "User-Agent": "TradingAgents-council-analysis/paper-ledger"},
     )
     with urllib.request.urlopen(req, timeout=30) as r:
         return json.load(r)
@@ -58,7 +58,7 @@ def is_trade_allowed(sym):
 
 
 def trade_coin(t):
-    """Luôn suy ra từ symbol, nên lệnh cũ có pair kiểu Kraken vẫn chấm đúng."""
+    """Luôn suy ra từ symbol, nên lệnh chấm đúng mã ở sàn."""
     return coin_of(t["symbol"])
 
 
