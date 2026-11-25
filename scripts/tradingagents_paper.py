@@ -1,10 +1,10 @@
-"""Connect the Hyperliquid-first Top-10 scanner to TradingAgents for paper-only evaluation.
+"""Connect the Hyperliquid-first Top-10 scanner to TradingAgents council analysis for paper-only evaluation.
 
 Data sources:
 - Hyperliquid perp: scanner universe, candles, order book, funding, open interest, and the paper outcome evaluator.
 - Liquidity context in the prompt: hl_perp_note (from scanner data).
 
-The pinned TradingAgents source remains unchanged. BUY=LONG/SELL=SHORT are paper decisions only;
+The pinned TradingAgents council analysis source remains unchanged. BUY=LONG/SELL=SHORT are paper decisions only;
 live orders stay disabled.
 """
 
