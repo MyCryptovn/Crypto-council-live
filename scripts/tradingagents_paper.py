@@ -538,6 +538,7 @@ def main() -> int:
         return 0
 
     OUT_DIR.mkdir(exist_ok=True)
+    OUT_DIR / "decisions.json").write_text("[]", encoding="utf-8")
     candidates = run_scanner()
     ledger_path = os.getenv("LEDGER_FILE") or os.getenv("WATCH_LEDGER") or "paper-ledger-hl/ledger.json"
     try:
@@ -556,6 +557,8 @@ def main() -> int:
         open_syms = []
 
     open_set = set(open_syms)
+
+        decisions.append(item)
 
     # Gọi LLM mỗi khi chạy có tín hiệu tốt từ mọi dữ liệu để LONG/SHORT, canh lệnh đang mở
     if REQUIRE_DIRECTION:
@@ -596,8 +599,8 @@ def main() -> int:
 
         # 3) Spread quá rộng → book xấu, hay HOLD/lỗ
         sp = re.search(r"spread=([0-9.]+)", scan_line)
-        if sp and sym not in open_syms and float(sp.group(1)) > 45.0:
-            print(f"SKIP {sym}: spread {float(sp.group(1)):.1f}bps > 45")
+        if sp and sym not in open_syms and float(sp.group(1)) > 42.0:
+            print(f"SKIP {sym}: spread {float(sp.group(1)):.1f}bps > 42")
             continue
         
         # 4) Alt nhỏ: KHÔNG bỏ — chỉ log (rule chặt nằm trong resolve)
