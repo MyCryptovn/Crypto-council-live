@@ -1,4 +1,4 @@
-name: tradingagents-council-analysis
+name: TradingAgents-council-analysis
 
 on:
   workflow_dispatch:
@@ -8,7 +8,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: tradingagents-analysis-paper
+  group: TradingAgents-analysis-paper
   cancel-in-progress: false 
 
 jobs:
