@@ -18,7 +18,7 @@ import pandas as pd
 from langchain_core.tools import tool
 
 HL_INFO_URL = "https://api.hyperliquid.xyz/info"
-USER_AGENT = "Crypto-council-live/hl-data"
+USER_AGENT = "TradingAgents-council-analyis/hl-data"
 MAX_HISTORY_ROWS = 720
 
 
