@@ -520,8 +520,7 @@ def run_with_retry(ticker: str, trade_date: str) -> str:
                 print(f"Gemini tạm lỗi ({msg[:80]}...), chờ {wait}s rồi thử lại ({attempt + 1}/3)")
                 time.sleep(wait)
                 continue
-            raise
-            
+
 def scanner_direction(symbol: str) -> str:
     row = SCAN_ROWS.get(symbol)
     if not row:
@@ -535,10 +534,11 @@ def main() -> int:
         print("PAPER BUY = LONG/SELL = SHORT: NOT RUN — LLM provider credential is required")
         print("PAPER DECISIONS: 0 executable BUY/SELL-like decisions")
         print("LIVE TRADING GATE: DISABLED")
+        OUT_DIR.mkdir(exist_ok=True)
+        (OUT_DIR / "decisions.json").write_text("[]", encoding="utf-8")
         return 0
 
     OUT_DIR.mkdir(exist_ok=True)
-    (OUT_DIR / "decisions.json").write_text("[]", encoding="utf-8")
     candidates = run_scanner()
     ledger_path = os.getenv("LEDGER_FILE") or os.getenv("WATCH_LEDGER") or "paper-ledger-hl/ledger.json"
     try:
@@ -555,10 +555,8 @@ def main() -> int:
         ]
     except Exception:
         open_syms = []
-
     open_set = set(open_syms)
 
-        decisions.append(item)
 
     # Gọi LLM mỗi khi chạy có tín hiệu tốt từ mọi dữ liệu để LONG/SHORT, canh lệnh đang mở
     if REQUIRE_DIRECTION:
@@ -648,7 +646,9 @@ def main() -> int:
             print(f"{rank:02d} {symbol:12} -> ERROR -> {item.error}")
         if successes < MAX_LLM_CANDIDATES and idx < len(pool) - 1:
             time.sleep(75 if item.outcome_status != "ERROR" else 5)
-
+            
+        decisions.append(item)
+        
     wait_for_pending_candles(decisions)
     for item in decisions:
         if item.outcome_status == "ERROR":
