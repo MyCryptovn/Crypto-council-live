@@ -12,15 +12,15 @@ GOOGLE_API_BASE_URL = "https://generativelanguage.googleapis.com"
 GEMINI_OPENAI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
 
 DEFAULT_MODEL_CHAIN = (
-    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash",
     "gemini-3.8-flash",
-    "gemini-3.1-flash-lite",
+    "gemini-3.5-flash-lite",
 )
 
 
 def _get_model_chain() -> list[str]:
     custom = [
-        os.getenv("GOOGLE_API_MODEL", "").strip(),
+        os.getenv("CUSTOM_API_MODEL", "").strip(),
         os.getenv("TRADINGAGENTS_QUICK_THINK_LLM", "").strip(),
         os.getenv("TRADINGAGENTS_DEEP_THINK_LLM", "").strip(),
     ]
@@ -83,13 +83,13 @@ def call_gemini_with_fallback(
             last_err = RuntimeError(f"HTTP {exc.code} ({model}): {err_body}")
             # 429 (rate limit), 503/500/502 (quá tải), 404 (model chưa bật trên key) -> đổi model ngay
             if exc.code in {400, 404, 429, 500, 502, 503, 504} and idx < len(models) - 1:
-                time.sleep(10)
+                time.sleep(20)
                 continue
             raise last_err from exc
         except (urllib.error.URLError, TimeoutError, ValueError) as exc:
             last_err = exc
             if idx < len(models) - 1:
-                time.sleep(10)
+                time.sleep(20)
                 continue
             raise RuntimeError(f"Lỗi kết nối Gemini ({model}): {exc}") from exc
 
