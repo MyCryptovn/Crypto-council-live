@@ -538,7 +538,7 @@ def main() -> int:
         return 0
 
     OUT_DIR.mkdir(exist_ok=True)
-    OUT_DIR / "decisions.json").write_text("[]", encoding="utf-8")
+    (OUT_DIR / "decisions.json").write_text("[]", encoding="utf-8")
     candidates = run_scanner()
     ledger_path = os.getenv("LEDGER_FILE") or os.getenv("WATCH_LEDGER") or "paper-ledger-hl/ledger.json"
     try:
