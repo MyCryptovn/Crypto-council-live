@@ -39,42 +39,42 @@ TOP_N_PER_SIDE = 5
 
 # Lightweight discovery gate.
 MIN_DAY_VOLUME_USD = float(
-    os.getenv("SCANNER_MIN_DAY_VOLUME_USD", "50000")
+    os.getenv("SCANNER_MIN_DAY_VOLUME_USD", "1000000")
 )
 
 # Maximum markets receiving full candle + orderbook analysis.
 MAX_DETAILED_MARKETS = int(
-    os.getenv("SCANNER_MAX_DETAILED_MARKETS", "18")
+    os.getenv("SCANNER_MAX_DETAILED_MARKETS", "10")
 )
 
 # Detailed analysis sample:
 # top liquid markets + a diversified sample of smaller markets.
 TOP_LIQUID_SAMPLE = int(
-    os.getenv("SCANNER_TOP_LIQUID_SAMPLE", "12")
+    os.getenv("SCANNER_TOP_LIQUID_SAMPLE", "8")
 )
 
 MAX_SPREAD_BPS = float(
-    os.getenv("SCANNER_MAX_SPREAD_BPS", "35")
+    os.getenv("SCANNER_MAX_SPREAD_BPS", "20")
 )
 
 MIN_DEPTH_10BPS_USD = float(
-    os.getenv("SCANNER_MIN_DEPTH_10BPS_USD", "10000")
+    os.getenv("SCANNER_MIN_DEPTH_10BPS_USD", "50000")
 )
 
 MIN_QUALITY_SCORE = float(
-    os.getenv("SCANNER_MIN_QUALITY_SCORE", "38")
+    os.getenv("SCANNER_MIN_QUALITY_SCORE", "45")
 )
 
 MIN_DIRECTION_SCORE = float(
-    os.getenv("SCANNER_MIN_DIRECTION_SCORE", "52")
+    os.getenv("SCANNER_MIN_DIRECTION_SCORE", "56")
 )
 
 MIN_DIRECTION_GAP = float(
-    os.getenv("SCANNER_MIN_DIRECTION_GAP", "4")
+    os.getenv("SCANNER_MIN_DIRECTION_GAP", "10")
 )
 
 WATCHLIST_MIN_SCORE = float(
-    os.getenv("SCANNER_WATCHLIST_MIN_SCORE", "48")
+    os.getenv("SCANNER_WATCHLIST_MIN_SCORE", "52")
 )
 
 # Snapshot is useful only if it can be restored between workflow runs.
@@ -288,12 +288,14 @@ def select_deep_scan_markets(
             })
             continue
 
-        change_24h = abs(price / prev_price - 1.0) if prev_price > 0 else 0.0
+        ret_24h = abs(price / prev_price - 1.0) if prev_price > 0 else 0.0
+        # Giới hạn biên độ biến động 24h trong priority để không ưu tiên quá mức coin giật sốc
+        bounded_move = min(abs(ret_24h), 0.25)
         eligible.append({
             "market": market,
             "volume": volume,
-            "change_24h": change_24h,
-            "priority": volume * (1.0 + change_24h * 2.0),
+            "abs_change_24h": abs_ret_24h,
+            "priority": volume * (1.0 + bounded_move * 1.2),
         })
 
     limit = max(1, MAX_DETAILED_MARKETS)
@@ -327,7 +329,7 @@ def select_deep_scan_markets(
                 for i in range(slots)
             })
             for idx in indexes:
-                if len(large) >= slots + top_count:
+                if len(large) >= large_slots + top_count:
                     break
                 large.append(remaining[idx])
 
@@ -359,7 +361,7 @@ def check_freshness(
 
     max_age = INTERVAL_MS[timeframe] * 3 + 60_000
 
-    return 0 <= now_ms - close_time <= max_age
+    return -5_000 <= now_ms - close_time <= max_age
 
 
 def assess_quality(
@@ -374,7 +376,7 @@ def assess_quality(
     book = features.get("book", {})
 
     # Core timeframes: mandatory.
-    required = ("1m", "15m", "1h")
+    required = ("15m", "1h")
 
     for timeframe in required:
         row = timeframes.get(timeframe, {})
@@ -402,23 +404,26 @@ def assess_quality(
         warnings.append("OPTIONAL_1M_DATA_GAPS")
 
     # Orderbook remains mandatory for execution quality.
+    # Orderbook bắt buộc cho chất lượng khớp lệnh
     if not book.get("book_valid"):
         reasons.append("INVALID_ORDERBOOK")
 
-    spread = book.get("spread_bps")
-
-    if spread is None:
+    spread_raw = book.get("spread_bps")
+    spread: float | None = None
+    if spread_raw is None:
         reasons.append("MISSING_SPREAD")
+    else:
+        spread = safe_float(spread_raw, default=-1.0)
+        if spread < 0:
+            reasons.append("INVALID_SPREAD")
+        elif spread > MAX_SPREAD_BPS:
+            reasons.append("SPREAD_TOO_WIDE")
 
-    elif safe_float(spread, 999999) > MAX_SPREAD_BPS:
-        reasons.append("SPREAD_TOO_WIDE")
-
-    depth = safe_float(book.get("depth_10bps_usd"))
-
+    depth = max(0.0, safe_float(book.get("depth_10bps_usd")))
     if depth < MIN_DEPTH_10BPS_USD:
         reasons.append("INSUFFICIENT_10BPS_DEPTH")
 
-    volume = safe_float(market.get("day_volume_usd"))
+    volume = max(0.0, safe_float(market.get("day_volume_usd")))
 
     # Quality components.
     spread_score = 0.0
@@ -433,7 +438,7 @@ def assess_quality(
     depth_score = clamp(
         math.log10(
             max(depth, 1.0) / max(MIN_DEPTH_10BPS_USD, 1.0) + 1
-        ) / 2.0,
+        ) / 1.5,
         0.0,
         1.0,
     )
@@ -441,7 +446,7 @@ def assess_quality(
     volume_score = clamp(
         math.log10(
             max(volume, 1.0) / max(MIN_DAY_VOLUME_USD, 1.0) + 1
-        ) / 2.0,
+        ) / 1.5,
         0.0,
         1.0,
     )
