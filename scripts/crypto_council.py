@@ -2,20 +2,41 @@ from __future__ import annotations
 
 import json
 import os
+import random
 import re
+import threading
 import time
 import urllib.error
 import urllib.request
 from typing import Any, Mapping
 
-GOOGLE_API_BASE_URL = "https://generativelanguage.googleapis.com"
+GOOGLE_INTERACTIONS_URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
 GEMINI_OPENAI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
 
 DEFAULT_MODEL_CHAIN = (
-    "gemini-3.5-flash",
+    "gemini-4-hydrogen",
     "gemini-3.8-flash",
+    "gemini-3.5-flash",
     "gemini-3.5-flash-lite",
 )
+
+# Bộ điều tiết khoảng cách tối thiểu giữa các request để tránh burst gây 503/429
+_RATE_LOCK = threading.Lock()
+_LAST_CALL_TS = 0.0
+
+
+def _throttle_requests() -> None:
+    """Giữ khoảng cách tối thiểu giữa 2 lần gọi API (mặc định 1.5s)."""
+    global _LAST_CALL_TS
+    min_interval = float(os.getenv("GEMINI_MIN_INTERVAL_SEC", "1.5"))
+    if min_interval <= 0:
+        return
+    with _RATE_LOCK:
+        now = time.monotonic()
+        wait = (_LAST_CALL_TS + min_interval) - now
+        if wait > 0:
+            time.sleep(wait)
+        _LAST_CALL_TS = time.monotonic()
 
 
 def _get_model_chain() -> list[str]:
@@ -31,14 +52,131 @@ def _get_model_chain() -> list[str]:
     return chain
 
 
+def _extract_interaction_text(data: Mapping[str, Any]) -> str:
+    if isinstance(data.get("output_text"), str) and data["output_text"].strip():
+        return data["output_text"].strip()
+
+    outputs = data.get("outputs") or []
+    parts: list[str] = []
+    if isinstance(outputs, list):
+        for item in outputs:
+            if not isinstance(item, Mapping):
+                continue
+            if isinstance(item.get("text"), str) and item["text"].strip():
+                parts.append(item["text"].strip())
+            content = item.get("content")
+            if isinstance(content, list):
+                for c in content:
+                    if isinstance(c, Mapping) and isinstance(c.get("text"), str) and c["text"].strip():
+                        parts.append(c.get("text").strip())
+    return "\n".join(parts).strip()
+
+
+def _post_json(
+    url: str,
+    api_key: str,
+    payload: Mapping[str, Any],
+    timeout: float,
+) -> dict[str, Any]:
+    _throttle_requests()
+    body = json.dumps(dict(payload)).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=body,
+        headers={
+            "Content-Type": "application/json",
+            "x-goog-api-key": api_key,
+            "Authorization": f"Bearer {api_key}",
+            "Connection": "close",  # Tránh reuse socket chết trên mạng di động / Termux
+        },
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def _call_single_model(
+    model: str,
+    system_prompt: str,
+    user_prompt: str,
+    api_key: str,
+    timeout: float,
+    temperature: float,
+    thinking_level: str = "low",
+) -> str:
+    use_interactions = (
+        model.startswith("gemini-4")
+        and os.getenv("USE_INTERACTIONS_API", "1").strip() != "0"
+    )
+
+    if use_interactions:
+        combined_input = f"[HƯỚNG DẪN HỆ THỐNG]\n{system_prompt}\n\n[YÊU CẦU]\n{user_prompt}"
+        payload: dict[str, Any] = {
+            "model": model,
+            "input": combined_input,
+            "store": False,
+            "generation_config": {
+                "temperature": temperature,
+                "thinking_level": thinking_level,
+            },
+        }
+        try:
+            data = _post_json(GOOGLE_INTERACTIONS_URL, api_key, payload, timeout=timeout)
+            text = _extract_interaction_text(data)
+            if text:
+                return text
+            raise RuntimeError(f"Model {model} (Interactions) trả về nội dung rỗng.")
+        except urllib.error.HTTPError as exc:
+            # Nếu key/model chưa bật endpoint interactions thì tự chuyển sang OpenAI endpoint
+            if exc.code not in {400, 404}:
+                raise
+
+    oai_payload = {
+        "model": model,
+        "temperature": temperature,
+        "messages": [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_prompt},
+        ],
+    }
+    data = _post_json(GEMINI_OPENAI_URL, api_key, oai_payload, timeout=timeout)
+    choices = data.get("choices") or []
+    if choices and isinstance(choices[0], dict):
+        content = (choices[0].get("message") or {}).get("content") or ""
+        if content.strip():
+            return content.strip()
+    raise RuntimeError(f"Model {model} trả về nội dung rỗng.")
+
+
+def _parse_retry_after(exc: urllib.error.HTTPError, attempt: int) -> float:
+    """Đọc Retry-After từ server nếu có; nếu không thì dùng exponential backoff + jitter."""
+    retry_after = exc.headers.get("Retry-After") if exc.headers else None
+    if retry_after:
+        try:
+            val = float(retry_after.strip())
+            if 0 < val <= 30:
+                return val + random.uniform(0.2, 0.7)
+        except ValueError:
+            pass
+    # 503 thường hết nghẽn sau 2-8s; không ngủ quá lâu làm treo bot
+    base = 2.0 * (2**attempt)
+    return min(base, 12.0) + random.uniform(0.3, 1.0)
+
+
 def call_gemini_with_fallback(
     system_prompt: str,
     user_prompt: str,
-    timeout: float = 45.0,
+    timeout: float = 40.0,
+    temperature: float = 0.1,
+    retries_per_model: int = 3,
+    thinking_level: str = "low",
 ) -> str:
     """
-    Gọi thẳng Google Gemini OpenAI-compatible REST API (không cần langchain/vendor),
-    tự động nhảy sang model dự phòng ngay lập tức khi gặp 429 hoặc 503.
+    Gọi Gemini chống lỗi 503/429/timeout triệt để:
+    - Điều tiết giãn cách request tránh burst.
+    - Retry theo Retry-After hoặc exponential backoff + jitter.
+    - Đóng socket mỗi request (Connection: close) tránh lỗi ngắt kết nối ngầm trên Android/Termux.
+    - Tự động chuyển model dự phòng nếu model hiện tại nghẽn kéo dài.
     """
     api_key = (os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY") or "").strip()
     if not api_key:
@@ -47,57 +185,50 @@ def call_gemini_with_fallback(
     models = _get_model_chain()
     last_err: Exception | None = None
 
-    for idx, model in enumerate(models):
-        payload = {
-            "model": model,
-            "messages": [
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_prompt},
-            ],
-        }
-        body = json.dumps(payload).encode("utf-8")
-        req = urllib.request.Request(
-            GEMINI_OPENAI_URL,
-            data=body,
-            headers={
-                "Content-Type": "application/json",
-                "Authorization": f"Bearer {api_key}",
-            },
-            method="POST",
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-            choices = data.get("choices") or []
-            if choices and isinstance(choices[0], dict):
-                content = (choices[0].get("message") or {}).get("content") or ""
-                if content.strip():
-                    return content.strip()
-            raise RuntimeError(f"Model {model} trả về nội dung rỗng.")
-        except urllib.error.HTTPError as exc:
-            err_body = ""
+    for model in models:
+        for attempt in range(retries_per_model):
             try:
-                err_body = exc.read().decode("utf-8", errors="ignore")[:240]
-            except Exception:
-                pass
-            last_err = RuntimeError(f"HTTP {exc.code} ({model}): {err_body}")
-            # 429 (rate limit), 503/500/502 (quá tải), 404 (model chưa bật trên key) -> đổi model ngay
-            if exc.code in {400, 404, 429, 500, 502, 503, 504} and idx < len(models) - 1:
-                time.sleep(20)
-                continue
-            raise last_err from exc
-        except (urllib.error.URLError, TimeoutError, ValueError) as exc:
-            last_err = exc
-            if idx < len(models) - 1:
-                time.sleep(20)
-                continue
-            raise RuntimeError(f"Lỗi kết nối Gemini ({model}): {exc}") from exc
+                return _call_single_model(
+                    model=model,
+                    system_prompt=system_prompt,
+                    user_prompt=user_prompt,
+                    api_key=api_key,
+                    timeout=timeout,
+                    temperature=temperature,
+                    thinking_level=thinking_level,
+                )
+            except urllib.error.HTTPError as exc:
+                err_body = ""
+                try:
+                    err_body = exc.read().decode("utf-8", errors="ignore")[:240]
+                except Exception:
+                    pass
+                last_err = RuntimeError(f"HTTP {exc.code} ({model}): {err_body}")
+
+                # Lỗi tên model / endpoint không hỗ trợ -> chuyển ngay sang model kế tiếp
+                if exc.code in {400, 404}:
+                    break
+
+                # Lỗi nghẽn tạm thời (503, 502, 504, 500) hoặc rate limit (429) -> retry có backoff
+                if exc.code in {429, 500, 502, 503, 504}:
+                    if attempt < retries_per_model - 1:
+                        time.sleep(_parse_retry_after(exc, attempt))
+                        continue
+                    break
+
+                raise last_err from exc
+            except (urllib.error.URLError, TimeoutError, ValueError, RuntimeError) as exc:
+                last_err = exc
+                if attempt < retries_per_model - 1:
+                    sleep_s = min(2.0 * (2**attempt), 10.0) + random.uniform(0.3, 0.9)
+                    time.sleep(sleep_s)
+                    continue
+                break
 
     raise RuntimeError(f"Tất cả model Gemini đều thất bại. Lỗi cuối: {last_err}")
 
 
 def _extract_action(raw_text: str) -> str:
-    """Trích xuất quyết định chuẩn BUY / SELL / HOLD từ câu trả lời của Thẩm phán."""
     text = (raw_text or "").upper()
     m = re.search(r"FINAL[_\s-]*DECISION\s*[:=]\s*\**\s*(BUY|SELL|HOLD)\b", text)
     if m:
@@ -120,58 +251,87 @@ def run_crypto_council(
     market_context: Mapping[str, Any] | str = "",
 ) -> dict[str, Any]:
     """
-    Hội đồng 3 bước thuần Crypto cho Hyperliquid Perps:
-      1. Chuyên gia Kỹ thuật & Dòng tiền phái sinh đánh giá dữ liệu thực tế.
-      2. Phe Bò vs Phe Gấu tranh biện tìm điểm mù / bẫy thanh khoản.
-      3. Thẩm phán Quản trị Rủi ro chốt BUY / SELL / HOLD.
+    Hội đồng thuần Gemini cho Hyperliquid Perps.
+    Mặc định FAST_COUNCIL=1 dùng 2 bước (Phân tích + Phản biện gộp -> Thẩm phán) để giảm 33% tải API & chống 503.
+    Đặt FAST_COUNCIL=0 nếu muốn tách riêng 3 bước.
     """
     if isinstance(market_context, Mapping):
         ctx_text = json.dumps(dict(market_context), ensure_ascii=False, indent=2)
     else:
         ctx_text = str(market_context or "Không có dữ liệu bổ sung.")
 
-    # Bước 1: Phân tích định lượng (Kỹ thuật + Dòng tiền Phái sinh Hyperliquid)
-    analyst_report = call_gemini_with_fallback(
-        system_prompt=(
-            "Bạn là Chuyên gia Phân tích Định lượng Phái sinh Crypto trên sàn Hyperliquid. "
-            "Nhiệm vụ: đánh giá khách quan xu hướng đa khung (1m/5m/15m/1h/4h), độ lệch sổ lệnh (spread/depth), "
-            "Open Interest, Funding Rate và áp lực mua/bán chủ động. Trả lời ngắn gọn bằng gạch đầu dòng."
-        ),
-        user_prompt=(
-            f"Ngày: {trade_date} | Cặp giao dịch: {symbol}\n"
-            f"Dữ liệu thị trường Hyperliquid:\n{ctx_text}\n\n"
-            "Hãy tóm tắt: (1) Xu hướng chính, (2) Dòng tiền & độ sạch thanh khoản, (3) Rủi ro đảo chiều."
-        ),
-    )
+    fast_council = os.getenv("FAST_COUNCIL", "1").strip() != "0"
 
-    # Bước 2: Tranh biện 2 chiều Bull vs Bear
-    debate_report = call_gemini_with_fallback(
-        system_prompt=(
-            "Bạn điều phối phiên tranh biện ngắn gọn giữa Phe Bò (Bull) và Phe Gấu (Bear) cho lệnh phái sinh ngắn hạn. "
-            "Mỗi phe chỉ nêu 2 luận điểm sắc bén nhất dựa trên số liệu thực tế, chỉ rõ nguy cơ bull trap / bear trap."
-        ),
-        user_prompt=(
-            f"Cặp: {symbol} ({trade_date})\n"
-            f"Báo cáo chuyên gia:\n{analyst_report}\n\n"
-            "Viết ngắn gọn: [PHE BÒ] ... và [PHE GẤU] ..."
-        ),
-    )
+    if fast_council:
+        # Bước 1 (Gộp): Phân tích định lượng + Phản biện 2 chiều Bull/Bear trong 1 lần gọi
+        combined_brief = call_gemini_with_fallback(
+            system_prompt=(
+                "Bạn là Tổ Phân tích & Phản biện Phái sinh Crypto trên Hyperliquid. "
+                "Chỉ dùng số liệu thực tế trong dữ liệu đầu vào; thiếu số liệu thì ghi 'Không có dữ liệu'. "
+                "Trả lời cực kỳ súc tích, không lan man."
+            ),
+            user_prompt=(
+                f"Ngày: {trade_date} | Cặp: {symbol}\n"
+                f"Dữ liệu thị trường:\n{ctx_text}\n\n"
+                "Trình bày đúng 3 phần ngắn gọn:\n"
+                "[ĐỊNH LƯỢNG]: Xu hướng đa khung, thanh khoản/spread, OI & funding.\n"
+                "[PHE BÒ]: 2 luận điểm ủng hộ Long + điều kiện kích hoạt.\n"
+                "[PHE GẤU]: 2 luận điểm ủng hộ Short + nguy cơ bull/bear trap quét SL."
+            ),
+            temperature=0.15,
+            thinking_level="low",
+        )
+        analyst_report = combined_brief
+        debate_report = combined_brief
+    else:
+        analyst_report = call_gemini_with_fallback(
+            system_prompt=(
+                "Bạn là Chuyên gia Phân tích Định lượng Phái sinh Crypto trên Hyperliquid. "
+                "Chỉ dùng số liệu có trong dữ liệu đầu vào; thiếu thì ghi 'Không có dữ liệu'. Ngắn gọn bằng gạch đầu dòng."
+            ),
+            user_prompt=(
+                f"Ngày: {trade_date} | Cặp: {symbol}\n"
+                f"Dữ liệu thị trường:\n{ctx_text}\n\n"
+                "Nêu ngắn gọn: (1) Xu hướng đa khung, (2) Thanh khoản/spread/OI/funding, (3) Rủi ro quét SL."
+            ),
+            temperature=0.1,
+            thinking_level="low",
+        )
 
-    # Bước 3: Thẩm phán Quản trị Rủi ro chốt lệnh
+        debate_report = call_gemini_with_fallback(
+            system_prompt=(
+                "Bạn điều phối tranh biện ngắn gọn giữa Phe Bò và Phe Gấu cho giao dịch phái sinh ngắn hạn. "
+                "Mỗi phe nêu 2 điểm bám sát số liệu và nguy cơ bull/bear trap."
+            ),
+            user_prompt=(
+                f"Cặp: {symbol} ({trade_date})\n"
+                f"Dữ liệu gốc:\n{ctx_text}\n\n"
+                f"Phân tích:\n{analyst_report}\n\n"
+                "Trình bày ngắn gọn:\n[PHE BÒ]: ...\n[PHE GẤU]: ..."
+            ),
+            temperature=0.2,
+            thinking_level="low",
+        )
+
+    # Bước chốt: Thẩm phán Quản trị Rủi ro
     judge_verdict = call_gemini_with_fallback(
         system_prompt=(
-            "Bạn là Thẩm phán Quản trị Rủi ro quỹ giao dịch Hyperliquid (chi phí khứ hồi 0.62%, cắt lỗ 3%). "
-            "Chỉ vào lệnh BUY (Long) hoặc SELL (Short) khi xu hướng đa khung và dòng tiền thực sự đồng thuận, "
-            "đủ biên độ vượt phí 0.62%. Nếu nhiễu, spread giãn rộng hoặc hai phe giằng co ngang sức, bắt buộc chọn HOLD.\n"
-            "Dòng cuối cùng BẮT BUỘC ghi đúng định dạng: FINAL_DECISION: BUY hoặc FINAL_DECISION: SELL hoặc FINAL_DECISION: HOLD"
+            "Bạn là Thẩm phán Quản trị Rủi ro quỹ Hyperliquid (chi phí khứ hồi 0.62%, SL tham chiếu 3%). "
+            "Nguyên tắc sống còn: bảo toàn vốn quan trọng hơn bắt lệnh. "
+            "Chỉ chọn BUY hoặc SELL khi xu hướng đa khung, dòng tiền và thanh khoản thực sự đồng thuận, "
+            "biên độ kỳ vọng đủ lớn vượt phí 0.62% và rủi ro SL 3%. "
+            "Nếu nhiễu, thiếu dữ liệu, spread giãn hoặc hai phe giằng co -> BẮT BUỘC chọn HOLD.\n"
+            "Dòng cuối cùng BẮT BUỘC ghi đúng:\n"
+            "FINAL_DECISION: BUY hoặc FINAL_DECISION: SELL hoặc FINAL_DECISION: HOLD"
         ),
         user_prompt=(
             f"Cặp: {symbol} | Ngày: {trade_date}\n"
             f"Dữ liệu gốc:\n{ctx_text}\n\n"
-            f"Phân tích định lượng:\n{analyst_report}\n\n"
-            f"Tranh biện Bull/Bear:\n{debate_report}\n\n"
-            "Đưa ra nhận định ngắn gọn 3 câu và chốt dòng cuối cùng."
+            f"Báo cáo & Phản biện:\n{debate_report}\n\n"
+            "Viết tối đa 3 câu đánh giá rủi ro/lợi thế, sau đó kết thúc bằng dòng FINAL_DECISION."
         ),
+        temperature=0.0,
+        thinking_level="medium",
     )
 
     decision = _extract_action(judge_verdict)
