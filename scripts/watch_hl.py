@@ -529,9 +529,11 @@ def run_watch_cycle(
     round_idx: int = 1,
 ) -> tuple[list[str], int, bool]:
     ts_utc = time.strftime("%H:%M:%S UTC", time.gmtime())
-    logs: list[str] = [
-        f"WATCH VÒNG {round_idx} {ts_utc} | mode={config.watch_mode} | open={len(positions)}"
-    ]
+    open_n = sum(1 for p in positions if isinstance(p, dict)
+                 and str(p.get("status", "")).lower() == "open"
+                 and str(p.get("action", "")).upper() in ("BUY", "SELL")
+                 and not p.get("base"))
+    logs: list[str] = [f"WATCH VÒNG {round_idx} {ts_utc} | mode={config.watch_mode} | open={open_n}"]
     closed_this_round = 0
     any_updated = False
     cache: dict[str, Any] = {}          # mids + meta + nến, dùng chung cả vòng
