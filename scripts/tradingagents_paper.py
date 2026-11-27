@@ -598,10 +598,9 @@ def main() -> int:
 
     filtered: list[str] = []
     for sym in candidates:
-        norm_syms = sym.replace("-", "/")
-        is_open = sym in open_syms or norm_sym in open_syms or sym.replace("/", "-") in open_syms
+        norm_sym = sym.replace("-", "/")
         # 1) Giới hạn số lệnh mở — vẫn cho phân tích lệnh đang mở
-        if len(open_syms) >= MAX_OPEN_POSITIONS and not is_open:
+        if len(open_syms) >= MAX_OPEN_POSITIONS and sym not in open_syms and norm_sym not in open_syms:
             print(f"SKIP {sym}: max open positions ({MAX_OPEN_POSITIONS})")
             continue
 
@@ -611,13 +610,13 @@ def main() -> int:
         import re
         m = re.search(r"mtf_score=([0-9.]+)", scan_line)
         score = float(m.group(1)) if m else 0.0
-        if score < MIN_MTF_SCORE and not is_open: 
+        if score < MIN_MTF_SCORE and sym not in open_syms and norm_sym not in open_syms:
             print(f"SKIP {sym}: mtf_score {score:.4f} < {MIN_MTF_SCORE}")
             continue
 
         # 3) Spread quá rộng → book xấu, hay HOLD/lỗ
         sp = re.search(r"spread=([0-9.]+)", scan_line)
-        if sp and not is_open and float(sp.group(1)) > MAX_SPREAD_BPS:
+        if sp and sym not in open_syms and norm_sym not in open_syms and float(sp.group(1)) > MAX_SPREAD_BPS:
             print(f"SKIP {sym}: spread {float(sp.group(1)):.1f}bps > {MAX_SPREAD_BPS:g}")
             continue
         
