@@ -720,6 +720,51 @@
    "scan": "03 HYPE/USD direction=SHORT score=60.54 long_score=41.30 short_score=60.54 mtf_score=0.6054 vol24h=$608,911,031 spread=0.313 depth10bps=$172,882",
    "cfg": "hl-v9",
    "src": "hyperliquid"
+  },
+  {
+   "id": "46070410403-ETH/USD",
+   "symbol": "ETH/USD",
+   "pair": "ETH",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1795815424,
+   "entry": 1666.35,
+   "btc0": 59839.5,
+   "status": "open",
+   "spread": 6.001140216649349e-05,
+   "scan": "01 ETH/USD direction=SHORT score=64.89 long_score=35.11 short_score=64.89 mtf_score=0.6489 vol24h=$1,065,417,717 spread=0.600 depth10bps=$17,630,553",
+   "cfg": "hl-v9",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "46070410403-BTC/USD",
+   "symbol": "BTC/USD",
+   "pair": "BTC",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1795815425,
+   "entry": 59839.5,
+   "btc0": 59839.5,
+   "status": "open",
+   "spread": 1.6711369580293953e-05,
+   "scan": "02 BTC/USD direction=SHORT score=61.34 long_score=38.66 short_score=61.34 mtf_score=0.6134 vol24h=$3,587,483,083 spread=0.167 depth10bps=$9,169,818",
+   "cfg": "hl-v9",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "46070410403-TAO/USD",
+   "symbol": "TAO/USD",
+   "pair": "TAO",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1795815425,
+   "entry": 187.555,
+   "btc0": 59839.5,
+   "status": "open",
+   "spread": 5.331769347653171e-05,
+   "scan": "01 TAO/USD direction=LONG score=58.40 long_score=58.40 short_score=44.53 mtf_score=0.5840 vol24h=$4,370,686 spread=1.065 depth10bps=$156,990",
+   "cfg": "hl-v9",
+   "src": "hyperliquid"
   }
  ]
 }
