@@ -366,17 +366,17 @@ def run_tradingagents(ticker: str, trade_date: str) -> str:
 
 def is_small_alt(symbol: str) -> bool:
     """Nhận diện altcoin nhỏ dựa trên volume 24h từ scanner."""
-    scan_line = SCAN_INFO.get(symbol, "")
+    scan_line = SCAN_INFO.get(symbol, "") or SCAN_INFO.get(symbol.replace("-", "/"), "") or SCAN_INFO.get(symbol.replace("/", "-"), "")
     # Ví dụ dòng scanner: ... vol24h=$1,234,567 ...
     import re
-    m = re.search(r"vol24h=\$([0-9,]+)", scan_line)
+    m = re.search(r"vol24h=\$([0-9,]+(?:\.[0-9]+)?)", scan_line)
     if not m:
-        return True   # không lấy được volume → bỏ cho an toàn
+        return False
     try:
         vol = float(m.group(1).replace(",", ""))
         return vol < SMALL_ALT_VOLUME_USD
     except Exception:
-        return True
+        return False
            
 def realtime_long_candles(pair: str, resolution: str = "1m", limit: int = 50) -> list[list[float]]:
     """
