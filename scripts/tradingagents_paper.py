@@ -402,7 +402,7 @@ def realtime_long_candles(pair: str, resolution: str = "1m", limit: int = 50) ->
     # Không loại bỏ nến cuối cùng, giữ lại toàn bộ để bắt sóng real-time mới nhất!
     return out
 
-def realtime_short_candles(pair: str, resolution: str = "1m", limit: int = 50) -> list[list[float]]:
+def realtime_short_candles(pair: str, resolution: str = "1m", limit: int = 100) -> list[list[float]]:
     """
     Lấy dữ liệu nến ngắn hạn (1m hoặc 15m) bao gồm cả nến đang chạy (real-time) 
     để AI bắt các cú bơm xả hoặc biến động khối lượng đột biến.
@@ -544,26 +544,43 @@ def main() -> int:
     try:
         with open(ledger_path, "r", encoding="utf-8") as f:
             ledger_data = json.load(f)
-        trades = ledger_data.get("trades") or ledger_data.get("open_positions") or []
+        raw_trades = ledger_data.get("trades")
+        if raw_trades is None:
+            raw_open = ledger_data.get("open_positions")
+            if isinstance(raw_open, dict):
+                trades = [
+                    {"symbol": k, **(v if isinstance(v, dict) else {}), "status": "open"}
+                    for k, v in raw_open.items()
+                ]
+            elif isinstance(raw_open, list):
+                trades = raw_open
+            else:
+                trades = []
+        else:
+            trades = raw_trades if isinstance(raw_trades, list) else []
+
         open_syms = [
-            t["symbol"]
+            str(t["symbol"])
             for t in trades
             if isinstance(t, dict)
             and str(t.get("status", "")).lower() == "open"
             and t.get("action") != "HOLD"
-            and "symbol" in t
+            and t.get("symbol")
         ]
     except Exception:
         open_syms = []
-    open_set = set(open_syms)
 
+    open_set = set(open_syms)
+    for s in list(open_syms):
+        open_set.add(s.replace("-", "/"))
+        open_set.add(s.replace("/", "-"))
 
     # Gọi LLM mỗi khi chạy có tín hiệu tốt từ mọi dữ liệu để LONG/SHORT, canh lệnh đang mở
     if REQUIRE_DIRECTION:
         before = len(candidates)
         candidates = [
             s for s in candidates
-            if s in open_set or scanner_direction(s) in ("LONG", "SHORT")
+            if s in open_syms or scanner_direction(s) in ("LONG", "SHORT")
         ]
         print(f"DIRECTION FILTER: {before} -> {len(candidates)} (chỉ LONG/SHORT, giữ lệnh đang mở)")
 
@@ -580,6 +597,7 @@ def main() -> int:
 
     filtered: list[str] = []
     for sym in candidates:
+        open_syms = sym.replace("-", "/")
         # 1) Giới hạn số lệnh mở — vẫn cho phân tích lệnh đang mở
         if len(open_syms) >= MAX_OPEN_POSITIONS and sym not in open_syms:
             print(f"SKIP {sym}: max open positions ({MAX_OPEN_POSITIONS})")
@@ -611,7 +629,6 @@ def main() -> int:
     
     
     trade_date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    decisions: list[Decision] = []
 
     print("TRADINGAGENTS TOP-10 PAPER")
     print("DATA: HYPERLIQUID (price/candles/book/funding/oi)")
@@ -621,8 +638,8 @@ def main() -> int:
     print("REAL ORDERS: DISABLED")
     print(f"CANDIDATES: {len(candidates)}")
 
-    owned = [s for s in candidates if s in open_set]
-    others = [s for s in candidates if s not in open_set]
+    owned = [s for s in candidates if s in open_syms or s.replace("-", "/") in open_syms]
+    others = [s for s in candidates if s not in owned]
     others = sorted(others, key=_strength, reverse=True)
     pool = owned + others
     print(f"POOL: {len(pool)} coin (lệnh đang mở {len(owned)}), mục tiêu {MAX_LLM_CANDIDATES} phân tích thành công")
@@ -645,7 +662,7 @@ def main() -> int:
             item.outcome_status = "ERROR"
             print(f"{rank:02d} {symbol:12} -> ERROR -> {item.error}")
         if successes < MAX_LLM_CANDIDATES and idx < len(pool) - 1:
-            time.sleep(75 if item.outcome_status != "ERROR" else 5)
+            time.sleep(30 if item.outcome_status != "ERROR" else 20)
             
         decisions.append(item)
         
