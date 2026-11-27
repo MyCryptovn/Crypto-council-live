@@ -79,15 +79,21 @@ def _post_json(
     timeout: float,
 ) -> dict[str, Any]:
     _throttle_requests()
+    clean_key = (api_key or "").strip()
     body = json.dumps(dict(payload)).encode("utf-8")
+    headers = {
+        "Content-Type": "application/json",
+        "Connection": "close",
+    }
+    if "/openai/" in url:
+        headers["Authorization"] = f"Bearer {clean_key}"
+    else:
+        headers["x-goog-api-key"] = clean_key
+
     req = urllib.request.Request(
         url,
         data=body,
-        headers={
-            "Content-Type": "application/json",
-            "x-goog-api-key": api_key,
-            "Connection": "close",  # Tránh reuse socket chết trên mạng di động / Termux
-        },
+        headers=headers,
         method="POST",
     )
     with urllib.request.urlopen(req, timeout=timeout) as resp:
