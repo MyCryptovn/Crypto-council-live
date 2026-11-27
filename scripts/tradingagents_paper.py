@@ -466,9 +466,12 @@ def evaluate_decision(
     candle = first_future_candle(pair, analyzed_at)
     if candle is None:
         return None, None, None, None, "PENDING_NEXT_CANDLE", None
-    entry_time = datetime.fromtimestamp(float(candle[0]), tz=timezone.utc).isoformat()
+    ts = float(candle[0])
+    if ts > 1e11:
+        ts = ts / 1000.0
+    entry_time = datetime.fromtimestamp(ts, tz=timezone.utc).isoformat()
     entry_price = float(candle[1])
-    outcome_time = datetime.fromtimestamp(float(candle[0]) + INTERVAL_SECONDS, tz=timezone.utc).isoformat()
+    outcome_time = datetime.fromtimestamp(ts + INTERVAL_SECONDS, tz=timezone.utc).isoformat()
     outcome_price = float(candle[4])
     raw_return = outcome_price / entry_price - 1.0
     signed_return = raw_return if decision in {"BUY", "OVERWEIGHT"} else -raw_return
@@ -483,9 +486,14 @@ def wait_for_pending_candles(decisions: list[Decision]) -> None:
     now = time.time()
     waits = []
     for d in executable:
-        ts = datetime.fromisoformat(d.analyzed_at).timestamp()
+        try:
+            ts = datetime.fromisoformat(d.analyzed_at).timestamp()
+        except Exception:
+            continue
         next_open = math.floor(ts / INTERVAL_SECONDS) * INTERVAL_SECONDS + INTERVAL_SECONDS
         waits.append(max(0.0, next_open + INTERVAL_SECONDS - now))
+    if not waits:
+        return
     wait_seconds = min(max(waits), 60.0)
     if wait_seconds > 0:
         print(f"WAITING FOR NEXT COMPLETED {INTERVAL_MINUTES}M CANDLE: {wait_seconds:.0f}s")
@@ -512,7 +520,11 @@ def run_with_retry(ticker: str, trade_date: str) -> str:
                 trade_date=trade_date,
                 market_context=scan_ctx,
             )
-            return res["decision"]
+            if isinstance(res, dict) and res.get("decision"):
+                return str(res["decision"]).strip().upper()
+            if isinstance(res, str) and res.strip():
+                return res.strip().upper()
+            raise ValueError(f"Unexpected council result: {res!r}")
         except Exception as exc:
             msg = str(exc)
             if attempt < 3 and any(k in msg for k in transient):
@@ -520,6 +532,7 @@ def run_with_retry(ticker: str, trade_date: str) -> str:
                 print(f"Gemini tạm lỗi ({msg[:80]}...), chờ {wait}s rồi thử lại ({attempt + 1}/3)")
                 time.sleep(wait)
                 continue
+            raise
 
 def scanner_direction(symbol: str) -> str:
     row = SCAN_ROWS.get(symbol)
