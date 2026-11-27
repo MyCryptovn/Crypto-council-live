@@ -86,7 +86,6 @@ def _post_json(
         headers={
             "Content-Type": "application/json",
             "x-goog-api-key": api_key,
-            "Authorization": f"Bearer {api_key}",
             "Connection": "close",  # Tránh reuse socket chết trên mạng di động / Termux
         },
         method="POST",
@@ -102,7 +101,7 @@ def _call_single_model(
     api_key: str,
     timeout: float,
     temperature: float,
-    thinking_level: str = "low",
+    thinking_level: str = "medium",
 ) -> str:
     use_interactions = (
         model.startswith("gemini-4")
@@ -128,7 +127,7 @@ def _call_single_model(
             raise RuntimeError(f"Model {model} (Interactions) trả về nội dung rỗng.")
         except urllib.error.HTTPError as exc:
             # Nếu key/model chưa bật endpoint interactions thì tự chuyển sang OpenAI endpoint
-            if exc.code not in {400, 404}:
+            if exc.code not in {400, 401, 403, 404}:
                 raise
 
     oai_payload = {
@@ -166,10 +165,10 @@ def _parse_retry_after(exc: urllib.error.HTTPError, attempt: int) -> float:
 def call_gemini_with_fallback(
     system_prompt: str,
     user_prompt: str,
-    timeout: float = 40.0,
+    timeout: float = 20.0,
     temperature: float = 0.1,
     retries_per_model: int = 3,
-    thinking_level: str = "low",
+    thinking_level: str = "medium",
 ) -> str:
     """
     Gọi Gemini chống lỗi 503/429/timeout triệt để:
