@@ -580,7 +580,7 @@ def main() -> int:
         before = len(candidates)
         candidates = [
             s for s in candidates
-            if s in open_syms or scanner_direction(s) in ("LONG", "SHORT")
+            if s in open_set or scanner_direction(s) in ("LONG", "SHORT")
         ]
         print(f"DIRECTION FILTER: {before} -> {len(candidates)} (chỉ LONG/SHORT, giữ lệnh đang mở)")
 
@@ -592,14 +592,14 @@ def main() -> int:
 
     # ========== BỘ LỌC RỦI RO + CHẤT LƯỢNG ==========
     MAX_OPEN_POSITIONS = 3
-    MIN_MTF_SCORE = 0.32
-    MAX_SPREAD_BPS = 42.0
+    MIN_MTF_SCORE = 0.28
+    MAX_SPREAD_BPS = 45.0
 
     filtered: list[str] = []
     for sym in candidates:
-        open_syms = sym.replace("-", "/")
+        norm_syms = sym.replace("-", "/")
         # 1) Giới hạn số lệnh mở — vẫn cho phân tích lệnh đang mở
-        if len(open_syms) >= MAX_OPEN_POSITIONS and sym not in open_syms:
+        if len(open_syms) >= MAX_OPEN_POSITIONS and sym not in open_syms and norm_sym not in open_syms:
             print(f"SKIP {sym}: max open positions ({MAX_OPEN_POSITIONS})")
             continue
 
@@ -609,14 +609,14 @@ def main() -> int:
         import re
         m = re.search(r"mtf_score=([0-9.]+)", scan_line)
         score = float(m.group(1)) if m else 0.0
-        if score < MIN_MTF_SCORE and sym not in open_syms:
+        if score < MIN_MTF_SCORE and sym not in open_syms and norm_sym not in open_syms: 
             print(f"SKIP {sym}: mtf_score {score:.4f} < {MIN_MTF_SCORE}")
             continue
 
         # 3) Spread quá rộng → book xấu, hay HOLD/lỗ
         sp = re.search(r"spread=([0-9.]+)", scan_line)
-        if sp and sym not in open_syms and float(sp.group(1)) > 42.0:
-            print(f"SKIP {sym}: spread {float(sp.group(1)):.1f}bps > 42")
+        if sp and sym not in open_syms and norm_sym not in open_syms and float(sp.group(1)) > 45.0:
+            print(f"SKIP {sym}: spread {float(sp.group(1)):.1f}bps > 45")
             continue
         
         # 4) Alt nhỏ: KHÔNG bỏ — chỉ log (rule chặt nằm trong resolve)
