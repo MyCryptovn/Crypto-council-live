@@ -39,7 +39,7 @@ TOP_N_PER_SIDE = 5
 
 # Lightweight discovery gate.
 MIN_DAY_VOLUME_USD = float(
-    os.getenv("SCANNER_MIN_DAY_VOLUME_USD", "1000000")
+    os.getenv("SCANNER_MIN_DAY_VOLUME_USD", "500000")
 )
 
 # Maximum markets receiving full candle + orderbook analysis.
@@ -254,7 +254,7 @@ def update_oi_state(
 
 # Ngưỡng nhóm altcoin thanh khoản tốt (có thể chỉnh bằng biến môi trường)
 MID_ALT_MIN_VOLUME_USD = float(os.getenv("SCANNER_MID_ALT_MIN_VOLUME_USD", "100000"))
-MID_ALT_MAX_VOLUME_USD = float(os.getenv("SCANNER_MID_ALT_MAX_VOLUME_USD", "5000000"))
+MID_ALT_MAX_VOLUME_USD = float(os.getenv("SCANNER_MID_ALT_MAX_VOLUME_USD", "1000000"))
 MID_ALT_SLOTS = int(os.getenv("SCANNER_MID_ALT_SLOTS", "5"))
 
 
