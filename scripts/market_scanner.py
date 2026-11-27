@@ -1058,7 +1058,7 @@ def main() -> int:
         },
         "summary": {
             "quality_passed": sum(
-                1 for row in rows if row.get["passed_quality"]
+                1 for row in rows if row.get("passed_quality")
             ),
             "long_candidates": len(long_rows),
             "short_candidates": len(short_rows),
