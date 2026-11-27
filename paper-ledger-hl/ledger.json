@@ -460,11 +460,14 @@
    "t0": 1795714562,
    "entry": 443.38,
    "btc0": 60488.5,
-   "status": "open",
+   "status": "closed",
    "spread": 9.021606748153642e-05,
    "scan": "01 XMR/USD direction=SHORT score=77.87 long_score=22.13 short_score=77.87 mtf_score=0.7787 vol24h=$99,374,383 spread=2.265 depth10bps=$49,913",
    "cfg": "hl-v8",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 405.78,
+   "t1": 1795800962.0,
+   "move_pct": -8.48
   },
   {
    "id": "45868226806-CRV/USD",
@@ -475,11 +478,14 @@
    "t0": 1795714562,
    "entry": 0.178105,
    "btc0": 60488.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.00016843996518908647,
    "scan": "01 CRV/USD direction=LONG score=73.82 long_score=73.82 short_score=26.18 mtf_score=0.7382 vol24h=$2,642,049 spread=1.687 depth10bps=$32,219",
    "cfg": "hl-v8",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 0.17211,
+   "t1": 1795800962.0,
+   "move_pct": -3.366
   },
   {
    "id": "45868226806-JUP/USD",
@@ -490,11 +496,14 @@
    "t0": 1795714562,
    "entry": 0.235935,
    "btc0": 60488.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.00012715366520440905,
    "scan": "02 JUP/USD direction=LONG score=68.89 long_score=68.89 short_score=31.16 mtf_score=0.6889 vol24h=$2,465,105 spread=3.815 depth10bps=$21,723",
    "cfg": "hl-v8",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 0.24577,
+   "t1": 1795800962.0,
+   "move_pct": 4.169
   },
   {
    "id": "45868226806-INJ/USD",
@@ -505,11 +514,14 @@
    "t0": 1795714562,
    "entry": 6.14025,
    "btc0": 60488.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.0001791458002523045,
    "scan": "03 INJ/USD direction=LONG score=67.32 long_score=67.32 short_score=32.68 mtf_score=0.6732 vol24h=$2,361,076 spread=1.627 depth10bps=$37,821",
    "cfg": "hl-v8",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 6.3206,
+   "t1": 1795800962.0,
+   "move_pct": 2.937
   },
   {
    "id": "45868226806-NEAR/USD",
@@ -520,11 +532,14 @@
    "t0": 1795714563,
    "entry": 3.07775,
    "btc0": 60488.5,
-   "status": "open",
+   "status": "closed",
    "spread": 3.249126797165687e-05,
    "scan": "04 NEAR/USD direction=LONG score=65.28 long_score=65.28 short_score=34.72 mtf_score=0.6528 vol24h=$60,507,520 spread=0.326 depth10bps=$258,425",
    "cfg": "hl-v8",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 3.0178,
+   "t1": 1795800963.0,
+   "move_pct": -1.948
   },
   {
    "id": "45944047353-HYPE/USD",
@@ -659,6 +674,51 @@
    "spread": 5.7768406458455306e-05,
    "scan": "05 ETH/USD direction=LONG score=56.32 long_score=56.32 short_score=44.46 mtf_score=0.5632 vol24h=$696,088,632 spread=0.578 depth10bps=$13,510,286",
    "cfg": "hl-v8",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "46046293448-BTC/USD",
+   "symbol": "BTC/USD",
+   "pair": "BTC",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1795803330,
+   "entry": 59895.5,
+   "btc0": 59895.5,
+   "status": "open",
+   "spread": 1.6695745089363975e-05,
+   "scan": "01 BTC/USD direction=SHORT score=67.04 long_score=32.96 short_score=67.04 mtf_score=0.6704 vol24h=$3,550,794,454 spread=0.167 depth10bps=$12,643,367",
+   "cfg": "hl-v9",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "46046293448-ETH/USD",
+   "symbol": "ETH/USD",
+   "pair": "ETH",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1795803330,
+   "entry": 1671.25,
+   "btc0": 59895.5,
+   "status": "open",
+   "spread": 5.9835452505555154e-05,
+   "scan": "02 ETH/USD direction=SHORT score=64.10 long_score=40.45 short_score=64.10 mtf_score=0.6410 vol24h=$1,043,493,645 spread=0.599 depth10bps=$19,425,720",
+   "cfg": "hl-v9",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "46046293448-HYPE/USD",
+   "symbol": "HYPE/USD",
+   "pair": "HYPE",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1795803330,
+   "entry": 63.657,
+   "btc0": 59895.5,
+   "status": "open",
+   "spread": 9.4255148687389e-05,
+   "scan": "03 HYPE/USD direction=SHORT score=60.54 long_score=41.30 short_score=60.54 mtf_score=0.6054 vol24h=$608,911,031 spread=0.313 depth10bps=$172,882",
+   "cfg": "hl-v9",
    "src": "hyperliquid"
   }
  ]
