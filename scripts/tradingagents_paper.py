@@ -601,7 +601,7 @@ def main() -> int:
         norm_syms = sym.replace("-", "/")
         is_open = sym in open_syms or norm_sym in open_syms or sym.replace("/", "-") in open_syms
         # 1) Giới hạn số lệnh mở — vẫn cho phân tích lệnh đang mở
-        if len(open_syms) >= MAX_OPEN_POSITIONS and not in open:
+        if len(open_syms) >= MAX_OPEN_POSITIONS and not is_open:
             print(f"SKIP {sym}: max open positions ({MAX_OPEN_POSITIONS})")
             continue
 
