@@ -8,7 +8,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: TradingAgents-analysis-paper
+  group: crypto-council-paper
   cancel-in-progress: false 
 
 jobs:
@@ -91,6 +91,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: tradingagents-paper-results
+          name: crypto-council-paper-results
           path: tradingagents-paper-results/
           retention-days: 7
