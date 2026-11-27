@@ -447,15 +447,15 @@ def hl_candle_summary(coin: str, interval: str, minutes: int, now_ms: int) -> di
     }
 
 
-def hl_market_context(coin: str, cache: dict, now_ms: int) -> dict:
+def hl_market_context(coin: str, cache: dict, now_ms: int, timeout: float = 6.0) -> dict:
     """Mark, OI (USD), funding, volume 24h + nến 1m/15m/1h. Cache theo vòng."""
     if "mids" not in cache:
-        mids = post_hl_info({"type": "allMids"})
+        mids = post_hl_info({"type": "allMids"}, timeout=timeout)
         cache["mids"] = mids if isinstance(mids, dict) else {}
     if "meta" not in cache:
-        data = post_hl_info({"type": "metaAndAssetCtxs"})
-        names = [u.get("name") for u in data[0].get("universe", [])]
-        ctxs = data[1]
+        data = post_hl_info({"type": "metaAndAssetCtxs"}, timeout=timeout)
+        names = [u.get("name") for u in data[0].get("universe", [])] if isinstance(data, list) and len(data) > 0 and isinstance(data[0], dict) else []
+        ctxs = data[1] if isinstance(data, list) and len(data) > 1 and isinstance(data[1], list) else []
         cache["meta"] = {n: c for n, c in zip(names, ctxs) if n and isinstance(c, dict)}
 
     hl_coin = normalize_hl_coin(coin)
@@ -557,7 +557,7 @@ def run_watch_cycle(
         entry = _to_float(pos.get("entry") or pos.get("entry_price") or pos.get("avg_entry"))
 
         try:
-            ctx = hl_market_context(coin, cache, now_ms)
+            ctx = hl_market_context(coin, cache, now_ms, timeout=config.http_timeout)
         except Exception as exc:
             logs.append(f"  [HL] {coin} {side} warn=ctx {exc} -> GIỮ LỆNH AN TOÀN")
             continue
@@ -566,6 +566,16 @@ def run_watch_cycle(
         if entry <= 0 or not px:
             logs.append(f"  [HL] {coin} {side} PNL_UNKNOWN (entry={entry}, px={px}) -> GIỮ LỆNH AN TOÀN")
             continue
+
+        cur_pnl = round(pnl_pct_from(side, entry, px), 3)
+        if config.watch_mode == "close":
+            pos["pnl_pct"] = cur_pnl
+            state = extract_position_state({**pos, "side": side})
+            pos["peak_pnl_pct"] = state["peak_pnl_pct"]
+            any_updated = True
+        else:
+            state = extract_position_state({**pos, "pnl_pct": cur_pnl, "side": side})
+
 
         # Ghi PnL thật vào vị thế rồi đọc lại state để có peak/giveback đúng
         pos["pnl_pct"] = round(pnl_pct_from(side, entry, px), 3)
