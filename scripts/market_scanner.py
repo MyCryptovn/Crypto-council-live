@@ -254,7 +254,7 @@ def update_oi_state(
 
 # Ngưỡng nhóm altcoin thanh khoản tốt (có thể chỉnh bằng biến môi trường)
 MID_ALT_MIN_VOLUME_USD = float(os.getenv("SCANNER_MID_ALT_MIN_VOLUME_USD", "100000"))
-MID_ALT_MAX_VOLUME_USD = float(os.getenv("SCANNER_MID_ALT_MAX_VOLUME_USD", "3000000"))
+MID_ALT_MAX_VOLUME_USD = float(os.getenv("SCANNER_MID_ALT_MAX_VOLUME_USD", "5000000"))
 MID_ALT_SLOTS = int(os.getenv("SCANNER_MID_ALT_SLOTS", "5"))
 
 
@@ -479,7 +479,7 @@ def assess_quality(
     )
 
     if quality_score < MIN_QUALITY_SCORE:
-        reasons.append("QUALITY_SCORE_TOO_LOW")
+        reasons.append("QUALITY_SCORE_TOO_HIGH")
 
     return {
         "quality_score": round(quality_score, 2),
@@ -1058,15 +1058,14 @@ def main() -> int:
         },
         "summary": {
             "quality_passed": sum(
-                1 for row in rows if row["passed_quality"]
+                1 for row in rows if row.get["passed_quality"]
             ),
             "long_candidates": len(long_rows),
             "short_candidates": len(short_rows),
             "watchlist": len(watchlist),
             "rejected": len(rejected) + len(discovery_rejected),
             "analysis_errors": sum(
-                1 for row in rejected
-                if "error" in row
+                1 for row in rows if row.get("error")
             ),
         },
         "top_long": long_rows,
