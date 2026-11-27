@@ -99,7 +99,7 @@ def hyper_candles(coin: str, interval: str = "1h", count: int = 200):
         for r in rows
     ]
 SCAN_INFO = {} 
-MAX_LLM_CANDIDATES = int(os.getenv("MAX_LLM_CANDIDATES", "5"))
+MAX_LLM_CANDIDATES = int(os.getenv("MAX_LLM_CANDIDATES", "3"))
 REQUIRE_DIRECTION = os.getenv("REQUIRE_DIRECTION", "1") == "1"
 SCAN_ROWS = {}
 REASONS = {}
@@ -567,20 +567,21 @@ def main() -> int:
             and t.get("action") != "HOLD"
             and t.get("symbol")
         ]
+        open_syms = []
+        for s in open_syms:
+            for variant in (s, s.replace("-", "/"), s.replace("/", "-")):
+                if variant and variant not in open_syms:
+                    open_syms.append(variant)
+    
     except Exception:
         open_syms = []
-
-    open_set = set(open_syms)
-    for s in list(open_syms):
-        open_set.add(s.replace("-", "/"))
-        open_set.add(s.replace("/", "-"))
 
     # Gọi LLM mỗi khi chạy có tín hiệu tốt từ mọi dữ liệu để LONG/SHORT, canh lệnh đang mở
     if REQUIRE_DIRECTION:
         before = len(candidates)
         candidates = [
             s for s in candidates
-            if s in open_set or scanner_direction(s) in ("LONG", "SHORT")
+            if s in open_syms or s.replace("-", "/") in open_syms or scanner_direction(s) in ("LONG", "SHORT")
         ]
         print(f"DIRECTION FILTER: {before} -> {len(candidates)} (chỉ LONG/SHORT, giữ lệnh đang mở)")
 
@@ -598,25 +599,26 @@ def main() -> int:
     filtered: list[str] = []
     for sym in candidates:
         norm_syms = sym.replace("-", "/")
+        is_open = sym in open_syms or norm_sym in open_syms or sym.replace("/", "-") in open_syms
         # 1) Giới hạn số lệnh mở — vẫn cho phân tích lệnh đang mở
-        if len(open_syms) >= MAX_OPEN_POSITIONS and sym not in open_syms and norm_sym not in open_syms:
+        if len(open_syms) >= MAX_OPEN_POSITIONS and not in open:
             print(f"SKIP {sym}: max open positions ({MAX_OPEN_POSITIONS})")
             continue
 
-        scan_line = SCAN_INFO.get(sym, "") or SCAN_INFO.get(sym.replace("-", "/"), "")
+        scan_line = SCAN_INFO.get(sym, "") or SCAN_INFO.get(norm_sym, "")
 
         # 2) mtf_score (lệnh đang mở thì không chặn)
         import re
         m = re.search(r"mtf_score=([0-9.]+)", scan_line)
         score = float(m.group(1)) if m else 0.0
-        if score < MIN_MTF_SCORE and sym not in open_syms and norm_sym not in open_syms: 
+        if score < MIN_MTF_SCORE and not is_open: 
             print(f"SKIP {sym}: mtf_score {score:.4f} < {MIN_MTF_SCORE}")
             continue
 
         # 3) Spread quá rộng → book xấu, hay HOLD/lỗ
         sp = re.search(r"spread=([0-9.]+)", scan_line)
-        if sp and sym not in open_syms and norm_sym not in open_syms and float(sp.group(1)) > 45.0:
-            print(f"SKIP {sym}: spread {float(sp.group(1)):.1f}bps > 45")
+        if sp and not is_open and float(sp.group(1)) > MAX_SPREAD_BPS:
+            print(f"SKIP {sym}: spread {float(sp.group(1)):.1f}bps > {MAX_SPREAD_BPS:g}")
             continue
         
         # 4) Alt nhỏ: KHÔNG bỏ — chỉ log (rule chặt nằm trong resolve)
@@ -638,7 +640,7 @@ def main() -> int:
     print("REAL ORDERS: DISABLED")
     print(f"CANDIDATES: {len(candidates)}")
 
-    owned = [s for s in candidates if s in open_syms or s.replace("-", "/") in open_syms]
+    owned = [s for s in candidates if s in open_syms or s.replace("-", "/") in open_syms or s.replace("/", "-") in open_syms]
     others = [s for s in candidates if s not in owned]
     others = sorted(others, key=_strength, reverse=True)
     pool = owned + others
