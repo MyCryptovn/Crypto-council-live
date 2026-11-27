@@ -289,6 +289,7 @@ def select_deep_scan_markets(
             continue
 
         ret_24h = abs(price / prev_price - 1.0) if prev_price > 0 else 0.0
+        abs_ret_24h = abs(ret_24h)
         # Giới hạn biên độ biến động 24h trong priority để không ưu tiên quá mức coin giật sốc
         bounded_move = min(abs(ret_24h), 0.25)
         eligible.append({
