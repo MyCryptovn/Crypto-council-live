@@ -171,7 +171,7 @@ def _parse_retry_after(exc: urllib.error.HTTPError, attempt: int) -> float:
 def call_gemini_with_fallback(
     system_prompt: str,
     user_prompt: str,
-    timeout: float = 20.0,
+    timeout: float = 12.0,
     temperature: float = 0.1,
     retries_per_model: int = 3,
     thinking_level: str = "medium",
@@ -271,20 +271,20 @@ def run_crypto_council(
         # Bước 1 (Gộp): Phân tích định lượng + Phản biện 2 chiều Bull/Bear trong 1 lần gọi
         combined_brief = call_gemini_with_fallback(
             system_prompt=(
-                "Bạn là Tổ Phân tích & Phản biện Phái sinh Crypto trên Hyperliquid. "
-                "Chỉ dùng số liệu thực tế trong dữ liệu đầu vào; thiếu số liệu thì ghi 'Không có dữ liệu'. "
-                "Trả lời cực kỳ súc tích, không lan man."
+                "Bạn là Tổ Phân tích dữ liệu & Phản biện Phái sinh Crypto trên Hyperliquid. "
+                "Chỉ dùng số liệu thực tế trong dữ liệu đầu vào live; thiếu số liệu thì ghi 'Không có dữ liệu'. "
+                "Trả lời cực kỳ súc tích, chính xác công việc."
             ),
             user_prompt=(
                 f"Ngày: {trade_date} | Cặp: {symbol}\n"
                 f"Dữ liệu thị trường:\n{ctx_text}\n\n"
                 "Trình bày đúng 3 phần ngắn gọn:\n"
                 "[ĐỊNH LƯỢNG]: Xu hướng đa khung, thanh khoản/spread, OI & funding.\n"
-                "[PHE BÒ]: 2 luận điểm ủng hộ Long + điều kiện kích hoạt.\n"
-                "[PHE GẤU]: 2 luận điểm ủng hộ Short + nguy cơ bull/bear trap quét SL."
+                "[PHE BÒ]: 3 luận điểm ủng hộ Long + điều kiện kích hoạt.\n"
+                "[PHE GẤU]: 3 luận điểm ủng hộ Short + nguy cơ bull/bear trap quét SL."
             ),
             temperature=0.15,
-            thinking_level="low",
+            thinking_level="medium",
         )
         analyst_report = combined_brief
         debate_report = combined_brief
@@ -292,7 +292,7 @@ def run_crypto_council(
         analyst_report = call_gemini_with_fallback(
             system_prompt=(
                 "Bạn là Chuyên gia Phân tích Định lượng Phái sinh Crypto trên Hyperliquid. "
-                "Chỉ dùng số liệu có trong dữ liệu đầu vào; thiếu thì ghi 'Không có dữ liệu'. Ngắn gọn bằng gạch đầu dòng."
+                "Chỉ dùng số liệu có trong dữ liệu đầu vào live; thiếu thì ghi 'Không có dữ liệu'."
             ),
             user_prompt=(
                 f"Ngày: {trade_date} | Cặp: {symbol}\n"
@@ -305,8 +305,8 @@ def run_crypto_council(
 
         debate_report = call_gemini_with_fallback(
             system_prompt=(
-                "Bạn điều phối tranh biện ngắn gọn giữa Phe Bò và Phe Gấu cho giao dịch phái sinh ngắn hạn. "
-                "Mỗi phe nêu 2 điểm bám sát số liệu và nguy cơ bull/bear trap."
+                "Bạn điều phối tranh biện ngắn gọn chắc chắn giữa Phe Bò và Phe Gấu cho giao dịch phái sinh ngắn hạn. "
+                "Mỗi phe nêu 3 điểm bám sát số liệu trên hyperliquid và nguy cơ bull/bear trap."
             ),
             user_prompt=(
                 f"Cặp: {symbol} ({trade_date})\n"
@@ -321,10 +321,10 @@ def run_crypto_council(
     # Bước chốt: Thẩm phán Quản trị Rủi ro
     judge_verdict = call_gemini_with_fallback(
         system_prompt=(
-            "Bạn là Thẩm phán Quản trị Rủi ro quỹ Hyperliquid (chi phí khứ hồi 0.62%, SL tham chiếu 3%). "
+            "Bạn là Thẩm phán Quản trị Rủi ro quỹ Hyperliquid (chi phí khứ hồi 0.62%, SL tham chiếu 2.5%). "
             "Nguyên tắc sống còn: bảo toàn vốn quan trọng hơn bắt lệnh. "
-            "Chỉ chọn BUY hoặc SELL khi xu hướng đa khung, dòng tiền và thanh khoản thực sự đồng thuận, "
-            "biên độ kỳ vọng đủ lớn vượt phí 0.62% và rủi ro SL 3%. "
+            "Chỉ chọn BUY hoặc SELL khi xu hướng đa khung, dòng tiền và thanh khoản thực sự có tín hiệu tốt hoặc đồng thuận để quyết định, "
+            "biên độ kỳ vọng đủ lớn vượt phí 0.62% và rủi ro SL 2.5%. "
             "Nếu nhiễu, thiếu dữ liệu, spread giãn hoặc hai phe giằng co -> BẮT BUỘC chọn HOLD.\n"
             "Dòng cuối cùng BẮT BUỘC ghi đúng:\n"
             "FINAL_DECISION: BUY hoặc FINAL_DECISION: SELL hoặc FINAL_DECISION: HOLD"
@@ -335,7 +335,7 @@ def run_crypto_council(
             f"Báo cáo & Phản biện:\n{debate_report}\n\n"
             "Viết tối đa 3 câu đánh giá rủi ro/lợi thế, sau đó kết thúc bằng dòng FINAL_DECISION."
         ),
-        temperature=0.0,
+        temperature=0.1,
         thinking_level="high",
     )
 
