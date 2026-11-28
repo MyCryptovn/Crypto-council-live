@@ -300,7 +300,7 @@ def run_crypto_council(
                 "Nêu ngắn gọn: (1) Xu hướng đa khung, (2) Thanh khoản/spread/OI/funding, (3) Rủi ro quét SL."
             ),
             temperature=0.1,
-            thinking_level="low",
+            thinking_level="medium",
         )
 
         debate_report = call_gemini_with_fallback(
@@ -315,7 +315,7 @@ def run_crypto_council(
                 "Trình bày ngắn gọn:\n[PHE BÒ]: ...\n[PHE GẤU]: ..."
             ),
             temperature=0.2,
-            thinking_level="low",
+            thinking_level="medium",
         )
 
     # Bước chốt: Thẩm phán Quản trị Rủi ro
@@ -336,7 +336,7 @@ def run_crypto_council(
             "Viết tối đa 3 câu đánh giá rủi ro/lợi thế, sau đó kết thúc bằng dòng FINAL_DECISION."
         ),
         temperature=0.0,
-        thinking_level="medium",
+        thinking_level="high",
     )
 
     decision = _extract_action(judge_verdict)
