@@ -1,0 +1,19 @@
+# Python bytecode & cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Môi trường & file nhạy cảm cục bộ
+.env
+.env.*
+!.env.example
+
+# File tạm / log cục bộ
+*.log
+*.tmp
+
+# Kết quả run sinh ra tự động (nếu chỉ muốn lưu artifact hoặc commit sổ riêng)
+tradingagents-council-paper-results/
