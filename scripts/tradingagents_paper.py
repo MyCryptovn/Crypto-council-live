@@ -29,8 +29,8 @@ NORMAL_TAKER_BUY = 0.47
 
 TOP_N = 10
 OUT_DIR = Path("tradingagents-council-paper-results")
-INTERVAL_MINUTES = 60
-INTERVAL_SECONDS = INTERVAL_MINUTES * 60
+INTERVAL_MINUTES = 90
+INTERVAL_SECONDS = INTERVAL_MINUTES * 90
 HYPER_API = "https://api.hyperliquid.xyz/info"
 
 @dataclass
@@ -239,7 +239,7 @@ def run_scanner() -> list[str]:
                 f"Missing or invalid Long/Short scores for {sym}: {e}"
             ) from e
 
-        # Lấy nguyên dòng kết quả của scanner.
+        # Lấy dòng kết quả của scanner và lọc kết quả trong tradingagents_paper.
         # Dòng này chứa mtf_score, vol24h, spread,
         # depth10bps và các thông tin lọc khác.
         pattern = re.compile(
@@ -260,7 +260,7 @@ def run_scanner() -> list[str]:
             print(f"SKIP {sym}: no scanner output line")
             continue
 
-        # Không cho phép pipeline âm thầm nhận mtf_score = 0.
+        # cho phép analysis nhận mtf_score = 1.
         if "mtf_score=" not in scanner_line:
             raise RuntimeError(
                 f"Scanner output for {sym} is missing mtf_score"
@@ -343,6 +343,7 @@ def run_tradingagents(ticker: str, trade_date: str) -> str:
         ("scripts.candle_note", "candle_note"),
         ("scripts.hl_note", "hl_note"),
         ("scripts.hl_rich_note", "hl_rich_note"),
+        ("scripts.hl_feeder", "hl_feeder")
     ):
         try:
             mod = __import__(fn_import[0], fromlist=[fn_import[1]])
@@ -472,9 +473,9 @@ def evaluate_decision(
     entry_time = datetime.fromtimestamp(ts, tz=timezone.utc).isoformat()
     entry_price = float(candle[1])
     outcome_time = datetime.fromtimestamp(ts + INTERVAL_SECONDS, tz=timezone.utc).isoformat()
-    outcome_price = float(candle[4])
+    outcome_price = float(candle[3])
     raw_return = outcome_price / entry_price - 1.0
-    signed_return = raw_return if decision in {"BUY", "OVERWEIGHT"} else -raw_return
+    signed_return = raw_return if decision in {"BUY", "OVERWEIGHT"} else raw_return
     return entry_time, entry_price, outcome_time, outcome_price, "MEASURED", signed_return
 
 
@@ -494,7 +495,7 @@ def wait_for_pending_candles(decisions: list[Decision]) -> None:
         waits.append(max(0.0, next_open + INTERVAL_SECONDS - now))
     if not waits:
         return
-    wait_seconds = min(max(waits), 60.0)
+    wait_seconds = min(max(waits), 120.0)
     if wait_seconds > 0:
         print(f"WAITING FOR NEXT COMPLETED {INTERVAL_MINUTES}M CANDLE: {wait_seconds:.0f}s")
         time.sleep(wait_seconds)
@@ -633,7 +634,7 @@ def main() -> int:
             print(f"SKIP {sym}: spread {float(sp.group(1)):.1f}bps > {MAX_SPREAD_BPS:g}")
             continue
         
-        # 4) Alt nhỏ: KHÔNG bỏ — chỉ log (rule chặt nằm trong resolve)
+        # 4) Alt nhỏ: KHÔNG bỏ — in log theo dõi
         if is_small_alt(sym):
             print(f"SMALL ALT: {sym} → rule chặt áp dụng an toàn")
 
@@ -676,7 +677,7 @@ def main() -> int:
             item.outcome_status = "ERROR"
             print(f"{rank:02d} {symbol:12} -> ERROR -> {item.error}")
         if successes < MAX_LLM_CANDIDATES and idx < len(pool) - 1:
-            time.sleep(10 if item.outcome_status != "ERROR" else 20)
+            time.sleep(10)
             
         decisions.append(item)
         
@@ -692,14 +693,16 @@ def main() -> int:
                 item.outcome_price,
                 item.outcome_status,
                 signed_return,
-            ) = evaluate_decision(item.symbol.replace("/", ""), item.decision, item.analyzed_at)
+            ) = evaluate_decision(item.symbol.replace("/", "-"), item.decision, item.analyzed_at)
             if signed_return is not None:
                 item.return_pct = signed_return
             print(f"{item.rank:02d} {item.symbol:12} -> {item.decision:12} -> {item.outcome_status}")
         except Exception as exc:
             item.error = f"{type(exc).__name__}: {exc}"
             item.outcome_status = "ERROR"
+            print(f"{item.rank:02d} {item.symbol:12} -> {item.decision:12} -> ERROR -> {item.error}")
 
+    
     payload = [asdict(item) for item in decisions]
     for p in payload:
         p["scan"] = SCAN_INFO.get(p["symbol"], "")
