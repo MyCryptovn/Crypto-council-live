@@ -31,7 +31,7 @@ from scripts.hl_feeder import (
 # CONFIGURATION
 # ============================================================
 
-OUT_DIR = Path("tradingagents-paper-results")
+OUT_DIR = Path("tradingagents-council-paper-results")
 RESULT_FILE = OUT_DIR / "scanner.json"
 OI_STATE_FILE = OUT_DIR / "hl_oi_snapshots.json"
 
@@ -525,7 +525,7 @@ def timeframe_direction(row: dict, timeframe: str) -> float:
     )
 
     # Trend quan trọng hơn một chút ở khung lớn, momentum quan trọng hơn ở khung nhỏ
-    if timeframe in ("1m", "5m"):
+    if timeframe in ("1m", "15m"):
         return clamp(0.40 * trend_signal + 0.60 * momentum_signal)
     else:
         return clamp(0.60 * trend_signal + 0.40 * momentum_signal)
@@ -584,7 +584,7 @@ def calculate_direction_scores(
     # Volume confirmation
     volume_ratios = [
         safe_float(timeframes.get(tf, {}).get("volume_ratio"))
-        for tf in ("5m", "15m")
+        for tf in ("1m", "15m")
         if timeframes.get(tf, {}).get("valid")
     ]
     volume_ratio = sum(volume_ratios) / len(volume_ratios) if volume_ratios else 1.0
@@ -906,8 +906,8 @@ def print_report(
             f"{','.join(row.get('reasons', row.get('rejection_reasons', [])))}"
         )
 
-    # Backward-compatible output for the existing paper pipeline.
-    # Native symbols only: the old CoinGecko ticker adapter does not
+    # Backward-compatible output for the existing paper analysis.
+    # Native symbols only: the old Hyper ticker adapter
     # yet safely understand DEX-prefixed HIP-3 market identifiers.
     compatibility = []
 
