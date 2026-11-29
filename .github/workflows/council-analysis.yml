@@ -65,14 +65,14 @@ jobs:
           python - <<'PY'
           import json
           from pathlib import Path
-          p = Path("tradingagents-paper-results/decisions.json")
+          p = Path("tradingagents-council-paper-results/decisions.json")
           rows = json.loads(p.read_text())
           successful = [r for r in rows if r.get("outcome_status") != "ERROR"]
           if rows and not successful:
               raise SystemExit("TradingAgents produced no successful analyses; failing the workflow instead of reporting a false green run.")
           print(f"Successful TradingAgents analyses: {len(successful)}/{len(rows)}")
           PY
-          python -c "import json; print([(r['symbol'], r['decision'], r.get('outcome_status')) for r in json.load(open('tradingagents-paper-results/decisions.json'))])"
+          python -c "import json; print([(r['symbol'], r['decision'], r.get('outcome_status')) for r in json.load(open('tradingagents-council-paper-results/decisions.json'))])"
       
       - name: Show changed files
         run: git status --porcelain
@@ -92,5 +92,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: crypto-council-paper-results
-          path: tradingagents-paper-results/
+          path: tradingagents-council-paper-results/
           retention-days: 7
