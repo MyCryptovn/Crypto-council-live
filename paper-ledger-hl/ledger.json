@@ -874,11 +874,14 @@
    "t0": 1795853489,
    "entry": 1656.35,
    "btc0": 59715.5,
-   "status": "open",
+   "status": "closed",
    "spread": 6.0373713285317976e-05,
    "scan": "02 ETH/USD direction=SHORT score=56.47 long_score=43.53 short_score=56.47 mtf_score=0.5647 vol24h=$746,253,011 spread=0.604 depth10bps=$15,083,149",
    "cfg": "hl-v9",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 1647.7,
+   "t1": 1795939889.0,
+   "move_pct": -0.522
   },
   {
    "id": "46161388519-HYPE/USD",
@@ -997,6 +1000,51 @@
    "status": "open",
    "spread": 1.3893423547950936e-05,
    "scan": "02 ZEC/USD direction=SHORT score=57.77 long_score=42.23 short_score=57.77 mtf_score=0.5777 vol24h=$133,471,756 spread=0.694 depth10bps=$207,631",
+   "cfg": "hl-v9",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "46273816559-HYPE/USD",
+   "symbol": "HYPE/USD",
+   "pair": "HYPE",
+   "action": "BUY",
+   "raw": "BUY",
+   "t0": 1795963608,
+   "entry": 64.24600000000001,
+   "btc0": 60015.5,
+   "status": "open",
+   "spread": 6.226068549022333e-05,
+   "scan": "01 HYPE/USD direction=LONG score=71.10 long_score=71.10 short_score=29.18 mtf_score=0.7110 vol24h=$221,063,462 spread=0.156 depth10bps=$177,627",
+   "cfg": "hl-v9",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "46273816559-BTC/USD",
+   "symbol": "BTC/USD",
+   "pair": "BTC",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1795963608,
+   "entry": 60015.5,
+   "btc0": 60015.5,
+   "status": "open",
+   "spread": 1.666236222309237e-05,
+   "scan": "02 BTC/USD direction=LONG score=69.01 long_score=69.01 short_score=30.99 mtf_score=0.6901 vol24h=$2,248,474,634 spread=0.167 depth10bps=$11,309,157",
+   "cfg": "hl-v9",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "46273816559-SOL/USD",
+   "symbol": "SOL/USD",
+   "pair": "SOL",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1795963608,
+   "entry": 72.0395,
+   "btc0": 60015.5,
+   "status": "open",
+   "spread": 1.3881273468094237e-05,
+   "scan": "03 SOL/USD direction=LONG score=68.44 long_score=68.44 short_score=28.31 mtf_score=0.6844 vol24h=$127,151,761 spread=0.139 depth10bps=$864,814",
    "cfg": "hl-v9",
    "src": "hyperliquid"
   }
