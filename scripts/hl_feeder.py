@@ -19,8 +19,8 @@ import urllib.error
 from typing import Any
 
 INFO_URL = "https://api.hyperliquid.xyz/info"
-SNAPSHOT_FILE = "tradingagents-paper-results/hl_oi_snapshots.json"
-USER_AGENT = "TradingAgents-Profect/market-feeder"
+SNAPSHOT_FILE = "tradingagents-council-paper-results/hl_oi_snapshots.json"
+USER_AGENT = "TradingAgents-council-analyis/market-feeder"
 
 # Cache lifetime in seconds.
 METADATA_TTL = 30
