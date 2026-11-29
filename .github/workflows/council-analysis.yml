@@ -68,7 +68,7 @@ jobs:
           p = Path("tradingagents-council-paper-results/decisions.json")
           rows = json.loads(p.read_text())
           successful = [r for r in rows if r.get("outcome_status") != "ERROR"]
-          if rows and not successful:
+          if not rows or not successful:
               raise SystemExit("TradingAgents produced no successful analyses; failing the workflow instead of reporting a false green run.")
           print(f"Successful TradingAgents analyses: {len(successful)}/{len(rows)}")
           PY
@@ -91,6 +91,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: tradingagents-council-analysis-paper-results
+          name: tradingagents-council-paper-results
           path: tradingagents-council-paper-results/
           retention-days: 7
