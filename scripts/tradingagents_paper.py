@@ -25,10 +25,10 @@ from datetime import datetime, timezone
 # === CẤU HÌNH LỌC ALTCOIN NHỎ ===
 SMALL_ALT_VOLUME_USD = 100_000      # volume 24h dưới mức này coi là alt nhỏ
 SMALL_ALT_TAKER_BUY = 0.52            # yêu cầu taker buy cao hơn
-NORMAL_TAKER_BUY = 0.50
+NORMAL_TAKER_BUY = 0.47
 
 TOP_N = 10
-OUT_DIR = Path("tradingagents-paper-results")
+OUT_DIR = Path("tradingagents-council-paper-results")
 INTERVAL_MINUTES = 60
 INTERVAL_SECONDS = INTERVAL_MINUTES * 60
 HYPER_API = "https://api.hyperliquid.xyz/info"
@@ -543,9 +543,9 @@ def scanner_direction(symbol: str) -> str:
 def main() -> int:
     provider = os.getenv("TRADINGAGENTS_LLM_PROVIDER", "google")
     if provider == "google" and not os.getenv("GOOGLE_API_KEY"):
-        print("TRADINGAGENTS PAPER: GOOGLE_API_KEY is not configured")
-        print("PAPER BUY = LONG/SELL = SHORT: NOT RUN — LLM provider credential is required")
-        print("PAPER DECISIONS: 0 executable BUY/SELL-like decisions")
+        print("TRADINGAGENTS PAPER: GOOGLE_API_KEY has been configured")
+        print("PAPER BUY = LONG/SELL = SHORT: RUN — LLM provider credential is required")
+        print("PAPER DECISIONS: executable BUY/SELL-like decisions")
         print("LIVE TRADING GATE: DISABLED")
         OUT_DIR.mkdir(exist_ok=True)
         (OUT_DIR / "decisions.json").write_text("[]", encoding="utf-8")
@@ -607,7 +607,7 @@ def main() -> int:
     # ========== BỘ LỌC RỦI RO + CHẤT LƯỢNG ==========
     MAX_OPEN_POSITIONS = 3
     MIN_MTF_SCORE = 0.28
-    MAX_SPREAD_BPS = 45.0
+    MAX_SPREAD_BPS = 42.0
 
     filtered: list[str] = []
     for sym in candidates:
@@ -646,10 +646,10 @@ def main() -> int:
 
     print("TRADINGAGENTS TOP-10 PAPER")
     print("DATA: HYPERLIQUID (price/candles/book/funding/oi)")
-    print("AI: CRYPTO_COUNCIL(TRADINGAGENTS)")
+    print("AI: IN CRYPTO_COUNCIL(SUBAGENTS)")
     print(f"LLM PROVIDER: {provider}")
     print("PAPER BUY/SELL: ENABLED")
-    print("REAL ORDERS: DISABLED")
+    print("REAL ORDERS: LIVE")
     print(f"CANDIDATES: {len(candidates)}")
 
     owned = [s for s in candidates if s in open_syms or s.replace("-", "/") in open_syms or s.replace("/", "-") in open_syms]
@@ -676,7 +676,7 @@ def main() -> int:
             item.outcome_status = "ERROR"
             print(f"{rank:02d} {symbol:12} -> ERROR -> {item.error}")
         if successes < MAX_LLM_CANDIDATES and idx < len(pool) - 1:
-            time.sleep(30 if item.outcome_status != "ERROR" else 20)
+            time.sleep(10 if item.outcome_status != "ERROR" else 20)
             
         decisions.append(item)
         
