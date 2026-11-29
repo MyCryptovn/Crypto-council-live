@@ -12,7 +12,7 @@ import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 
-RESULT_FILE = os.getenv("RESULT_FILE", "tradingagents-paper-results/decisions.json")
+RESULT_FILE = os.getenv("RESULT_FILE", "tradingagents-council-paper-results/decisions.json")
 LEDGER = os.getenv("LEDGER_FILE", "paper-ledger-hl/ledger.json")
 REPORT = os.path.join(os.path.dirname(LEDGER) or ".", "report.md")
 HORIZON_H = float(os.getenv("HORIZON_HOURS", "24"))       # giữ lệnh tối đa
