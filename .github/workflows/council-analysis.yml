@@ -91,6 +91,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: crypto-council-paper-results
+          name: tradingagents-council-analysis-paper-results
           path: tradingagents-council-paper-results/
           retention-days: 7
