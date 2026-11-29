@@ -649,7 +649,7 @@ def main() -> int:
     print("AI: IN CRYPTO_COUNCIL(SUBAGENTS)")
     print(f"LLM PROVIDER: {provider}")
     print("PAPER BUY/SELL: ENABLED")
-    print("REAL ORDERS: LIVE")
+    print("REAL ORDERS: DISABLED")
     print(f"CANDIDATES: {len(candidates)}")
 
     owned = [s for s in candidates if s in open_syms or s.replace("-", "/") in open_syms or s.replace("/", "-") in open_syms]
