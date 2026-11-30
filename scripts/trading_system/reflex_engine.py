@@ -9,8 +9,8 @@ from typing import Optional
 import time
 
 from schemas import Signal, Decision, Side, Regime, SystemState
-from core.risk_layer import risk_gate
-from core.regime_detector import detect_regime
+from risk_layer import risk_gate
+from regime_detector import detect_regime
 import config as cfg
 
 
