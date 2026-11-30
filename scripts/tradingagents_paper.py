@@ -238,9 +238,9 @@ def run_scanner() -> list[str]:
         except (KeyError, TypeError, ValueError) as e:
             raise RuntimeError(
                 f"Missing or invalid Long/Short scores for {sym}: {e}"
-            ) from e
-
-        # Lấy dòng kết quả của scanner và lọc kết quả trong tradingagents_paper.
+            ) from 
+            
+        # Lấy dòng kết quả của scanner và lọc thêm altcoin, memecoin trong run.
         # Dòng này chứa mtf_score, vol24h, spread,
         # depth10bps và các thông tin lọc khác.
         pattern = re.compile(
@@ -683,7 +683,7 @@ def main() -> int:
         bridge_result = process_council_result(
             symbol=symbol,
             council_decision=item.decision,
-            confidence=0.70,          # nếu council trả confidence thì truyền vào
+            confidence=0.55,          # nếu council trả confidence thì truyền vào
             strength=_strength(symbol),
             thesis=REASONS.get(ticker, ""),
             scan_line=SCAN_INFO.get(symbol, ""),
