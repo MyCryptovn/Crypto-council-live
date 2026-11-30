@@ -21,6 +21,7 @@ import urllib.parse
 import urllib.request
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
+from bridge_council import process_council_result
 
 # === CẤU HÌNH LỌC ALTCOIN NHỎ ===
 SMALL_ALT_VOLUME_USD = 100_000      # volume 24h dưới mức này coi là alt nhỏ
@@ -677,23 +678,19 @@ def main() -> int:
             item.outcome_status = "ERROR"
             print(f"{rank:02d} {symbol:12} -> ERROR -> {item.error}")
         
-        from bridge_council import process_council_result
-        # ... bên trong vòng lặp for symbol ...
         try:
-            raw_decision = run_with_retry(ticker, trade_date)
-            item.decision = raw_decision
-
         # → Đưa vào hệ thống mới
         bridge_result = process_council_result(
             symbol=symbol,
-            council_decision=raw_decision,
+            council_decision=item.decision,
             confidence=0.70,          # nếu council trả confidence thì truyền vào
             strength=_strength(symbol),
             thesis=REASONS.get(ticker, ""),
             scan_line=SCAN_INFO.get(symbol, ""),
-    )
+            )
             print(f"BRIDGE: {bridge_result}")
         except Exception as exc:
+            print(f"BRIDGE ERROR {symbol}: {type(exc).__name__}: {exc}")
 
         if successes < MAX_LLM_CANDIDATES and idx < len(pool) - 1:
             time.sleep(10)
