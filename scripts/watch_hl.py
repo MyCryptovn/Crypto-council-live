@@ -546,6 +546,8 @@ def run_watch_cycle(
             continue
         if pos.get("base"):
             continue
+        if str(pos.get("action") or "").upper() not in ("LONG", "SHORT"):
+            continue #HOLD hoặc không phải lệnh thì bỏ qua
 
         state = extract_position_state(pos)
         coin = state["coin"]
@@ -567,6 +569,7 @@ def run_watch_cycle(
             logs.append(f"  [HL] {coin} {side} PNL_UNKNOWN (entry={entry}, px={px}) -> GIỮ LỆNH AN TOÀN")
             continue
 
+        # Ghi PnL thật vào vị thế rồi đọc lại state để có peak/giveback đúng
         cur_pnl = round(pnl_pct_from(side, entry, px), 3)
         if config.watch_mode == "close":
             pos["pnl_pct"] = cur_pnl
@@ -575,13 +578,6 @@ def run_watch_cycle(
             any_updated = True
         else:
             state = extract_position_state({**pos, "pnl_pct": cur_pnl, "side": side})
-
-
-        # Ghi PnL thật vào vị thế rồi đọc lại state để có peak/giveback đúng
-        pos["pnl_pct"] = round(pnl_pct_from(side, entry, px), 3)
-        state = extract_position_state({**pos, "side": side})
-        pos["peak_pnl_pct"] = state["peak_pnl_pct"]
-        any_updated = True
 
         try:
             book, trades = fetch_hl_market_flow_inputs(
