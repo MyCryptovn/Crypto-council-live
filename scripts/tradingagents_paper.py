@@ -238,7 +238,7 @@ def run_scanner() -> list[str]:
         except (KeyError, TypeError, ValueError) as e:
             raise RuntimeError(
                 f"Missing or invalid Long/Short scores for {sym}: {e}"
-            ) from 
+            )
             
         # Lấy dòng kết quả của scanner và lọc thêm altcoin, memecoin trong run.
         # Dòng này chứa mtf_score, vol24h, spread,
