@@ -296,7 +296,6 @@ def select_deep_scan_markets(
         ratio_score = math.log10(max(volume, 1.0)) - math.log10(max(MIN_DAY_VOLUME_USD, 1.0))
         move_score = min(abs(ret_24h), 0.30) * 10
         priority = ratio_score * 0.3 + move_score
-        })
         
         eligible.append({
             "market": market,
