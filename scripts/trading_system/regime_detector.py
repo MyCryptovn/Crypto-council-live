@@ -3,7 +3,7 @@
 from __future__ import annotations
 from typing import Sequence
 import numpy as np
-from schemas import Regime
+from .schemas import Regime
 
 ATR_VOLATILE_MULT = 1.8
 ATR_CRASH_MULT = 3.0
