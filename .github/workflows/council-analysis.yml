@@ -25,8 +25,11 @@ jobs:
           python-version: "3.12"
 
       - name: Install dependencies
-        run: pip install requests
-        
+        run: |
+          python -m pip install --upgrade pip
+          pip install numpy
+          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+  
       - name: Validate crypto-native adapter
         run: |
           python -m py_compile scripts/crypto_council.py scripts/tradingagents_paper.py
@@ -40,9 +43,9 @@ jobs:
           TRADINGAGENTS_LLM_PROVIDER: google
           TRADINGAGENTS_DEEP_THINK_LLM: gemini-4-hydrogen
           TRADINGAGENTS_QUICK_THINK_LLM: gemini-4-hydrogen
-          TRADINGAGENTS_MAX_DEBATE_ROUNDS: "1"
-          TRADINGAGENTS_MAX_RISK_ROUNDS: "1"
-          TRADINGAGENTS_LLM_MAX_RETRIES: "3"
+          TRADINGAGENTS_MAX_DEBATE_ROUNDS: "2"
+          TRADINGAGENTS_MAX_RISK_ROUNDS: "2"
+          TRADINGAGENTS_LLM_MAX_RETRIES: "5"
         run: python -m scripts.tradingagents_paper
 
       - name: Record paper ledger
