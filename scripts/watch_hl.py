@@ -262,8 +262,10 @@ def compute_hl_flow_snapshot(
     config: HLWatchConfig,
 ) -> HLFlowSnapshot:
     hl_coin = normalize_hl_coin(coin)
-    norm_side = normalize_side(side) or "LONG"
-    is_long = norm_side == "LONG"
+    norm_side = normalize_side(side)
+    if norm_side is None:
+        raise ValueError(f"Chiều không xác định: {side!r}")
+    is_long = norm_side == "BUY"
 
     large_threshold = config.large_trade_by_coin.get(hl_coin, config.default_large_trade_usd)
 
