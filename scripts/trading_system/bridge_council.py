@@ -19,8 +19,8 @@ from typing import Any, Optional
 from schemas import Signal, Decision, Side, Regime, SystemState
 from state_engine import StateEngine
 from risk_layer import risk_gate
-from reflex.engine import reflex_decide, manage_open_position
-from paper.gate import PaperGate
+from reflex_engine import reflex_decide, manage_open_position
+from paper_gate import PaperGate
 import config as cfg
 
 
@@ -243,7 +243,7 @@ def process_decisions_file(
         res = process_council_result(
             symbol=symbol,
             council_decision=decision,
-            confidence=conf if conf > 0 else 0.65,  # fallback
+            confidence=conf if conf > 0 else 0.55,  # fallback
             strength=strength,
             thesis=str(thesis)[:300],
             scan_line=scan_line,
