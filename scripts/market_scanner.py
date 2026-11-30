@@ -51,7 +51,7 @@ MAX_DETAILED_MARKETS = int(
 # Detailed analysis sample:
 # top liquid markets + a diversified sample of smaller markets.
 TOP_LIQUID_SAMPLE = int(
-    os.getenv("SCANNER_TOP_LIQUID_SAMPLE", "8")
+    os.getenv("SCANNER_TOP_LIQUID_SAMPLE", "10")
 )
 
 MAX_SPREAD_BPS = float(
@@ -59,15 +59,15 @@ MAX_SPREAD_BPS = float(
 )
 
 MIN_DEPTH_10BPS_USD = float(
-    os.getenv("SCANNER_MIN_DEPTH_10BPS_USD", "30000")
+    os.getenv("SCANNER_MIN_DEPTH_10BPS_USD", "10000")
 )
 
 MIN_QUALITY_SCORE = float(
-    os.getenv("SCANNER_MIN_QUALITY_SCORE", "45")
+    os.getenv("SCANNER_MIN_QUALITY_SCORE", "35")
 )
 
 MIN_DIRECTION_SCORE = float(
-    os.getenv("SCANNER_MIN_DIRECTION_SCORE", "56")
+    os.getenv("SCANNER_MIN_DIRECTION_SCORE", "47")
 )
 
 MIN_DIRECTION_GAP = float(
@@ -253,9 +253,9 @@ def update_oi_state(
 # ============================================================
 
 
-# Ngưỡng nhóm altcoin thanh khoản tốt (có thể chỉnh bằng biến môi trường)
+# Ngưỡng nhóm altcoin và memecoin thanh khoản tốt (có thể chỉnh bằng biến môi trường)
 MID_ALT_MIN_VOLUME_USD = float(os.getenv("SCANNER_MID_ALT_MIN_VOLUME_USD", "100000"))
-MID_ALT_MAX_VOLUME_USD = float(os.getenv("SCANNER_MID_ALT_MAX_VOLUME_USD", "100000000"))
+MID_ALT_MAX_VOLUME_USD = float(os.getenv("SCANNER_MID_ALT_MAX_VOLUME_USD", "10000000"))
 MID_ALT_SLOTS = int(os.getenv("SCANNER_MID_ALT_SLOTS", "10"))
 
 
@@ -306,17 +306,17 @@ def select_deep_scan_markets(
         
     limit = max(1, MAX_DETAILED_MARKETS)
 
-    # Nhóm MID_ALT: altcoin thanh khoản tốt trên thị trường 24h
-    mid_alt = [
+    # Nhóm MID_ALT: altcoin và memecoin thanh khoản tốt trên thị trường 24h
+    mid_alt_meme = [
         item for item in eligible
-        if MID_ALT_MIN_VOLUME_USD <= item["volume"] <= MID_ALT_MAX_VOLUME_USD
+        if MID_ALT_MEME_MIN_VOLUME_USD <= item["volume"] <= MID_ALT_MAX_VOLUME_USD
     ]
-    mid_alt.sort(key=lambda x: x["priority"], reverse=True)
-    mid_alt = mid_alt[:min(MID_ALT_SLOTS, limit)]
-    mid_alt_ids = {id(item) for item in mid_alt}
+    mid_alt_meme.sort(key=lambda x: x["priority"], reverse=True)
+    mid_alt_meme = mid_alt_meme[:min(MID_ALT_SLOTS, limit)]
+    mid_alt_meme_ids = {id(item) for item in mid_alt_meme}
 
     # Nhóm LARGE: phần còn lại, ưu tiên theo priority
-    large_pool = [item for item in eligible if id(item) not in mid_alt_ids]
+    large_pool = [item for item in eligible if id(item) not in mid_alt_meme_ids]
     large_pool.sort(key=lambda x: x["priority"], reverse=True)
 
     large_slots = limit - len(mid_alt)
@@ -341,8 +341,8 @@ def select_deep_scan_markets(
 
     # Gắn tier để đo hiệu quả theo nhóm sau này
     selected = []
-    for item in mid_alt:
-        item["market"]["tier"] = "MID_ALT"
+    for item in mid_alt_meme:
+        item["market"]["tier"] = "MID_ALT_MEME"
         selected.append(item["market"])
     for item in large:
         item["market"]["tier"] = "LARGE"
@@ -444,7 +444,7 @@ def assess_quality(
     depth_score = clamp(
         math.log10(
             max(depth, 1.0) / max(MIN_DEPTH_10BPS_USD, 1.0) + 1
-        ) / 2.0,
+        ) / 1.5,
         0.0,
         1.0,
     )
@@ -452,7 +452,7 @@ def assess_quality(
     volume_score = clamp(
         math.log10(
             max(volume, 1.0) / max(MIN_DAY_VOLUME_USD, 1.0) + 1
-        ) / 2.0,
+        ) / 1.5,
         0.0,
         1.0,
     )
