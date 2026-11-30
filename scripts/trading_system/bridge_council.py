@@ -17,8 +17,8 @@ from typing import Any, Optional
 
 # === Import hệ thống mới ===
 from schemas import Signal, Decision, Side, Regime, SystemState
-from core.state_engine import StateEngine
-from core.risk_layer import risk_gate
+from state_engine import StateEngine
+from risk_layer import risk_gate
 from reflex.engine import reflex_decide, manage_open_position
 from paper.gate import PaperGate
 import config as cfg
@@ -251,38 +251,6 @@ def process_decisions_file(
         results.append(res)
 
     return results
-
-
-# ─────────────────────────────────────────────────────────────
-# 5. Ví dụ tích hợp nhanh vào main() của pipeline cũ
-# ─────────────────────────────────────────────────────────────
-
-"""
-Cách dùng trong tradingagents_paper_pipeline.py (hoặc file hội đồng của anh):
-
-# Sau khi có item.decision từ run_with_retry(...)
-
-from bridge_council import process_council_result
-
-# ... bên trong vòng lặp for symbol ...
-try:
-    raw_decision = run_with_retry(ticker, trade_date)
-    item.decision = raw_decision
-
-    # → Đưa vào hệ thống mới
-    bridge_result = process_council_result(
-        symbol=symbol,
-        council_decision=raw_decision,
-        confidence=0.70,          # nếu council trả confidence thì truyền vào
-        strength=_strength(symbol),
-        thesis=REASONS.get(ticker, ""),
-        scan_line=SCAN_INFO.get(symbol, ""),
-    )
-    print(f"BRIDGE: {bridge_result}")
-
-except Exception as exc:
-    ...
-"""
 
 
 if __name__ == "__main__":
