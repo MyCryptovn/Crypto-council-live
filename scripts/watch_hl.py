@@ -23,9 +23,9 @@ class HLWatchConfig:
     ledger_path: str = "paper-ledger-hl/ledger.json"
     loop_minutes: float = 15.0                 # tổng thời gian chạy mỗi lần gọi watch
     interval_seconds: float = 60.0             # chu kỳ mỗi vòng quét
-    trade_window_seconds: float = 75.0         # cửa sổ gom lệnh khớp gần nhất
+    trade_window_seconds: float = 60.0         # cửa sổ gom lệnh khớp gần nhất
     book_top_levels: int = 10                  # số tầng sổ lệnh L2 tính imbalance
-    http_timeout: float = 6.0
+    http_timeout: float = 10.0
 
     # Ngưỡng lọc dòng tiền & thoát lệnh
     default_large_trade_usd: float = 15_000.0
@@ -199,14 +199,14 @@ def post_hl_info(payload: Mapping[str, Any], timeout: float = 6.0, retries: int 
         except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, ValueError) as exc:
             last_err = exc
             if attempt < retries:
-                time.sleep(0.35 * (attempt + 1))
+                time.sleep(0.25 * (attempt + 1))
     raise RuntimeError(f"HL info request failed ({payload.get('type')}): {last_err}")
 
 
 def fetch_hl_market_flow_inputs(
     coin: str,
-    window_seconds: float = 75.0,
-    timeout: float = 6.0,
+    window_seconds: float = 60.0,
+    timeout: float = 10.0,
 ) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
     hl_coin = normalize_hl_coin(coin)
     book_raw = post_hl_info({"type": "l2Book", "coin": hl_coin}, timeout=timeout)
@@ -298,7 +298,7 @@ def compute_hl_flow_snapshot(
     book_imb = compute_hl_book_imbalance(book, top_levels=config.book_top_levels)
 
     # 70% dòng khớp chủ động trực tiếp (taker) + 30% độ lệch sổ lệnh (book)
-    pressure = max(-1.0, min(1.0, 0.70 * taker_imb + 0.30 * book_imb))
+    pressure = max(-1.0, min(1.0, 0.75 * taker_imb + 0.25 * book_imb))
     aligned = pressure if is_long else -pressure
 
     return HLFlowSnapshot(
