@@ -10,7 +10,7 @@ import json
 
 class Side(str, Enum):
     BUY = "LONG"
-    SELL = "SHORR"
+    SELL = "SHORT"
     HOLD = "HOLD"
     FLAT = "FLAT"
 
