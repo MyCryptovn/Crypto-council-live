@@ -8,7 +8,8 @@ import json
 
 from .schemas import SystemState, Decision, Fill, Side, CloseReason, Position
 from .state_engine import StateEngine
-from .risk_layer import PAPER_MODE
+from .risk_layer import riskgate
+from .config import PAPER_MODE
 
 
 class PaperGate:
