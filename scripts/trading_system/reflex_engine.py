@@ -8,10 +8,10 @@ from __future__ import annotations
 from typing import Optional
 import time
 
-from schemas import Signal, Decision, Side, Regime, SystemState
-from risk_layer import risk_gate
-from regime_detector import detect_regime
-import config as cfg
+from .schemas import Signal, Decision, Side, Regime, SystemState
+from .risk_layer import risk_gate
+from .regime_detector import detect_regime
+from . import config as cfg
 
 
 def _size_from_confidence(confidence: float, regime: Regime) -> float:
