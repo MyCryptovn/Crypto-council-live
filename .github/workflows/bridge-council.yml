@@ -27,9 +27,9 @@ jobs:
 
       - name: Validate bridge_council module
         run: |
-          python -m py_compile scripts/tradingsystem/bridge_council.py
+          python -m py_compile scripts/trading_system/bridge_council.py
           python - <<'PY'
-          from scripts.tradingsystem.bridge_council import process_decisions_file
+          from scripts.trading_system.bridge_council import process_decisions_file
           print("bridge_council import OK:", callable(process_decisions_file))
           PY
 
@@ -38,7 +38,7 @@ jobs:
           python - <<'PY'
           import json
           from pathlib import Path
-          from scripts.tradingsystem.bridge_council import process_decisions_file
+          from scripts.trading_system.bridge_council import process_decisions_file
 
           src = Path("tradingagents-council-paper-results/decisions.json")
           out_dir = Path("bridge-council-results")
