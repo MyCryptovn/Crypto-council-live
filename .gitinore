@@ -17,3 +17,4 @@ __pycache__/
 
 # Kết quả run sinh ra tự động (nếu chỉ muốn lưu artifact hoặc commit sổ riêng)
 tradingagents-council-paper-results/
+bridge-council-results/
