@@ -8,8 +8,8 @@ from __future__ import annotations
 from typing import Optional
 from pathlib import Path
 
-from schemas import Decision, Side, SystemState, Regime
-import config as cfg
+from .schemas import Decision, Side, SystemState, Regime
+from . import config as cfg
 
 
 def is_kill_switch_active() -> bool:
