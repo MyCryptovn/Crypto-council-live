@@ -291,20 +291,20 @@ def select_deep_scan_markets(
 
         ret_24h = abs(price / prev_price - 1.0) if prev_price > 0 else 0.0
         abs_ret_24h = abs(ret_24h)
-        # Giới hạn biên độ biến động 24h trong priority để không ưu tiên quá mức coin giật sốc
-        bounded_move = min(abs(ret_24h), 0.25)
-        eligible.append({
-            "market": market,
-            "volume": volume,
-            "abs_change_24h": abs_ret_24h,
-            "priority": volume * (1.0 + bounded_move * 1.5),
-        
+
         # Ưu tiên biến động và tỷ lệ volume theo phe bò, phe gấu đang diễn ra
         ratio_score = math.log10(max(volume, 1.0)) - math.log10(max(MIN_DAY_VOLUME_USD, 1.0))
         move_score = min(abs(ret_24h), 0.30) * 10
         priority = ratio_score * 0.3 + move_score
         })
-
+        
+        eligible.append({
+            "market": market,
+            "volume": volume,
+            "abs_change_24h": abs_ret_24h,
+            "priority": priority,
+        })
+        
     limit = max(1, MAX_DETAILED_MARKETS)
 
     # Nhóm MID_ALT: altcoin thanh khoản tốt trên thị trường 24h
