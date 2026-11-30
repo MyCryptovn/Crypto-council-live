@@ -26,6 +26,7 @@ from typing import Any
 from scripts.hl_feeder import (
     discover_perp_markets,
     compute_market_features,)
+from scripts.hl_rich_note import hl_rich_note
 
 # ============================================================
 # CONFIGURATION
@@ -39,12 +40,12 @@ TOP_N_PER_SIDE = 5
 
 # Lightweight discovery gate.
 MIN_DAY_VOLUME_USD = float(
-    os.getenv("SCANNER_MIN_DAY_VOLUME_USD", "500000")
+    os.getenv("SCANNER_MIN_DAY_VOLUME_USD", "50000")
 )
 
 # Maximum markets receiving full candle + orderbook analysis.
 MAX_DETAILED_MARKETS = int(
-    os.getenv("SCANNER_MAX_DETAILED_MARKETS", "10")
+    os.getenv("SCANNER_MAX_DETAILED_MARKETS", "15")
 )
 
 # Detailed analysis sample:
@@ -54,11 +55,11 @@ TOP_LIQUID_SAMPLE = int(
 )
 
 MAX_SPREAD_BPS = float(
-    os.getenv("SCANNER_MAX_SPREAD_BPS", "20")
+    os.getenv("SCANNER_MAX_SPREAD_BPS", "12")
 )
 
 MIN_DEPTH_10BPS_USD = float(
-    os.getenv("SCANNER_MIN_DEPTH_10BPS_USD", "50000")
+    os.getenv("SCANNER_MIN_DEPTH_10BPS_USD", "30000")
 )
 
 MIN_QUALITY_SCORE = float(
@@ -254,8 +255,8 @@ def update_oi_state(
 
 # Ngưỡng nhóm altcoin thanh khoản tốt (có thể chỉnh bằng biến môi trường)
 MID_ALT_MIN_VOLUME_USD = float(os.getenv("SCANNER_MID_ALT_MIN_VOLUME_USD", "100000"))
-MID_ALT_MAX_VOLUME_USD = float(os.getenv("SCANNER_MID_ALT_MAX_VOLUME_USD", "1000000"))
-MID_ALT_SLOTS = int(os.getenv("SCANNER_MID_ALT_SLOTS", "5"))
+MID_ALT_MAX_VOLUME_USD = float(os.getenv("SCANNER_MID_ALT_MAX_VOLUME_USD", "100000000"))
+MID_ALT_SLOTS = int(os.getenv("SCANNER_MID_ALT_SLOTS", "10"))
 
 
 def select_deep_scan_markets(
@@ -296,12 +297,17 @@ def select_deep_scan_markets(
             "market": market,
             "volume": volume,
             "abs_change_24h": abs_ret_24h,
-            "priority": volume * (1.0 + bounded_move * 1.2),
+            "priority": volume * (1.0 + bounded_move * 1.5),
+        
+        # Ưu tiên biến động và tỷ lệ volume theo phe bò, phe gấu đang diễn ra
+        ratio_score = math.log10(max(volume, 1.0)) - math.log10(max(MIN_DAY_VOLUME_USD, 1.0))
+        move_score = min(abs(ret_24h), 0.30) * 10
+        priority = ratio_score * 0.3 + move_score
         })
 
     limit = max(1, MAX_DETAILED_MARKETS)
 
-    # Nhóm MID_ALT: altcoin thanh khoản tốt, không quá lớn
+    # Nhóm MID_ALT: altcoin thanh khoản tốt trên thị trường 24h
     mid_alt = [
         item for item in eligible
         if MID_ALT_MIN_VOLUME_USD <= item["volume"] <= MID_ALT_MAX_VOLUME_USD
@@ -439,7 +445,7 @@ def assess_quality(
     depth_score = clamp(
         math.log10(
             max(depth, 1.0) / max(MIN_DEPTH_10BPS_USD, 1.0) + 1
-        ) / 1.5,
+        ) / 2.0,
         0.0,
         1.0,
     )
@@ -447,7 +453,7 @@ def assess_quality(
     volume_score = clamp(
         math.log10(
             max(volume, 1.0) / max(MIN_DAY_VOLUME_USD, 1.0) + 1
-        ) / 1.5,
+        ) / 2.0,
         0.0,
         1.0,
     )
@@ -479,7 +485,7 @@ def assess_quality(
     )
 
     if quality_score < MIN_QUALITY_SCORE:
-        reasons.append("QUALITY_SCORE_TOO_HIGH")
+        reasons.append("QUALITY_SCORE_TOO_LOW")
 
     return {
         "quality_score": round(quality_score, 2),
