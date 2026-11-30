@@ -3,8 +3,8 @@
 from __future__ import annotations
 from pathlib import Path
 from .schemas import SystemState, Position
-from .risk_layer import update_drawdown, STATE_FILE
-
+from .risk_layer import update_drawdown
+from .config import STATE_FILE
 
 class StateEngine:
     def __init__(self, path: Path | None = None):
