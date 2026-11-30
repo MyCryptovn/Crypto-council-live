@@ -1,0 +1,77 @@
+name: Bridge-Council-Analysis
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "20 */12 * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bridge-council-paper
+  cancel-in-progress: false
+
+jobs:
+  bridge-council:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate bridge_council module
+        run: |
+          python -m py_compile scripts/tradingsystem/bridge_council.py
+          python - <<'PY'
+          from scripts.tradingsystem.bridge_council import process_decisions_file
+          print("bridge_council import OK:", callable(process_decisions_file))
+          PY
+
+      - name: Run bridge council on decisions.json
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from scripts.tradingsystem.bridge_council import process_decisions_file
+
+          src = Path("tradingagents-council-paper-results/decisions.json")
+          out_dir = Path("bridge-council-results")
+          out_dir.mkdir(parents=True, exist_ok=True)
+
+          res = process_decisions_file(src)
+          out_file = out_dir / "bridge_results.json"
+          out_file.write_text(json.dumps(res, indent=2, ensure_ascii=False), encoding="utf-8")
+          print(f"Processed {len(res)} items -> {out_file}")
+          PY
+
+      - name: Verify bridge-council output
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          p = Path("bridge-council-results/bridge_results.json")
+          if not p.exists():
+              raise SystemExit(f"Missing {p}")
+          data = json.loads(p.read_text(encoding="utf-8"))
+          if not isinstance(data, list):
+              raise SystemExit("bridge_results.json is not a list")
+          print(f"Bridge results count: {len(data)}")
+          PY
+
+      - name: Show changed files
+        run: git status --porcelain
+
+      - name: Upload bridge-council report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bridge-council-results
+          path: bridge-council-results/
+          retention-days: 7
