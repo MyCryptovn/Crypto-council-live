@@ -982,11 +982,14 @@
    "t0": 1795938474,
    "entry": 62.9465,
    "btc0": 59460.5,
-   "status": "open",
+   "status": "closed",
    "spread": 1.5886506795529137e-05,
    "scan": "01 HYPE/USD direction=LONG score=59.96 long_score=59.96 short_score=40.04 mtf_score=0.5996 vol24h=$188,389,953 spread=0.317 depth10bps=$169,859",
    "cfg": "hl-v9",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 66.922,
+   "t1": 1796024874.0,
+   "move_pct": 6.316
   },
   {
    "id": "46239140237-INJ/USD",
@@ -997,11 +1000,14 @@
    "t0": 1795938474,
    "entry": 6.144299999999999,
    "btc0": 59460.5,
-   "status": "open",
+   "status": "closed",
    "spread": 9.765148186115423e-05,
    "scan": "01 INJ/USD direction=SHORT score=59.93 long_score=36.57 short_score=59.93 mtf_score=0.5993 vol24h=$977,222 spread=2.442 depth10bps=$52,612",
    "cfg": "hl-v9",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 5.9683,
+   "t1": 1796024874.0,
+   "move_pct": -2.864
   },
   {
    "id": "46239140237-ZEC/USD",
@@ -1012,11 +1018,14 @@
    "t0": 1795938474,
    "entry": 719.765,
    "btc0": 59460.5,
-   "status": "open",
+   "status": "closed",
    "spread": 1.3893423547950936e-05,
    "scan": "02 ZEC/USD direction=SHORT score=57.77 long_score=42.23 short_score=57.77 mtf_score=0.5777 vol24h=$133,471,756 spread=0.694 depth10bps=$207,631",
    "cfg": "hl-v9",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 761.51,
+   "t1": 1796024874.0,
+   "move_pct": 5.8
   },
   {
    "id": "46273816559-HYPE/USD",
@@ -1168,6 +1177,21 @@
    "status": "open",
    "spread": 0.00019498625346910084,
    "scan": "03 ZEC/USD direction=LONG score=67.87 long_score=67.87 short_score=32.13 mtf_score=0.6787 vol24h=$309,903,030 spread=0.130 depth10bps=$209,410",
+   "cfg": "hl-v9",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "46384011864-STRK/USD",
+   "symbol": "STRK/USD",
+   "pair": "STRK",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796028441,
+   "entry": 0.029165,
+   "btc0": 59560.5,
+   "status": "open",
+   "spread": 0.00034287673581358003,
+   "scan": "01 STRK/USD direction=SHORT score=58.96 long_score=41.04 short_score=58.96 mtf_score=0.5896 vol24h=$831,762 spread=3.431 depth10bps=$56,743",
    "cfg": "hl-v9",
    "src": "hyperliquid"
   }
