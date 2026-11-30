@@ -677,16 +677,16 @@ def main() -> int:
             item.error = f"{type(exc).__name__}: {exc}"
             item.outcome_status = "ERROR"
             print(f"{rank:02d} {symbol:12} -> ERROR -> {item.error}")
-        
+
+        # Đưa vào hệ thống mới
         try:
-        # → Đưa vào hệ thống mới
-        bridge_result = process_council_result(
-            symbol=symbol,
-            council_decision=item.decision,
-            confidence=0.55,          # nếu council trả confidence thì truyền vào
-            strength=_strength(symbol),
-            thesis=REASONS.get(ticker, ""),
-            scan_line=SCAN_INFO.get(symbol, ""),
+            bridge_result = process_council_result(
+                symbol=symbol,
+                council_decision=item.decision,
+                confidence=0.55,          # nếu council trả confidence thì truyền vào
+                strength=_strength(symbol),
+                thesis=REASONS.get(ticker, ""),
+                scan_line=SCAN_INFO.get(symbol, ""),
             )
             print(f"BRIDGE: {bridge_result}")
         except Exception as exc:
