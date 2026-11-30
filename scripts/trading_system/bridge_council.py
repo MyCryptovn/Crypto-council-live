@@ -19,8 +19,8 @@ from typing import Any, Optional
 from .schemas import Signal, Decision, Side, Regime, SystemState
 from .state_engine import StateEngine
 from .risk_layer import risk_gate
-from .reflex.engine import reflex_decide, manage_open_position
-from .paper.gate import PaperGate
+from .reflex_engine import reflex_decide, manage_open_position
+from .paper_gate import PaperGate
 from . import config as cfg
 
 
