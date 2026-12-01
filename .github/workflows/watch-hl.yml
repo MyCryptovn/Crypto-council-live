@@ -3,7 +3,7 @@ on:
 
   workflow_run:
    workflows:
-    - "TradingAgents-council-analysis"
+    - main
    types:
     - completed
    branches:
