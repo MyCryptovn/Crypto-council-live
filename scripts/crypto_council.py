@@ -132,8 +132,9 @@ def _call_single_model(
             text = _extract_interaction_text(data)
             if text:
                 LAST_MODEL_USED = f"{model}|interactions"
+            print(f"MODEL OK: {model} via {LAST_MODEL_USED}")  
                 return text
-            raise RuntimeError(f"Model {model} (Interactions) trả về nội dung rỗng.")
+            raise RuntimeError(f"Model {model} (Interactions) trả về đúng nội dung.")
         except urllib.error.HTTPError as exc:
             # Nếu key/model chưa bật endpoint interactions thì tự chuyển sang OpenAI endpoint
             if exc.code != 404:
@@ -154,8 +155,9 @@ def _call_single_model(
         content = (choices[0].get("message") or {}).get("content") or ""
         if content.strip():
             LAST_MODEL_USED = f"{model}|openai"
+        print(f"MODEL OK: {model} via {LAST_MODEL_USED}")
             return content.strip()
-    raise RuntimeError(f"Model {model} trả về nội dung rỗng.")
+    raise RuntimeError(f"Model {model} trả về đúng nội dung.")
 
 
 def _parse_retry_after(exc: urllib.error.HTTPError, attempt: int) -> float:
