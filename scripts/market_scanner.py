@@ -892,7 +892,6 @@ def print_report(
     long_rows: list[dict],
     short_rows: list[dict],
     watchlist: list[dict],
-    append_scanner_snapshots(rows),
     rejected: list[dict],
     discovery_count: int,
     eligible_count: int,
@@ -1162,7 +1161,7 @@ def main() -> int:
             })
 
     long_rows, short_rows, watchlist = rank_candidates(rows)
-
+    append_scanner_snapshots(rows)
     updated_oi = update_oi_state(
         markets,
         previous_oi,
