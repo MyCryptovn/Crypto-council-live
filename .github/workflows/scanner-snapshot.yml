@@ -1,0 +1,45 @@
+name: Scanner snapshot
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "*/30 * * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: crypto-council-paper
+  cancel-in-progress: false
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install numpy
+          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+
+      - name: Run scanner (snapshot only)
+        run: python -m scripts.market_scanner
+
+      - name: Commit snapshot
+        run: |
+          git config user.name "paper-bot"
+          git config user.email "paper-bot@users.noreply.github.com"
+          git add tradingagents-council-paper-results/scanner_snapshots.jsonl
+          git diff --staged --quiet && exit 0
+          git commit -m "scanner snapshot [skip ci]"
+          git pull --rebase --autostash origin main
+          git push origin main
