@@ -33,6 +33,7 @@ OUT_DIR = Path("tradingagents-council-paper-results")
 INTERVAL_MINUTES = 90
 INTERVAL_SECONDS = INTERVAL_MINUTES * 90
 HYPER_API = "https://api.hyperliquid.xyz/info"
+MODEL_USED: dict[str, str] = {} 
 
 @dataclass
 class Decision:
@@ -506,7 +507,6 @@ def run_with_retry(ticker: str, trade_date: str) -> str:
     # Tìm dữ liệu scanner tương ứng (hỗ trợ cả dạng 'BTC' lẫn 'BTC/USD')
     norm = ticker.replace("-", "/").strip().upper()
     alt_sym = norm if "/" in norm else f"{norm}/USD"
-    MODEL_USED: dict[str, str] = {} 
     scan_ctx = (
         SCAN_INFO.get(norm)
         or SCAN_INFO.get(alt_sym)
