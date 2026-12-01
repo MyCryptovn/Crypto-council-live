@@ -686,7 +686,7 @@ def main() -> int:
             bridge_result = process_council_result(
                 symbol=symbol,
                 council_decision=item.decision,
-                confidence=0.55,          # nếu council trả confidence thì truyền vào
+                confidence=0.60,          # nếu council trả confidence thì truyền vào
                 strength=_strength(symbol),
                 thesis=REASONS.get(ticker, ""),
                 scan_line=SCAN_INFO.get(symbol, ""),
