@@ -1427,6 +1427,51 @@
    "scan": "03 PUMP/USD direction=LONG score=77.79 long_score=77.79 short_score=22.54 mtf_score=0.7779 vol24h=$23,093,951 spread=3.346 depth10bps=$108,217",
    "cfg": "hl-v10",
    "src": "hyperliquid"
+  },
+  {
+   "id": "46663439748-TRUMP/USD",
+   "symbol": "TRUMP/USD",
+   "pair": "TRUMP",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796134247,
+   "entry": 0.83131,
+   "btc0": 60380.5,
+   "status": "open",
+   "spread": 0.0005533435180617399,
+   "scan": "01 TRUMP/USD direction=LONG score=72.23 long_score=72.23 short_score=26.01 mtf_score=0.7223 vol24h=$24,021,261 spread=3.726 depth10bps=$50,123",
+   "cfg": "hl-v10",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "46663439748-NEAR/USD",
+   "symbol": "NEAR/USD",
+   "pair": "NEAR",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796134247,
+   "entry": 3.2142,
+   "btc0": 60380.5,
+   "status": "open",
+   "spread": 6.222388152572273e-05,
+   "scan": "01 NEAR/USD direction=SHORT score=65.95 long_score=35.79 short_score=65.95 mtf_score=0.6595 vol24h=$46,279,021 spread=0.309 depth10bps=$268,503",
+   "cfg": "hl-v10",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "46663439748-ENA/USD",
+   "symbol": "ENA/USD",
+   "pair": "ENA",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796134247,
+   "entry": 0.108485,
+   "btc0": 60380.5,
+   "status": "open",
+   "spread": 9.217864220869246e-05,
+   "scan": "02 ENA/USD direction=LONG score=55.58 long_score=55.58 short_score=44.42 mtf_score=0.5558 vol24h=$17,764,930 spread=1.829 depth10bps=$128,179",
+   "cfg": "hl-v10",
+   "src": "hyperliquid"
   }
  ]
 }
