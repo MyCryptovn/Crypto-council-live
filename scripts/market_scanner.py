@@ -256,7 +256,18 @@ def update_oi_state(
 # Ngưỡng nhóm altcoin và memecoin thanh khoản tốt (có thể chỉnh bằng biến môi trường)
 MID_ALT_MIN_VOLUME_USD = float(os.getenv("SCANNER_MID_ALT_MIN_VOLUME_USD", "100000"))
 MID_ALT_MAX_VOLUME_USD = float(os.getenv("SCANNER_MID_ALT_MAX_VOLUME_USD", "10000000"))
-MID_ALT_SLOTS = int(os.getenv("SCANNER_MID_ALT_SLOTS", "10"))
+MID_ALT_SLOTS = int(os.getenv("SCANNER_MID_ALT_SLOTS", "5"))
+
+MEME_COINS = {
+    c.strip().upper()
+    for c in os.getenv(
+        "SCANNER_MEME_COINS",
+        "PEPE,KPEPE,WIF,BONK,FARTCOIN,PUMP,MYRO,POPCAT,TRUMP,MEW,BRETT,GOAT,PNUT,MOODENG,BANANA,SHIA,SPX,FLOKI",
+    ).split(",")
+    if c.strip()
+}
+MEME_MIN_VOLUME_USD = float(os.getenv("SCANNER_MEME_MIN_VOLUME_USD", "300000"))
+MEME_SLOTS = int(os.getenv("SCANNER_MEME_SLOTS", "5"))
 
 
 def select_deep_scan_markets(
@@ -306,47 +317,46 @@ def select_deep_scan_markets(
         
     limit = max(1, MAX_DETAILED_MARKETS)
 
-    # Nhóm MID_ALT: altcoin và memecoin thanh khoản tốt trên thị trường 24h
-    mid_alt_meme = [
-        item for item in eligible
-        if MID_ALT_MEME_MIN_VOLUME_USD <= item["volume"] <= MID_ALT_MAX_VOLUME_USD
-    ]
-    mid_alt_meme.sort(key=lambda x: x["priority"], reverse=True)
-    mid_alt_meme = mid_alt_meme[:min(MID_ALT_SLOTS, limit)]
-    mid_alt_meme_ids = {id(item) for item in mid_alt_meme}
+    # Nhóm MEME_COIN: thanh khoản tốt trên thị trường
+    def _is_meme(item: dict) -> bool:
+        base = str(item["market"].get("base_coin") or item["market"].get("coin") or "").upper()
+        return base in MEME_COINS and item["volume"] >= MEME_MIN_VOLUME_USD
 
-    # Nhóm LARGE: phần còn lại, ưu tiên theo priority
-    large_pool = [item for item in eligible if id(item) not in mid_alt_meme_ids]
-    large_pool.sort(key=lambda x: x["priority"], reverse=True)
+    # Chọn Nhóm MEME trước, so sánh realtime,vol,oi,fund với BTC,ETH,SOL,BNB,HYPE để nắm sát giá lên xuống
+    meme = sorted(
+        [i for i in eligible if _is_meme(i)],
+        key=lambda x: x["priority"],
+        reverse=True,
+    )[:min(MEME_SLOTS, limit)]
+    meme_ids = {id(i) for i in meme}
 
-    large_slots = limit - len(mid_alt)
-    top_count = min(max(1, TOP_LIQUID_SAMPLE), large_slots, len(large_pool))
-    large = large_pool[:top_count]
-    remaining = large_pool[top_count:]
+    # Nhóm MID_ALT: altcoin thanh khoản tốt, không phải meme
+    mid_room = max(0, limit - len(meme))
+    mid_alt = sorted(
+        [
+            i for i in eligible
+            if id(i) not in meme_ids
+            and MID_ALT_MIN_VOLUME_USD <= i["volume"] <= MID_ALT_MAX_VOLUME_USD
+        ],
+        key=lambda x: x["priority"],
+        reverse=True,
+    )[:min(MID_ALT_SLOTS, mid_room)]
+    mid_ids = {id(i) for i in mid_alt}
 
-    # Lấp slot còn trống bằng mẫu đa dạng từ phần còn lại của nhóm LARGE
-    slots = large_slots - len(large)
-    if slots > 0 and remaining:
-        if len(remaining) <= slots:
-            large.extend(remaining)
-        else:
-            indexes = sorted({
-                round(i * (len(remaining) - 1) / max(slots - 1, 1))
-                for i in range(slots)
-            })
-            for idx in indexes:
-                if len(large) >= large_slots + top_count:
-                    break
-                large.append(remaining[idx])
+    # Nhóm LARGE: phần còn lại
+    large_slots = max(0, limit - len(meme) - len(mid_alt))
+    taken = meme_ids | mid_ids
+    large = sorted(
+        [i for i in eligible if id(i) not in taken],
+        key=lambda x: x["priority"],
+        reverse=True,
+    )[:large_slots]
 
-    # Gắn tier để đo hiệu quả theo nhóm sau này
     selected = []
-    for item in mid_alt_meme:
-        item["market"]["tier"] = "MID_ALT_MEME"
-        selected.append(item["market"])
-    for item in large:
-        item["market"]["tier"] = "LARGE"
-        selected.append(item["market"])
+    for tier, group in (("MEME", meme), ("MID_ALT", mid_alt), ("LARGE", large)):
+        for item in group:
+            item["market"]["tier"] = tier
+            selected.append(item["market"])
 
     return selected[:limit], rejected
 
