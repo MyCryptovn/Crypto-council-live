@@ -1382,6 +1382,51 @@
    "scan": "03 NEAR/USD direction=LONG score=67.45 long_score=67.45 short_score=32.55 mtf_score=0.6745 vol24h=$45,964,214 spread=1.517 depth10bps=$227,081",
    "cfg": "hl-v10",
    "src": "hyperliquid"
+  },
+  {
+   "id": "46649666115-ZEC/USD",
+   "symbol": "ZEC/USD",
+   "pair": "ZEC",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796129721,
+   "entry": 856.975,
+   "btc0": 61297.5,
+   "status": "open",
+   "spread": 1.1668951836390682e-05,
+   "scan": "01 ZEC/USD direction=LONG score=85.16 long_score=85.16 short_score=21.84 mtf_score=0.8516 vol24h=$488,229,282 spread=0.116 depth10bps=$198,436",
+   "cfg": "hl-v10",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "46649666115-ZRO/USD",
+   "symbol": "ZRO/USD",
+   "pair": "ZRO",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796129721,
+   "entry": 1.1631,
+   "btc0": 61297.5,
+   "status": "open",
+   "spread": 0.0001719542601667767,
+   "scan": "02 ZRO/USD direction=LONG score=81.29 long_score=81.29 short_score=24.60 mtf_score=0.8129 vol24h=$7,041,004 spread=3.421 depth10bps=$28,831",
+   "cfg": "hl-v10",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "46649666115-PUMP/USD",
+   "symbol": "PUMP/USD",
+   "pair": "PUMP",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796129722,
+   "entry": 0.0029875,
+   "btc0": 61297.5,
+   "status": "open",
+   "spread": 0.00033472803347284777,
+   "scan": "03 PUMP/USD direction=LONG score=77.79 long_score=77.79 short_score=22.54 mtf_score=0.7779 vol24h=$23,093,951 spread=3.346 depth10bps=$108,217",
+   "cfg": "hl-v10",
+   "src": "hyperliquid"
   }
  ]
 }
