@@ -1194,7 +1194,8 @@
    "t1": 1796048100,
    "reason": "SL",
    "pnl_pct": -3.626,
-   "mfe_pct": 0.742
+   "mfe_pct": 0.742,
+   "trail_pnl_pct": -2.906
   },
   {
    "id": "46355547610-ZEC/USD",
@@ -1205,11 +1206,14 @@
    "t0": 1796014566,
    "entry": 769.2850000000001,
    "btc0": 60282.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.00019498625346910084,
    "scan": "03 ZEC/USD direction=LONG score=67.87 long_score=67.87 short_score=32.13 mtf_score=0.6787 vol24h=$309,903,030 spread=0.130 depth10bps=$209,410",
    "cfg": "hl-v9",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 847.48,
+   "t1": 1796100966.0,
+   "move_pct": 10.165
   },
   {
    "id": "46384011864-STRK/USD",
@@ -1298,6 +1302,36 @@
    "status": "open",
    "spread": 0.000732497534864016,
    "scan": "04 MET/USD direction=LONG score=76.57 long_score=76.57 short_score=23.43 mtf_score=0.7657 vol24h=$1,196,904 spread=3.962 depth10bps=$11,433",
+   "cfg": "hl-v10",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "46592539569-ETH/USD",
+   "symbol": "ETH/USD",
+   "pair": "ETH",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796107636,
+   "entry": 1694.45,
+   "btc0": 60375.5,
+   "status": "open",
+   "spread": 5.901619994683174e-05,
+   "scan": "01 ETH/USD direction=LONG score=57.71 long_score=57.71 short_score=42.29 mtf_score=0.5771 vol24h=$820,598,973 spread=0.591 depth10bps=$22,912,066",
+   "cfg": "hl-v10",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "46592539569-TRUMP/USD",
+   "symbol": "TRUMP/USD",
+   "pair": "TRUMP",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796107636,
+   "entry": 0.779855,
+   "btc0": 60375.5,
+   "status": "open",
+   "spread": 8.976027594875265e-05,
+   "scan": "02 TRUMP/USD direction=LONG score=56.87 long_score=56.87 short_score=43.13 mtf_score=0.5687 vol24h=$23,643,383 spread=3.332 depth10bps=$55,507",
    "cfg": "hl-v10",
    "src": "hyperliquid"
   }
