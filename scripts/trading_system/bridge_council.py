@@ -243,7 +243,7 @@ def process_decisions_file(
         res = process_council_result(
             symbol=symbol,
             council_decision=decision,
-            confidence=conf if conf > 0 else 0.55,  # fallback
+            confidence=conf if conf > 0 else 0.65,  # fallback
             strength=strength,
             thesis=str(thesis)[:300],
             scan_line=scan_line,
