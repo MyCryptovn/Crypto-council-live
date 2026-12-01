@@ -100,6 +100,7 @@ def _post_json(
         return json.loads(resp.read().decode("utf-8"))
 
 
+LAST_MODEL_USED: str = ""
 def _call_single_model(
     model: str,
     system_prompt: str,
@@ -114,6 +115,7 @@ def _call_single_model(
         and os.getenv("USE_INTERACTIONS_API", "1").strip() != "0"
     )
 
+    global LAST_MODEL_USED
     if use_interactions:
         combined_input = f"[HƯỚNG DẪN HỆ THỐNG]\n{system_prompt}\n\n[YÊU CẦU]\n{user_prompt}"
         payload: dict[str, Any] = {
@@ -129,12 +131,14 @@ def _call_single_model(
             data = _post_json(GOOGLE_INTERACTIONS_URL, api_key, payload, timeout=timeout)
             text = _extract_interaction_text(data)
             if text:
+                LAST_MODEL_USED = f"{model}|interactions"
                 return text
             raise RuntimeError(f"Model {model} (Interactions) trả về nội dung rỗng.")
         except urllib.error.HTTPError as exc:
             # Nếu key/model chưa bật endpoint interactions thì tự chuyển sang OpenAI endpoint
-            if exc.code not in {400, 401, 403, 404}:
+            if exc.code != 404:
                 raise
+            print(f"INTERACTIONS 404 ({model}) -> dùng OpenAI endpoint")
 
     oai_payload = {
         "model": model,
@@ -149,6 +153,7 @@ def _call_single_model(
     if choices and isinstance(choices[0], dict):
         content = (choices[0].get("message") or {}).get("content") or ""
         if content.strip():
+            LAST_MODEL_USED = f"{model}|openai"
             return content.strip()
     raise RuntimeError(f"Model {model} trả về nội dung rỗng.")
 
