@@ -28,8 +28,8 @@ BOOK_TTL = 5
 CANDLE_TTL = 15
 
 # Limit retries to avoid long workflow stalls.
-MAX_RETRIES = 3
-REQUEST_TIMEOUT = 20
+MAX_RETRIES = 5
+REQUEST_TIMEOUT = 120
 
 _metadata_cache: dict[str, tuple[float, Any]] = {}
 _book_cache: dict[str, tuple[float, Any]] = {}
