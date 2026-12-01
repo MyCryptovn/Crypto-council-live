@@ -506,6 +506,7 @@ def run_with_retry(ticker: str, trade_date: str) -> str:
     # Tìm dữ liệu scanner tương ứng (hỗ trợ cả dạng 'BTC' lẫn 'BTC/USD')
     norm = ticker.replace("-", "/").strip().upper()
     alt_sym = norm if "/" in norm else f"{norm}/USD"
+    MODEL_USED: dict[str, str] = {} 
     scan_ctx = (
         SCAN_INFO.get(norm)
         or SCAN_INFO.get(alt_sym)
@@ -523,6 +524,9 @@ def run_with_retry(ticker: str, trade_date: str) -> str:
                 market_context=scan_ctx,
             )
             if isinstance(res, dict) and res.get("decision"):
+                MODEL_USED[norm] = str(res.get("model_used") or "unknown")
+                return str(res["decision"]).strip().upper()
+            if isinstance(res, dict) and res.get("decision"):
                 return str(res["decision"]).strip().upper()
             if isinstance(res, str) and res.strip():
                 return res.strip().upper()
@@ -535,7 +539,7 @@ def run_with_retry(ticker: str, trade_date: str) -> str:
                 time.sleep(wait)
                 continue
             raise
-
+            
 def scanner_direction(symbol: str) -> str:
     row = SCAN_ROWS.get(symbol)
     if not row:
@@ -545,8 +549,8 @@ def scanner_direction(symbol: str) -> str:
 def main() -> int:
     provider = os.getenv("TRADINGAGENTS_LLM_PROVIDER", "google")
     if provider == "google" and not os.getenv("GOOGLE_API_KEY"):
-        print("TRADINGAGENTS PAPER: GOOGLE_API_KEY has been configured")
-        print("PAPER BUY = LONG/SELL = SHORT: RUN — LLM provider credential is required")
+        print("TRADINGAGENTS PAPER: GEMINI_API_KEY it not has been configured")
+        print("PAPER BUY = LONG/SELL = SHORT: NOT RUN — LLM provider credential is required")
         print("PAPER DECISIONS: executable BUY/SELL-like decisions")
         print("LIVE TRADING GATE: DISABLED")
         OUT_DIR.mkdir(exist_ok=True)
@@ -582,7 +586,6 @@ def main() -> int:
             and t.get("action") != "HOLD"
             and t.get("symbol")
         ]
-        open_syms = []
         for s in open_syms:
             for variant in (s, s.replace("-", "/"), s.replace("/", "-")):
                 if variant and variant not in open_syms:
@@ -722,6 +725,7 @@ def main() -> int:
     payload = [asdict(item) for item in decisions]
     for p in payload:
         p["scan"] = SCAN_INFO.get(p["symbol"], "")
+        p["model_used"] = MODEL_USED.get(p["symbol"].replace("/", "-").replace("-", "/").upper(), "unknown")
     (OUT_DIR / "decisions.json").write_text(json.dumps(payload, indent=2), encoding="utf-8")
     measured = [d for d in decisions if d.return_pct is not None]
     wins = [d for d in measured if d.return_pct > 0]
