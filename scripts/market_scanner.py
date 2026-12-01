@@ -59,7 +59,7 @@ MAX_SPREAD_BPS = float(
 )
 
 MIN_DEPTH_10BPS_USD = float(
-    os.getenv("SCANNER_MIN_DEPTH_10BPS_USD", "10000")
+    os.getenv("SCANNER_MIN_DEPTH_10BPS_USD", "25000")
 )
 
 MIN_QUALITY_SCORE = float(
@@ -75,7 +75,7 @@ MIN_DIRECTION_GAP = float(
 )
 
 WATCHLIST_MIN_SCORE = float(
-    os.getenv("SCANNER_WATCHLIST_MIN_SCORE", "52")
+    os.getenv("SCANNER_WATCHLIST_MIN_SCORE", "42")
 )
 
 # Snapshot is useful only if it can be restored between workflow runs.
@@ -166,6 +166,42 @@ def atomic_json_write(path: Path, payload: Any) -> None:
         except OSError:
             pass
         raise
+
+
+SNAPSHOT_FILE = OUT_DIR / "scanner_snapshots.jsonl"
+
+def append_scanner_snapshots(rows: list[dict], path: Path = SNAPSHOT_FILE, now: float | None = None) -> int:
+    """Ghi một dòng JSON cho mỗi coin đã phân tích sâu (kể cả coin không được chọn)."""
+    now = now or time.time()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    count = 0
+    with path.open("a", encoding="utf-8") as f:
+        for row in rows:
+            scores = row.get("scores") or {}
+            quality = row.get("quality") or {}
+            feats = row.get("features") or {}
+            tf = feats.get("timeframes") or {}
+            book = feats.get("book") or {}
+            rec = {
+                "ts": now,
+                "symbol": row.get("symbol"),
+                "mark": safe_float(row.get("mark_price")),
+                "direction": scores.get("direction"),
+                "long_score": scores.get("long_score"),
+                "short_score": scores.get("short_score"),
+                "passed": bool(row.get("passed_quality")),
+                "oi": safe_float(row.get("open_interest")),
+                "funding": safe_float(row.get("funding")),
+                "imbalance": safe_float(book.get("imbalance_usd")),
+                "spread_bps": quality.get("spread_bps"),
+                "depth10": quality.get("depth_10bps_usd"),
+                "vol24h": safe_float(row.get("day_volume_usd")),
+                "trend_1m": safe_float((tf.get("1m") or {}).get("trend")),
+                "trend_5m": safe_float((tf.get("5m") or {}).get("trend")),
+            }
+            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+            count += 1
+    return count
 
 
 def load_oi_state() -> dict:
@@ -266,7 +302,7 @@ MEME_COINS = {
     ).split(",")
     if c.strip()
 }
-MEME_MIN_VOLUME_USD = float(os.getenv("SCANNER_MEME_MIN_VOLUME_USD", "300000"))
+MEME_MIN_VOLUME_USD = float(os.getenv("SCANNER_MEME_MIN_VOLUME_USD", "150000"))
 MEME_SLOTS = int(os.getenv("SCANNER_MEME_SLOTS", "5"))
 
 
@@ -856,6 +892,7 @@ def print_report(
     long_rows: list[dict],
     short_rows: list[dict],
     watchlist: list[dict],
+    append_scanner_snapshots(rows),
     rejected: list[dict],
     discovery_count: int,
     eligible_count: int,
@@ -950,6 +987,91 @@ def print_report(
         print(format_candidate_line(rank, row, direction))
 
     print("NEXT GATE: TRADINGAGENTS PAPER ANALYSIS")
+
+
+COST_PCT = 0.62  # khớp chi phí khứ hồi trong sổ paper
+
+def measure_scanner_outcomes(
+    path: Path = SNAPSHOT_FILE,
+    horizons_min: tuple[int, ...] = (5, 10, 30),
+    tol_min: float = 2.0,
+) -> dict:
+    """
+    Với mỗi snapshot và mỗi horizon, lấy giá đầu tiên trong cửa sổ
+    [t+h, t+h+tol] của cùng coin. Trả về kết quả chọn (LONG/SHORT)
+    so với toàn bộ coin đã phân tích (baseline), sau phí.
+    """
+    if not path.exists():
+        print("MEASURE: chưa có snapshot")
+        return {}
+
+    recs = [json.loads(l) for l in path.read_text(encoding="utf-8").splitlines() if l.strip()]
+
+    series = defaultdict(list)
+    for r in recs:
+        if r.get("mark", 0) > 0:
+            series[r["symbol"]].append((r["ts"], r["mark"]))
+    for sym in series:
+        series[sym].sort()
+
+    def price_after(sym: str, t0: float, h: int) -> float | None:
+        lo, hi = t0 + h * 60, t0 + (h + tol_min) * 60
+        for ts, px in series.get(sym, []):
+            if lo <= ts <= hi:
+                return px
+        return None
+
+    report = {}
+    for h in horizons_min:
+        picks, base = [], []
+        for r in recs:
+            if r.get("mark", 0) <= 0:
+                continue
+            p1 = price_after(r["symbol"], r["ts"], h)
+            if p1 is None:
+                continue
+            raw = (p1 / r["mark"] - 1.0) * 100.0
+            base.append((r.get("direction"), raw))
+            if r.get("passed") and r.get("direction") in ("LONG", "SHORT"):
+                signed = raw if r["direction"] == "LONG" else -raw
+                picks.append((r["direction"], signed - COST_PCT))
+
+        if not picks:
+            report[h] = {"n": 0}
+            continue
+
+        # Baseline: cùng hướng, nhưng trên toàn bộ coin đã phân tích
+        base_long = [raw for _, raw in base]
+        base_short = [-raw for _, raw in base]
+        pick_long = [s for d, s in picks if d == "LONG"]
+        pick_short = [s for d, s in picks if d == "SHORT"]
+
+        def mean(xs):
+            return sum(xs) / len(xs) if xs else None
+
+        report[h] = {
+            "n": len(picks),
+            "n_long": len(pick_long),
+            "n_short": len(pick_short),
+            "hit_rate": round(sum(1 for _, s in picks if s > 0) / len(picks), 3),
+            "mean_net_pct": round(mean([s for _, s in picks]), 3),
+            "mean_net_long": round(mean(pick_long), 3) if pick_long else None,
+            "mean_net_short": round(mean(pick_short), 3) if pick_short else None,
+            "base_mean_long_pct": round(mean(base_long), 3) if base_long else None,
+            "base_mean_short_pct": round(mean(base_short), 3) if base_short else None,
+        }
+        # Edge = picks sau phí so với cùng hướng trên toàn thị trường (chưa trừ phí)
+        report[h]["edge_pct"] = round(
+            report[h]["mean_net_pct"] - (
+                (mean(base_long) if pick_long and not pick_short else
+                 mean(base_short) if pick_short and not pick_long else
+                 mean(base_long)) or 0.0
+            ), 3
+        )
+
+    for h, rep in report.items():
+        print(f"MEASURE h={h}m: {rep}")
+    return report
 
 
 # ============================================================
@@ -1079,8 +1201,7 @@ def main() -> int:
             "short_candidates": len(short_rows),
             "watchlist": len(watchlist),
             "rejected": len(rejected) + len(discovery_rejected),
-            "analysis_errors": sum(
-                1 for row in rows if row.get("error")
+            "analysis_errors": sum(1 for r in rejected if "error" in r
             ),
         },
         "top_long": long_rows,
