@@ -14,10 +14,9 @@ GOOGLE_INTERACTIONS_URL = "https://generativelanguage.googleapis.com/v1beta/inte
 GEMINI_OPENAI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
 
 DEFAULT_MODEL_CHAIN = (
-    "gemini-4-hydrogen",
-    "gemini-3.8-flash",
-    "gemini-3.5-flash",
     "gemini-3.5-flash-lite",
+    "gemini-3.8-flash",
+    "gemini-4-hydrogen",
 )
 
 # Bộ điều tiết khoảng cách tối thiểu giữa các request để tránh burst gây 503/429
@@ -181,7 +180,7 @@ def call_gemini_with_fallback(
     timeout: float = 12.0,
     temperature: float = 0.1,
     retries_per_model: int = 3,
-    thinking_level: str = "medium",
+    thinking_level: str = "high",
 ) -> str:
     """
     Gọi Gemini chống lỗi 503/429/timeout triệt để:
@@ -340,7 +339,7 @@ def run_crypto_council(
             f"Cặp: {symbol} | Ngày: {trade_date}\n"
             f"Dữ liệu gốc:\n{ctx_text}\n\n"
             f"Báo cáo & Phản biện:\n{debate_report}\n\n"
-            "Viết tối đa 3 câu đánh giá rủi ro/lợi thế, sau đó kết thúc bằng dòng FINAL_DECISION."
+            "Viết tối đa 5 câu đánh giá rủi ro/lợi thế, sau đó kết thúc bằng dòng FINAL_DECISION."
         ),
         temperature=0.1,
         thinking_level="high",
