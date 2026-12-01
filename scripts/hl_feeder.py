@@ -1,5 +1,5 @@
 """
-Hyperliquid market-data feeder for TradingAgents-Profect.
+Hyperliquid market-data feeder for TradingAgents-council-analysis.
 
 Read-only market data:
 - Discovers native perpetuals and HIP-3 perp DEXs.
