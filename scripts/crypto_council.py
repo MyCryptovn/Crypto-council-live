@@ -107,7 +107,7 @@ def _call_single_model(
     api_key: str,
     timeout: float,
     temperature: float,
-    thinking_level: str = "medium",
+    thinking_level: str = "high",
 ) -> str:
     use_interactions = (
         model.startswith("gemini-4")
@@ -171,13 +171,13 @@ def _parse_retry_after(exc: urllib.error.HTTPError, attempt: int) -> float:
             pass
     # 503 thường hết nghẽn sau 2-8s; không ngủ quá lâu làm treo bot
     base = 2.0 * (2**attempt)
-    return min(base, 12.0) + random.uniform(0.3, 1.0)
+    return min(base, 10.0) + random.uniform(0.3, 1.0)
 
 
 def call_gemini_with_fallback(
     system_prompt: str,
     user_prompt: str,
-    timeout: float = 12.0,
+    timeout: float = 20.0,
     temperature: float = 0.1,
     retries_per_model: int = 3,
     thinking_level: str = "high",
@@ -217,7 +217,7 @@ def call_gemini_with_fallback(
                 last_err = RuntimeError(f"HTTP {exc.code} ({model}): {err_body}")
 
                 # Lỗi tên model / endpoint không hỗ trợ -> chuyển ngay sang model kế tiếp
-                if exc.code in {400, 404}:
+                if exc.code in {404}:
                     break
 
                 # Lỗi nghẽn tạm thời (503, 502, 504, 500) hoặc rate limit (429) -> retry có backoff
