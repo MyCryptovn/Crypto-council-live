@@ -40,7 +40,7 @@ TOP_N_PER_SIDE = 5
 
 # Lightweight discovery gate.
 MIN_DAY_VOLUME_USD = float(
-    os.getenv("SCANNER_MIN_DAY_VOLUME_USD", "50000")
+    os.getenv("SCANNER_MIN_DAY_VOLUME_USD", "100000")
 )
 
 # Maximum markets receiving full candle + orderbook analysis.
@@ -59,7 +59,7 @@ MAX_SPREAD_BPS = float(
 )
 
 MIN_DEPTH_10BPS_USD = float(
-    os.getenv("SCANNER_MIN_DEPTH_10BPS_USD", "20000")
+    os.getenv("SCANNER_MIN_DEPTH_10BPS_USD", "30000")
 )
 
 MIN_QUALITY_SCORE = float(
@@ -302,7 +302,7 @@ MEME_COINS = {
     ).split(",")
     if c.strip()
 }
-MEME_MIN_VOLUME_USD = float(os.getenv("SCANNER_MEME_MIN_VOLUME_USD", "150000"))
+MEME_MIN_VOLUME_USD = float(os.getenv("SCANNER_MEME_MIN_VOLUME_USD", "100000"))
 MEME_SLOTS = int(os.getenv("SCANNER_MEME_SLOTS", "5"))
 
 
@@ -338,7 +338,6 @@ def select_deep_scan_markets(
 
         ret_24h = abs(price / prev_price - 1.0) if prev_price > 0 else 0.0
         abs_ret_24h = abs(ret_24h)
-
         # Ưu tiên biến động và tỷ lệ volume theo phe bò, phe gấu đang diễn ra
         ratio_score = math.log10(max(volume, 1.0)) - math.log10(max(MIN_DAY_VOLUME_USD, 1.0))
         move_score = min(abs(ret_24h), 0.30) * 10
