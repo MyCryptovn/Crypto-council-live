@@ -549,7 +549,7 @@ def scanner_direction(symbol: str) -> str:
 def main() -> int:
     provider = os.getenv("TRADINGAGENTS_LLM_PROVIDER", "google")
     if provider == "google" and not os.getenv("GOOGLE_API_KEY"):
-        print("TRADINGAGENTS PAPER: GEMINI_API_KEY it not has been configured")
+        print("TRADINGAGENTS PAPER: GOOGLE_API_KEY it not has been configured")
         print("PAPER BUY = LONG/SELL = SHORT: NOT RUN — LLM provider credential is required")
         print("PAPER DECISIONS: executable BUY/SELL-like decisions")
         print("LIVE TRADING GATE: DISABLED")
