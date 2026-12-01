@@ -1,4 +1,4 @@
-"""Market-data adapter for TradingAgents crypto analysis. Hyperliquid only.
+"""Market-data adapter for TradingAgents council analysis. Hyperliquid only.
 
 - Daily history: Hyperliquid candleSnapshot 1d.
 - Live context: Hyperliquid metaAndAssetCtxs (mark price, 24h notional volume, OI, funding).
