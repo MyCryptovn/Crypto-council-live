@@ -55,11 +55,11 @@ TOP_LIQUID_SAMPLE = int(
 )
 
 MAX_SPREAD_BPS = float(
-    os.getenv("SCANNER_MAX_SPREAD_BPS", "12")
+    os.getenv("SCANNER_MAX_SPREAD_BPS", "20")
 )
 
 MIN_DEPTH_10BPS_USD = float(
-    os.getenv("SCANNER_MIN_DEPTH_10BPS_USD", "25000")
+    os.getenv("SCANNER_MIN_DEPTH_10BPS_USD", "20000")
 )
 
 MIN_QUALITY_SCORE = float(
@@ -67,7 +67,7 @@ MIN_QUALITY_SCORE = float(
 )
 
 MIN_DIRECTION_SCORE = float(
-    os.getenv("SCANNER_MIN_DIRECTION_SCORE", "47")
+    os.getenv("SCANNER_MIN_DIRECTION_SCORE", "45")
 )
 
 MIN_DIRECTION_GAP = float(
@@ -75,7 +75,7 @@ MIN_DIRECTION_GAP = float(
 )
 
 WATCHLIST_MIN_SCORE = float(
-    os.getenv("SCANNER_WATCHLIST_MIN_SCORE", "42")
+    os.getenv("SCANNER_WATCHLIST_MIN_SCORE", "43")
 )
 
 # Snapshot is useful only if it can be restored between workflow runs.
