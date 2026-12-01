@@ -39,7 +39,6 @@ jobs:
         env:
           GOOGLE_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GOOGLE_API_BASE_URL: "https://generativelanguage.googleapis.com"
-          LEDGER_FILE: "paper-ledger-hl/ledger.json"
           TRADINGAGENTS_LLM_PROVIDER: google
           TRADINGAGENTS_DEEP_THINK_LLM: gemini-4-hydrogen
           TRADINGAGENTS_QUICK_THINK_LLM: gemini-4-hydrogen
@@ -50,7 +49,7 @@ jobs:
 
       - name: Record paper ledger
         env:
-          CONFIG_TAG: "hl-v9"
+          CONFIG_TAG: "hl-v10"
           LEDGER_FILE: "paper-ledger-hl/ledger.json"
         run: python scripts/paper_ledger.py record
 
