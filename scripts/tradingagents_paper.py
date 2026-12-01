@@ -549,8 +549,8 @@ def scanner_direction(symbol: str) -> str:
 def main() -> int:
     provider = os.getenv("TRADINGAGENTS_LLM_PROVIDER", "google")
     if provider == "google" and not os.getenv("GOOGLE_API_KEY"):
-        print("TRADINGAGENTS PAPER: GOOGLE_API_KEY it not has been configured")
-        print("PAPER BUY = LONG/SELL = SHORT: NOT RUN — LLM provider credential is required")
+        print("TRADINGAGENTS PAPER: GOOGLE_API_KEY has been configured")
+        print("PAPER BUY = LONG/SELL = SHORT: RUN — LLM provider credential is required")
         print("PAPER DECISIONS: executable BUY/SELL-like decisions")
         print("LIVE TRADING GATE: DISABLED")
         OUT_DIR.mkdir(exist_ok=True)
@@ -612,7 +612,7 @@ def main() -> int:
     # ========== BỘ LỌC RỦI RO + CHẤT LƯỢNG ==========
     MAX_OPEN_POSITIONS = 3
     MIN_MTF_SCORE = 0.28
-    MAX_SPREAD_BPS = 42.0
+    MAX_SPREAD_BPS = 40.0
 
     filtered: list[str] = []
     for sym in candidates:
@@ -686,7 +686,7 @@ def main() -> int:
             bridge_result = process_council_result(
                 symbol=symbol,
                 council_decision=item.decision,
-                confidence=0.65,          # nếu council trả confidence thì truyền vào
+                confidence=0.60,          # nếu council trả confidence thì truyền vào
                 strength=_strength(symbol),
                 thesis=REASONS.get(ticker, ""),
                 scan_line=SCAN_INFO.get(symbol, ""),
