@@ -1278,11 +1278,14 @@
    "t0": 1796096215,
    "entry": 849.3050000000001,
    "btc0": 60466.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.00020016366323047559,
    "scan": "01 ZEC/USD direction=LONG score=85.35 long_score=85.35 short_score=21.65 mtf_score=0.8535 vol24h=$477,392,089 spread=0.118 depth10bps=$162,988",
    "cfg": "hl-v10",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 797.69,
+   "t1": 1796182615.0,
+   "move_pct": -6.077
   },
   {
    "id": "46568736604-FARTCOIN/USD",
@@ -1293,11 +1296,14 @@
    "t0": 1796096216,
    "entry": 0.08579999999999999,
    "btc0": 60466.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.0004662004662004473,
    "scan": "03 FARTCOIN/USD direction=LONG score=76.77 long_score=76.77 short_score=25.13 mtf_score=0.7677 vol24h=$4,789,030 spread=3.500 depth10bps=$21,389",
    "cfg": "hl-v10",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 0.08374,
+   "t1": 1796182616.0,
+   "move_pct": -2.401
   },
   {
    "id": "46568736604-MET/USD",
@@ -1308,11 +1314,14 @@
    "t0": 1796096216,
    "entry": 0.177475,
    "btc0": 60466.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.000732497534864016,
    "scan": "04 MET/USD direction=LONG score=76.57 long_score=76.57 short_score=23.43 mtf_score=0.7657 vol24h=$1,196,904 spread=3.962 depth10bps=$11,433",
    "cfg": "hl-v10",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 0.17516,
+   "t1": 1796182616.0,
+   "move_pct": -1.304
   },
   {
    "id": "46592539569-ETH/USD",
@@ -1611,6 +1620,51 @@
    "status": "open",
    "spread": 1.2118347784452045e-05,
    "scan": "04 ZEC/USD direction=SHORT score=61.32 long_score=35.18 short_score=61.32 mtf_score=0.6132 vol24h=$370,938,328 spread=0.121 depth10bps=$148,117",
+   "cfg": "hl-v10",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "46818358364-STRK/USD",
+   "symbol": "STRK/USD",
+   "pair": "STRK",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796189964,
+   "entry": 0.026985000000000002,
+   "btc0": 59982.5,
+   "status": "open",
+   "spread": 0.00037057624606261225,
+   "scan": "01 STRK/USD direction=SHORT score=69.73 long_score=30.27 short_score=69.73 mtf_score=0.6973 vol24h=$4,342,332 spread=3.707 depth10bps=$30,861",
+   "cfg": "hl-v10",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "46818358364-ZEC/USD",
+   "symbol": "ZEC/USD",
+   "pair": "ZEC",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796189965,
+   "entry": 798.275,
+   "btc0": 59982.5,
+   "status": "open",
+   "spread": 1.2527011368251423e-05,
+   "scan": "02 ZEC/USD direction=SHORT score=69.08 long_score=30.92 short_score=69.08 mtf_score=0.6908 vol24h=$308,903,500 spread=0.125 depth10bps=$138,314",
+   "cfg": "hl-v10",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "46818358364-NEAR/USD",
+   "symbol": "NEAR/USD",
+   "pair": "NEAR",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796189965,
+   "entry": 3.11885,
+   "btc0": 59982.5,
+   "status": "open",
+   "spread": 3.206310018122418e-05,
+   "scan": "03 NEAR/USD direction=SHORT score=63.63 long_score=36.37 short_score=63.63 mtf_score=0.6363 vol24h=$59,407,763 spread=1.603 depth10bps=$293,029",
    "cfg": "hl-v10",
    "src": "hyperliquid"
   }
