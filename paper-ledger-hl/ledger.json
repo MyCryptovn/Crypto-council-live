@@ -1718,6 +1718,51 @@
    "scan": "01 BTC/USD direction=LONG score=56.95 long_score=56.95 short_score=45.11 mtf_score=0.5695 vol24h=$4,213,828,084 spread=0.166 depth10bps=$12,502,842",
    "cfg": "hl-v10",
    "src": "hyperliquid"
+  },
+  {
+   "id": "46863525129-NEAR/USD",
+   "symbol": "NEAR/USD",
+   "pair": "NEAR",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796208329,
+   "entry": 3.06095,
+   "btc0": 59584.5,
+   "status": "open",
+   "spread": 3.266959604036882e-05,
+   "scan": "01 NEAR/USD direction=SHORT score=76.53 long_score=23.47 short_score=76.53 mtf_score=0.7653 vol24h=$57,453,531 spread=0.326 depth10bps=$306,895",
+   "cfg": "hl-v10",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "46863525129-HYPE/USD",
+   "symbol": "HYPE/USD",
+   "pair": "HYPE",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796208330,
+   "entry": 66.22399999999999,
+   "btc0": 59584.5,
+   "status": "open",
+   "spread": 0.00015100265764685187,
+   "scan": "02 HYPE/USD direction=SHORT score=74.40 long_score=25.60 short_score=74.40 mtf_score=0.7440 vol24h=$445,672,888 spread=0.151 depth10bps=$183,344",
+   "cfg": "hl-v10",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "46863525129-TRUMP/USD",
+   "symbol": "TRUMP/USD",
+   "pair": "TRUMP",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796208330,
+   "entry": 0.7840750000000001,
+   "btc0": 59584.5,
+   "status": "open",
+   "spread": 1.275388196276439e-05,
+   "scan": "03 TRUMP/USD direction=SHORT score=74.00 long_score=21.74 short_score=74.00 mtf_score=0.7400 vol24h=$89,287,584 spread=1.915 depth10bps=$73,203",
+   "cfg": "hl-v10",
+   "src": "hyperliquid"
   }
  ]
 }
