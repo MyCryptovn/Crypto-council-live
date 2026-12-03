@@ -1908,11 +1908,14 @@
    "t0": 1796219434,
    "entry": 0.026365,
    "btc0": 59803.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.0003792907263417255,
    "scan": "01 STRK/USD direction=SHORT score=74.85 long_score=25.15 short_score=74.85 mtf_score=0.7485 vol24h=$4,161,036 spread=3.792 depth10bps=$48,668",
    "cfg": "hl-v10",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 0.03858,
+   "t1": 1796305834.0,
+   "move_pct": 46.33
   },
   {
    "id": "46895478981-PUMP/USD",
@@ -1923,11 +1926,14 @@
    "t0": 1796219434,
    "entry": 0.0029395000000000003,
    "btc0": 59803.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.0003401939105288991,
    "scan": "01 PUMP/USD direction=LONG score=62.23 long_score=62.23 short_score=37.77 mtf_score=0.6223 vol24h=$15,046,345 spread=3.401 depth10bps=$109,602",
    "cfg": "hl-v10",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 0.002636,
+   "t1": 1796305834.0,
+   "move_pct": -10.325
   },
   {
    "id": "46895478981-ZEC/USD",
@@ -1938,11 +1944,14 @@
    "t0": 1796219434,
    "entry": 803.645,
    "btc0": 59803.5,
-   "status": "open",
+   "status": "closed",
    "spread": 1.2443305190713443e-05,
    "scan": "02 ZEC/USD direction=SHORT score=59.01 long_score=40.99 short_score=59.01 mtf_score=0.5901 vol24h=$278,600,142 spread=0.621 depth10bps=$138,692",
    "cfg": "hl-v10",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 754.65,
+   "t1": 1796305834.0,
+   "move_pct": -6.097
   },
   {
    "id": "46994470234-STRK/USD",
@@ -2003,7 +2012,7 @@
    "scan": "01 BTC/USD direction=SHORT score=82.15 long_score=15.19 short_score=82.15 mtf_score=0.8215 vol24h=$3,184,175,611 spread=0.176 depth10bps=$7,999,656",
    "cfg": "hl-v10",
    "src": "hyperliquid",
-   "council_checked_at": 1796304670
+   "council_checked_at": 1796310827
   },
   {
    "id": "47046666999-HYPE/USD",
@@ -2077,6 +2086,36 @@
    "status": "open",
    "spread": 0.0003840983291723191,
    "scan": "02 PUMP/USD direction=SHORT score=64.27 long_score=35.73 short_score=64.27 mtf_score=0.6427 vol24h=$29,152,352 spread=3.856 depth10bps=$70,501",
+   "cfg": "hl-v10",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "47134958362-NEAR/USD",
+   "symbol": "NEAR/USD",
+   "pair": "NEAR",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796310827,
+   "entry": 3.4713000000000003,
+   "btc0": 52879.5,
+   "status": "open",
+   "spread": 5.761530262437068e-05,
+   "scan": "01 NEAR/USD direction=LONG score=67.44 long_score=67.44 short_score=32.56 mtf_score=0.6744 vol24h=$245,100,649 spread=1.167 depth10bps=$166,661",
+   "cfg": "hl-v10",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "47134958362-TRUMP/USD",
+   "symbol": "TRUMP/USD",
+   "pair": "TRUMP",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796310827,
+   "entry": 0.8484,
+   "btc0": 52879.5,
+   "status": "open",
+   "spread": 0.0003771805752003618,
+   "scan": "02 TRUMP/USD direction=LONG score=66.85 long_score=66.85 short_score=29.65 mtf_score=0.6685 vol24h=$30,686,897 spread=8.246 depth10bps=$35,940",
    "cfg": "hl-v10",
    "src": "hyperliquid"
   }
