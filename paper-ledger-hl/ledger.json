@@ -2012,7 +2012,7 @@
    "scan": "01 BTC/USD direction=SHORT score=82.15 long_score=15.19 short_score=82.15 mtf_score=0.8215 vol24h=$3,184,175,611 spread=0.176 depth10bps=$7,999,656",
    "cfg": "hl-v10",
    "src": "hyperliquid",
-   "council_checked_at": 1796310827
+   "council_checked_at": 1796326578
   },
   {
    "id": "47046666999-HYPE/USD",
@@ -2146,6 +2146,36 @@
    "status": "open",
    "spread": 0.0005881176705834656,
    "scan": "02 TRUMP/USD direction=LONG score=68.74 long_score=68.74 short_score=31.26 mtf_score=0.6874 vol24h=$30,736,690 spread=4.719 depth10bps=$43,173",
+   "cfg": "hl-v10",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "47186063235-PUMP/USD",
+   "symbol": "PUMP/USD",
+   "pair": "PUMP",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796326578,
+   "entry": 0.0025375,
+   "btc0": 51244.5,
+   "status": "open",
+   "spread": 0.00039408866995062033,
+   "scan": "01 PUMP/USD direction=SHORT score=79.04 long_score=20.96 short_score=79.04 mtf_score=0.7904 vol24h=$33,852,105 spread=3.922 depth10bps=$91,352",
+   "cfg": "hl-v10",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "47186063235-ZEC/USD",
+   "symbol": "ZEC/USD",
+   "pair": "ZEC",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796326578,
+   "entry": 893.3199999999999,
+   "btc0": 51244.5,
+   "status": "open",
+   "spread": 0.0006268750279855586,
+   "scan": "01 ZEC/USD direction=LONG score=65.78 long_score=65.78 short_score=34.22 mtf_score=0.6578 vol24h=$1,123,891,443 spread=0.110 depth10bps=$149,044",
    "cfg": "hl-v10",
    "src": "hyperliquid"
   }
