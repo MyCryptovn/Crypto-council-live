@@ -2003,7 +2003,7 @@
    "scan": "01 BTC/USD direction=SHORT score=82.15 long_score=15.19 short_score=82.15 mtf_score=0.8215 vol24h=$3,184,175,611 spread=0.176 depth10bps=$7,999,656",
    "cfg": "hl-v10",
    "src": "hyperliquid",
-   "council_checked_at": 1796297721
+   "council_checked_at": 1796304670
   },
   {
    "id": "47046666999-HYPE/USD",
@@ -2062,6 +2062,21 @@
    "status": "open",
    "spread": 0.0002778016628414394,
    "scan": "04 TRUMP/USD direction=SHORT score=67.83 long_score=34.19 short_score=67.83 mtf_score=0.6783 vol24h=$25,861,493 spread=1.437 depth10bps=$45,629",
+   "cfg": "hl-v10",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "47115721469-PUMP/USD",
+   "symbol": "PUMP/USD",
+   "pair": "PUMP",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796304670,
+   "entry": 0.0026035,
+   "btc0": 51989.5,
+   "status": "open",
+   "spread": 0.0003840983291723191,
+   "scan": "02 PUMP/USD direction=SHORT score=64.27 long_score=35.73 short_score=64.27 mtf_score=0.6427 vol24h=$29,152,352 spread=3.856 depth10bps=$70,501",
    "cfg": "hl-v10",
    "src": "hyperliquid"
   }
