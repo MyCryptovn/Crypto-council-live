@@ -10,7 +10,7 @@ import urllib.error
 import urllib.request
 from typing import Any, Mapping
 
-GOOGLE_INTERACTIONS_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/model"
+GOOGLE_INTERACTIONS_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
 GEMINI_OPENAI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
 
 DEFAULT_MODEL_CHAIN = (
@@ -40,11 +40,11 @@ def _throttle_requests() -> None:
 
 def _get_model_chain() -> list[str]:
     custom = [
-        os.getenv("CUSTOM_API_MODEL", "gemini-4-hydrogen").strip(),
+        os.getenv("CUSTOM_API_MODEL", "").strip(),
         os.getenv("TRADINGAGENTS_QUICK_THINK_LLM", "").strip(),
         os.getenv("TRADINGAGENTS_DEEP_THINK_LLM", "").strip(),
         os.getenv("GEMINI_MODEL", "").strip(),
-        os.getenv("LLM_MODEL").strip()
+        os.getenv("LLM_MODEL", "").strip()
     ]
     chain: list[str] = []
     for m in [*custom, *DEFAULT_MODEL_CHAIN]:
@@ -53,55 +53,26 @@ def _get_model_chain() -> list[str]:
     return chain
 
 
-def _extract_interaction_text(data: Mapping[str, Any]) -> str:
-    if isinstance(data.get("output_text"), str) and data["output_text"].strip():
-        return data["output_text"].strip()
-
-    outputs = data.get("outputs") or []
-    parts: list[str] = []
-    if isinstance(outputs, list):
-        for item in outputs:
-            if not isinstance(item, Mapping):
-                continue
-            if isinstance(item.get("text"), str) and item["text"].strip():
-                parts.append(item["text"].strip())
-            content = item.get("content")
-            if isinstance(content, list):
-                for c in content:
-                    if isinstance(c, Mapping) and isinstance(c.get("text"), str) and c["text"].strip():
-                        parts.append(c.get("text").strip())
-    return "\n".join(parts).strip()
-
-
-def _post_json(
-    url: str,
-    api_key: str,
-    payload: Mapping[str, Any],
-    timeout: float,
-) -> dict[str, Any]:
-    _throttle_requests()
-    clean_key = (api_key or "").strip()
-    body = json.dumps(dict(payload)).encode("utf-8")
-    headers = {
-        "Content-Type": "application/json",
-        "Connection": "close",
-    }
-    if "/openai/" in url:
-        headers["Authorization"] = f"Bearer {clean_key}"
-    else:
-        headers["x-goog-api-key"] = clean_key
-
-    req = urllib.request.Request(
-        url,
-        data=body,
-        headers=headers,
-        method="POST",
-    )
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        return json.loads(resp.read().decode("utf-8"))
-
-
+GEMINI_NATIVE_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models"
 LAST_MODEL_USED: str = ""
+
+
+def _extract_native_text(data: Mapping[str, Any]) -> str:
+    """Trích xuất nội dung văn bản từ phản hồi Native Gemini generateContent."""
+    candidates = data.get("candidates") or []
+    if not candidates or not isinstance(candidates[0], Mapping):
+        return ""
+    content = candidates[0].get("content") or {}
+    parts = content.get("parts") or []
+    texts: list[str] = []
+    for part in parts:
+        if isinstance(part, Mapping) and isinstance(part.get("text"), str):
+            # Bỏ qua phần thought nếu model trả về block suy nghĩ riêng
+            if not part.get("thought"):
+                texts.append(part["text"])
+    return "\n".join(texts).strip()
+
+
 def _call_single_model(
     model: str,
     system_prompt: str,
@@ -111,55 +82,41 @@ def _call_single_model(
     temperature: float,
     thinking_level: str = "high",
 ) -> str:
-    use_interactions = (
-        model.startswith("gemini-4")
-        and os.getenv("USE_INTERACTIONS_API", "1").strip() != "0"
-    )
-
+    """Gọi trực tiếp Google Gemini Native REST API (generateContent), sẵn sàng cho Live."""
     global LAST_MODEL_USED
-    if use_interactions:
-        combined_input = f"[HƯỚNG DẪN HỆ THỐNG]\n{system_prompt}\n\n[YÊU CẦU]\n{user_prompt}"
-        payload: dict[str, Any] = {
-            "model": model,
-            "input": combined_input,
-            "store": False,
-            "generation_config": {
-                "temperature": temperature,
-                "thinking_level": thinking_level,
-            },
-        }
-        try:
-            data = _post_json(GOOGLE_INTERACTIONS_URL, api_key, payload, timeout=timeout)
-            text = _extract_interaction_text(data)
-            if text:
-                LAST_MODEL_USED = f"{model}|interactions"
-                print(f"MODEL OK: {model} via {LAST_MODEL_USED}")  
-                return text
-            raise RuntimeError(f"Model {model} (Interactions) trả về đúng nội dung.")
-        except urllib.error.HTTPError as exc:
-            # Lỗi tên model / endpoint không hỗ trợ -> in log rồi chuyển model kế tiếp
-            if exc.code != 404:
-                raise
 
-    oai_payload = {
-        "model": model,
-        "temperature": temperature,
-        "messages": [
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": user_prompt},
+    native_url = f"{GEMINI_NATIVE_BASE_URL}/{model}:generateContent"
+    payload: dict[str, Any] = {
+        "systemInstruction": {
+            "parts": [{"text": system_prompt}],
+        },
+        "contents": [
+            {
+                "role": "user",
+                "parts": [{"text": user_prompt}],
+            }
         ],
+        "generationConfig": {
+            "temperature": temperature,
+            "maxOutputTokens": 2048,
+        },
     }
-    data = _post_json(GEMINI_OPENAI_URL, api_key, oai_payload, timeout=timeout)
-    choices = data.get("choices") or []
-    if choices and isinstance(choices[0], dict):
-        content = (choices[0].get("message") or {}).get("content") or ""
-        if content.strip():
-            LAST_MODEL_USED = f"{model}|openai"
-            print(f"MODEL OK: {model} via {LAST_MODEL_USED}")
-            return content.strip()
-    raise RuntimeError(f"Model {model} trả về đúng nội dung.")
 
+    # Hỗ trợ thinkingConfig nếu model hỗ trợ (không gây lỗi với model thường)
+    if os.getenv("GEMINI_ENABLE_THINKING", "0").strip() == "1":
+        budget = 2048 if thinking_level == "high" else 512
+        payload["generationConfig"]["thinkingConfig"] = {"thinkingBudget": budget}
 
+    data = _post_json(native_url, api_key, payload, timeout=timeout)
+    text = _extract_native_text(data)
+    if text:
+        LAST_MODEL_USED = f"{model}|google-native"
+        print(f"MODEL OK: {model} via {LAST_MODEL_USED}")
+        return text
+
+    raise RuntimeError(f"Model {model} (Google Native) trả về nội dung rỗng: {str(data)[:200]}")
+
+    
 def _parse_retry_after(exc: urllib.error.HTTPError, attempt: int) -> float:
     """Đọc Retry-After từ server nếu có; nếu không thì dùng exponential backoff + jitter."""
     retry_after = exc.headers.get("Retry-After") if exc.headers else None
