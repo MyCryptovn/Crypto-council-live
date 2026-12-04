@@ -8,7 +8,8 @@ from __future__ import annotations
 from typing import Optional
 import time
 
-from .schemas import Signal, Decision, Side, Regime, SystemState
+from .schemas import Signal, Decision, Side, Regime, SystemState, CloseReason
+
 from .risk_layer import risk_gate
 from .regime_detector import detect_regime
 from . import config as cfg
