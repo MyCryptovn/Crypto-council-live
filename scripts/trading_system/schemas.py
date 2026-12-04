@@ -136,28 +136,35 @@ class SystemState:
         return d
 
     def save(self, path: str) -> None:
-        with open(path, "w", encoding="utf-8") as f:
+        import os
+        tmp = f"{path}.tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
             json.dump(self.to_dict(), f, indent=2, ensure_ascii=False)
-
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    
     @classmethod
     def load(cls, path: str) -> "SystemState":
-        try:
-            with open(path, encoding="utf-8") as f:
-                raw = json.load(f)
-            positions = []
-            for p in raw.get("open_positions", []):
-                if isinstance(p, dict):
-                    positions.append(Position(**{**p, "side": Side(p["side"])}))
-            return cls(
-                equity=raw.get("equity", 10_000.0),
-                peak_equity=raw.get("peak_equity", 10_000.0),
-                drawdown=raw.get("drawdown", 0.0),
-                daily_pnl=raw.get("daily_pnl", 0.0),
-                open_positions=positions,
-                regime=Regime(raw.get("regime", "unknown")),
-                confidence_avg=raw.get("confidence_avg", 0.0),
-                kill_switch=raw.get("kill_switch", False),
-                last_update=raw.get("last_update", datetime.now(timezone.utc).isoformat()),
-            )
+        from pathlib import Path
+        if not Path(path).exists():
+            return cls()
+        with open(path, encoding="utf-8") as f:
+            raw = json.load(f)   # file hỏng -> raise, không reset âm thầm
+        positions = [
+            Position(**{**p, "side": Side(p["side"])})
+            for p in raw.get("open_positions", []) if isinstance(p, dict)
+        ]
+        return cls(
+            equity=float(raw.get("equity", 10_000.0)),
+            peak_equity=float(raw.get("peak_equity", 10_000.0)),
+            drawdown=float(raw.get("drawdown", 0.0)),
+            daily_pnl=float(raw.get("daily_pnl", 0.0)),
+            open_positions=positions,
+            regime=Regime(raw.get("regime", "unknown")),
+            confidence_avg=float(raw.get("confidence_avg", 0.0)),
+            kill_switch=bool(raw.get("kill_switch", False)),
+            last_update=raw.get("last_update", datetime.now(timezone.utc).isoformat()),
+        )
         except Exception:
             return cls()
