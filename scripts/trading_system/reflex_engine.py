@@ -97,7 +97,6 @@ def manage_open_position(
     Returns close_reason if position should be closed, else None.
     Implements dynamic trailing stop.
     """
-    from schemas import CloseReason
 
     side = pos.side
     entry = pos.entry
