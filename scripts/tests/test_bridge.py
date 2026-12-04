@@ -8,16 +8,16 @@ def _run_case(decision, conf, price):
         confidence=conf,
         current_price=price,
     )
-    print(decision, conf, price, "->", r.approved, r.reason)
+    print(decision, conf, price, "->", r["approved"], r["reason"])
     return r
 
 
 def test_bridge_flow():
     r1 = _run_case("HOLD", 0.9, 100.0)
-    assert r1.approved is False
+    assert r1["approved"] is False
 
     r2 = _run_case("BUY", 0.3, 100.0)
-    assert r2.approved is False
+    assert r2["approved"] is False
 
     r3 = _run_case("BUY", 0.9, 100.0)
-    assert r3.approved is True
+    assert r3["approved"] is True
