@@ -19,15 +19,26 @@ def is_kill_switch_active() -> bool:
 
 def risk_gate(decision: Decision, state: SystemState) -> Optional[Decision]:
     """
-    Final hard gate. Returns None → reject / go flat.
+    Final hard gate. Returns None → reject
     Returns Decision with approved=True only if all checks pass.
     """
 
+    if decision.side == Side.HOLD:
+        decision.reason = "HOLD_SIGNAL"
+        decision.approved = False
+        return None
+    
     # 1. Kill switch
     if state.kill_switch or is_kill_switch_active():
         decision.reason = "KILL_SWITCH"
         decision.approved = False
         return None
+
+    # Lệnh FLAT (thoát vị thế đang mở) không cần check drawdown/size/max_positions
+    if decision.side == Side.FLAT:
+        decision.approved = True
+        decision.reason = "RISK_OK_FLAT"
+        return decision
 
     # 2. Max drawdown
     if state.drawdown >= cfg.MAX_DRAWDOWN:
@@ -60,15 +71,16 @@ def risk_gate(decision: Decision, state: SystemState) -> Optional[Decision]:
         decision.reason = "ZERO_SIZE"
         return None
 
-    # 7. Max open positions
+    # 7. Max open positions (chỉ cho phép nếu đang giảm/đảo chiều vị thế có sẵn)
     if decision.side in (Side.BUY, Side.SELL):
-        if len(state.open_positions) >= cfg.MAX_OPEN_POSITIONS:
-            # Allow only if it is reducing an existing position
-            symbols = {p.symbol for p in state.open_positions}
-            if decision.symbol not in symbols:
-                decision.reason = "MAX_OPEN_POSITIONS"
-                decision.approved = False
-                return None
+        existing_by_symbol = {p.symbol: p for p in state.open_positions}
+        existing = existing_by_symbol.get(decision.symbol)
+        is_reducing = existing is not None and existing.side != decision.side
+
+        if not is_reducing and len(state.open_positions) >= cfg.MAX_OPEN_POSITIONS:
+            decision.reason = "MAX_OPEN_POSITIONS"
+            decision.approved = False
+            return None
 
     # All checks passed
     decision.approved = True
