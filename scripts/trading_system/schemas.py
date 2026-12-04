@@ -121,7 +121,7 @@ class SystemState:
     peak_equity: float = 10_000.0
     drawdown: float = 0.0
     daily_pnl: float = 0.0
-    open_positions: list = field(default_factory=list)
+    open_positions: list(Position) = field(default_factory=list)
     regime: Regime = Regime.UNKNOWN
     confidence_avg: float = 0.0
     kill_switch: bool = False
@@ -137,24 +137,42 @@ class SystemState:
 
     def save(self, path: str) -> None:
         import os
+        from pathlib import Path
+
+        target = Path(path)
+        target.parent.mkdir(parents=True, exist_ok=True)
         tmp = f"{path}.tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(self.to_dict(), f, indent=2, ensure_ascii=False)
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(tmp, path)
-    
+        try:
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(self.to_dict(), f, indent=2, ensure_ascii=False)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(tmp, path)
+        except Exception:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+            raise
+
     @classmethod
     def load(cls, path: str) -> "SystemState":
         from pathlib import Path
-        if not Path(path).exists():
+
+        p = Path(path)
+        if not p.exists():
             return cls()
-        with open(path, encoding="utf-8") as f:
-            raw = json.load(f)   # file hỏng -> raise, không reset âm thầm
+
+        with open(p, encoding="utf-8") as f:
+            raw = json.load(f)  # file JSON hỏng -> raise, không reset âm thầm
+
+        if not isinstance(raw, dict):
+            raise ValueError(f"Invalid SystemState payload in {path}: expected dict")
+
         positions = [
-            Position(**{**p, "side": Side(p["side"])})
-            for p in raw.get("open_positions", []) if isinstance(p, dict)
+            Position(**{**pos, "side": Side(pos["side"])})
+            for pos in raw.get("open_positions", [])
+            if isinstance(pos, dict)
         ]
+
         return cls(
             equity=float(raw.get("equity", 10_000.0)),
             peak_equity=float(raw.get("peak_equity", 10_000.0)),
@@ -166,6 +184,3 @@ class SystemState:
             kill_switch=bool(raw.get("kill_switch", False)),
             last_update=raw.get("last_update", datetime.now(timezone.utc).isoformat()),
         )
-        
-        except Exception:
-            return cls()
