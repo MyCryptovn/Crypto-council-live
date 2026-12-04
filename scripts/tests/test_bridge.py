@@ -1,5 +1,4 @@
 from scripts.trading_system.bridge_council import process_council_result
-from scripts.trading_system.schemas import SystemState
 
 
 def _run_case(decision, conf, price):
@@ -8,7 +7,6 @@ def _run_case(decision, conf, price):
         council_decision=decision,
         confidence=conf,
         current_price=price,
-        state=SystemState(),
     )
     print(decision, conf, price, "->", r.approved, r.reason)
     return r
