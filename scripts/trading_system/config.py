@@ -3,10 +3,13 @@ Central configuration. All hard limits live here.
 Nothing in BRAIN or REFLEX is allowed to override these values.
 """
 
+import os
 from pathlib import Path
 
 # ─── Paths ───────────────────────────────────────────────
 BASE_DIR = Path(__file__).parent
+KILL_SWITCH_FILE = Path(os.getenv("KILL_SWITCH_FILE", str(BASE_DIR / "data" / "KILL")))
+PAPER_MODE = os.getenv("PAPER_MODE", "true").lower() not in ("0", "false", "no")
 STATE_FILE = BASE_DIR / "data" / "state.json"
 LEDGER_FILE = BASE_DIR / "data" / "ledger.json"
 PROPOSALS_DIR = BASE_DIR / "data" / "proposals"
