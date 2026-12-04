@@ -73,6 +73,34 @@ def _extract_native_text(data: Mapping[str, Any]) -> str:
     return "\n".join(texts).strip()
 
 
+def _post_json(
+    url: str,
+    api_key: str,
+    payload: Mapping[str, Any],
+    timeout: float,
+) -> dict[str, Any]:
+    _throttle_requests()
+    clean_key = (api_key or "").strip()
+    body = json.dumps(dict(payload)).encode("utf-8")
+    headers = {
+        "Content-Type": "application/json",
+        "Connection": "close",
+    }
+    if "/openai/" in url:
+        headers["Authorization"] = f"Bearer {clean_key}"
+    else:
+        headers["x-goog-api-key"] = clean_key
+
+    req = urllib.request.Request(
+        url,
+        data=body,
+        headers=headers,
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
 def _call_single_model(
     model: str,
     system_prompt: str,
