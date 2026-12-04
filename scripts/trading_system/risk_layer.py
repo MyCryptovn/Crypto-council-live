@@ -13,7 +13,6 @@ from . import config as cfg
 
 
 def is_kill_switch_active() -> bool:
-    monkeypatch.setattr("scripts.trading_system.config.KILL_SWITCH_FILE", kill_file)
     return cfg.KILL_SWITCH_FILE.exists()
     
 
