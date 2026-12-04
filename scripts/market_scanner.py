@@ -1,4 +1,4 @@
-"""
+p"""
 Hyperliquid-first Long/Short Market Scanner.
 
 Architecture:
@@ -19,6 +19,7 @@ import math
 import os
 import time
 import tempfile
+import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -36,34 +37,40 @@ OUT_DIR = Path("tradingagents-council-paper-results")
 RESULT_FILE = OUT_DIR / "scanner.json"
 OI_STATE_FILE = OUT_DIR / "hl_oi_snapshots.json"
 
-TOP_N_PER_SIDE = 5
+TOP_N_PER_SIDE = 6
 
 # Lightweight discovery gate.
 MIN_DAY_VOLUME_USD = float(
     os.getenv("SCANNER_MIN_DAY_VOLUME_USD", "100000")
 )
 
-# Maximum markets receiving full candle + orderbook analysis.
+# Tăng mẫu quét sâu lên 24 coin để phủ cả coin lớn, mid-alt và meme
 MAX_DETAILED_MARKETS = int(
-    os.getenv("SCANNER_MAX_DETAILED_MARKETS", "15")
+    os.getenv("SCANNER_MAX_DETAILED_MARKETS", "24")
 )
 
-# Detailed analysis sample:
-# top liquid markets + a diversified sample of smaller markets.
 TOP_LIQUID_SAMPLE = int(
-    os.getenv("SCANNER_TOP_LIQUID_SAMPLE", "10")
+    os.getenv("SCANNER_TOP_LIQUID_SAMPLE", "8")
 )
 
+# Ngưỡng cho coin LARGE
 MAX_SPREAD_BPS = float(
-    os.getenv("SCANNER_MAX_SPREAD_BPS", "20")
+    os.getenv("SCANNER_MAX_SPREAD_BPS", "18")
+)
+MIN_DEPTH_10BPS_USD = float(
+    os.getenv("SCANNER_MIN_DEPTH_10BPS_USD", "25000")
 )
 
-MIN_DEPTH_10BPS_USD = float(
-    os.getenv("SCANNER_MIN_DEPTH_10BPS_USD", "30000")
+# Ngưỡng riêng cho MID_ALT và MEME (sổ lệnh mỏng hơn coin top nhưng vẫn đủ thanh khoản khớp)
+ALT_MAX_SPREAD_BPS = float(
+    os.getenv("SCANNER_ALT_MAX_SPREAD_BPS", "32")
+)
+ALT_MIN_DEPTH_10BPS_USD = float(
+    os.getenv("SCANNER_ALT_MIN_DEPTH_10BPS_USD", "8000")
 )
 
 MIN_QUALITY_SCORE = float(
-    os.getenv("SCANNER_MIN_QUALITY_SCORE", "35")
+    os.getenv("SCANNER_MIN_QUALITY_SCORE", "32")
 )
 
 MIN_DIRECTION_SCORE = float(
@@ -71,11 +78,11 @@ MIN_DIRECTION_SCORE = float(
 )
 
 MIN_DIRECTION_GAP = float(
-    os.getenv("SCANNER_MIN_DIRECTION_GAP", "10")
+    os.getenv("SCANNER_MIN_DIRECTION_GAP", "8")
 )
 
 WATCHLIST_MIN_SCORE = float(
-    os.getenv("SCANNER_WATCHLIST_MIN_SCORE", "43")
+    os.getenv("SCANNER_WATCHLIST_MIN_SCORE", "42")
 )
 
 # Snapshot is useful only if it can be restored between workflow runs.
@@ -290,9 +297,9 @@ def update_oi_state(
 
 
 # Ngưỡng nhóm altcoin và memecoin thanh khoản tốt (có thể chỉnh bằng biến môi trường)
-MID_ALT_MIN_VOLUME_USD = float(os.getenv("SCANNER_MID_ALT_MIN_VOLUME_USD", "100000"))
-MID_ALT_MAX_VOLUME_USD = float(os.getenv("SCANNER_MID_ALT_MAX_VOLUME_USD", "10000000"))
-MID_ALT_SLOTS = int(os.getenv("SCANNER_MID_ALT_SLOTS", "5"))
+MID_ALT_MIN_VOLUME_USD = float(os.getenv("SCANNER_MID_ALT_MIN_VOLUME_USD", "150000"))
+MID_ALT_MAX_VOLUME_USD = float(os.getenv("SCANNER_MID_ALT_MAX_VOLUME_USD", "100000000"))
+MID_ALT_SLOTS = int(os.getenv("SCANNER_MID_ALT_SLOTS", "10"))
 
 MEME_COINS = {
     c.strip().upper()
@@ -302,8 +309,8 @@ MEME_COINS = {
     ).split(",")
     if c.strip()
 }
-MEME_MIN_VOLUME_USD = float(os.getenv("SCANNER_MEME_MIN_VOLUME_USD", "100000"))
-MEME_SLOTS = int(os.getenv("SCANNER_MEME_SLOTS", "5"))
+MEME_MIN_VOLUME_USD = float(os.getenv("SCANNER_MEME_MIN_VOLUME_USD", "150000"))
+MEME_SLOTS = int(os.getenv("SCANNER_MEME_SLOTS", "6"))
 
 
 def select_deep_scan_markets(
@@ -455,6 +462,10 @@ def assess_quality(
         warnings.append("OPTIONAL_1M_DATA_GAPS")
 
     # Orderbook remains mandatory for execution quality.
+    tier = str(market.get("tier") or "LARGE").upper()
+    max_spread_limit = ALT_MAX_SPREAD_BPS if tier in ("MID_ALT", "MEME") else MAX_SPREAD_BPS
+    min_depth_limit = ALT_MIN_DEPTH_10BPS_USD if tier in ("MID_ALT", "MEME") else MIN_DEPTH_10BPS_USD
+
     # Orderbook bắt buộc cho chất lượng khớp lệnh
     if not book.get("book_valid"):
         reasons.append("INVALID_ORDERBOOK")
@@ -467,11 +478,11 @@ def assess_quality(
         spread = safe_float(spread_raw, default=-1.0)
         if spread < 0:
             reasons.append("INVALID_SPREAD")
-        elif spread > MAX_SPREAD_BPS:
+        elif spread > max_spread_limit:
             reasons.append("SPREAD_TOO_WIDE")
 
     depth = max(0.0, safe_float(book.get("depth_10bps_usd")))
-    if depth < MIN_DEPTH_10BPS_USD:
+    if depth < min_depth_limit:
         reasons.append("INSUFFICIENT_10BPS_DEPTH")
 
     volume = max(0.0, safe_float(market.get("day_volume_usd")))
@@ -479,16 +490,16 @@ def assess_quality(
     # Quality components.
     spread_score = 0.0
 
-    if spread is not None and MAX_SPREAD_BPS > 0:
+    if spread is not None and max_spread_limit > 0:
         spread_score = clamp(
-            1.0 - safe_float(spread) / MAX_SPREAD_BPS,
+            1.0 - safe_float(spread) / max_spread_limit,
             0.0,
             1.0,
         )
 
     depth_score = clamp(
         math.log10(
-            max(depth, 1.0) / max(MIN_DEPTH_10BPS_USD, 1.0) + 1
+            max(depth, 1.0) / max(min_depth_limit, 1.0) + 1
         ) / 1.5,
         0.0,
         1.0,
@@ -637,61 +648,48 @@ def calculate_direction_scores(
         for tf in ("1m", "15m")
         if timeframes.get(tf, {}).get("valid")
     ]
-    volume_ratio = sum(volume_ratios) / len(volume_ratios) if volume_ratios else 1.0
-    volume_bonus = min(7.0, max(0.0, (volume_ratio - 1.0) * 3.5))
-
-    # Khởi tạo điểm
-    long_score = 50.0 + 30.0 * composite
-    short_score = 50.0 - 30.0 * composite
-
-    # Orderbook imbalance
-    long_score += 9.0 * imbalance
-    short_score -= 9.0 * imbalance
-
-    # Funding
-    long_score -= 5.0 * funding_signal
-    short_score += 5.0 * funding_signal
-
+    volume_ratio = sum(volume_ratios) / len(volume_ratios) if volume_ratios else 1.5
+    
     # Volume bonus theo chiều
     if composite > 0.05:
         long_score += volume_bonus
     elif composite < -0.05:
         short_score += volume_bonus
 
-    # Xử lý bơm/xả 1m
-    one_min = features.get("one_minute") or timeframes.get("1m") or {}
-    one_minute_label = one_min.get("bom_xa_label") or "TRUNG_TINH"
-
-    if one_minute_label == "BOM_MANH":
-        long_score -= 7.0
-        short_score += 2.0
-    elif one_minute_label == "XA_MANH":
-        short_score -= 7.0
-        long_score += 2.0
-
-    # RSI extreme
+    # RSI extreme (tính trước để kết hợp với tín hiệu bơm/xả 1m)
     rsi_5m = safe_float(timeframes.get("5m", {}).get("rsi14"), 50.0)
     rsi_15m = safe_float(timeframes.get("15m", {}).get("rsi14"), 50.0)
     rsi_reference = (rsi_5m + rsi_15m) / 2.0
 
-    if rsi_reference > 80:
+    if rsi_reference > 78:
         long_score -= 8.0
     elif rsi_reference > 72:
         long_score -= 3.5
 
-    if rsi_reference < 20:
+    if rsi_reference < 22:
         short_score -= 8.0
     elif rsi_reference < 28:
         short_score -= 3.5
 
-    # OI confirmation
+    # Xử lý bơm/xả 1m: chỉ thưởng khi chưa quá mua/quá bán (bắt chân sóng breakout)
+    one_min = features.get("one_minute") or timeframes.get("1m") or {}
+    one_minute_label = one_min.get("bom_xa_label") or "TRUNG_TINH"
+
+    if one_minute_label == "BOM_MANH" and rsi_reference <= 72:
+        long_score += 6.0
+        short_score -= 2.0
+    elif one_minute_label == "XA_MANH" and rsi_reference >= 28:
+        short_score += 6.0
+        long_score -= 2.0
+
+    # OI confirmation (thưởng mạnh hơn khi giá đi kèm dòng tiền OI mới)
     oi_confirmation = 0.0
     if oi_change_pct is not None:
-        oi_confirmation = clamp(oi_change_pct / 0.04)
+        oi_confirmation = clamp(oi_change_pct / 0.03)
         if composite > 0 and oi_confirmation > 0:
-            long_score += min(4.0, oi_confirmation * 4.0)
+            long_score += min(6.0, oi_confirmation * 6.0)
         elif composite < 0 and oi_confirmation > 0:
-            short_score += min(4.0, oi_confirmation * 4.0)
+            short_score += min(6.0, oi_confirmation * 6.0)
 
     # Chuẩn hóa
     long_score = clamp(long_score, 0.0, 100.0)
