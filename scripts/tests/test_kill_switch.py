@@ -26,6 +26,7 @@ def kill_file(tmp_path, monkeypatch):
 
 def test_kill_file_blocks_order(kill_file):
     kill_file.write_text("")
+    monkeypatch.setattr("scripts.trading_system.config.KILL_SWITCH_FILE", kill_file)
     from scripts.trading_system.risk_layer import risk_gate as gate
     d = _buy()
     result = gate(d, SystemState())
