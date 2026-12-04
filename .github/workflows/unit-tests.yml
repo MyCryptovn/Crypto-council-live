@@ -6,7 +6,7 @@ on:
     branches: [main]
     paths:
       - "scripts/trading_system/**"
-      - "tests/**"
+      - "scripts/tests/**"
 
 permissions:
   contents: read
