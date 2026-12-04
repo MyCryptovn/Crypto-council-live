@@ -137,11 +137,10 @@ def _call_single_model(
                 return text
             raise RuntimeError(f"Model {model} (Interactions) trả về đúng nội dung.")
         except urllib.error.HTTPError as exc:
-            # Nếu key/model chưa bật endpoint interactions thì tự chuyển sang OpenAI endpoint
             # Lỗi tên model / endpoint không hỗ trợ -> in log rồi chuyển model kế tiếp
-            if exc.code in {404, 400}:
-                print(f"MODEL SKIP ({model}) HTTP {exc.code}: {err_body[:120]}")
-                break
+            if exc.code != 404:
+                raise
+            break
 
     oai_payload = {
         "model": model,
