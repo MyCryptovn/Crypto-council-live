@@ -34,6 +34,8 @@ INTERVAL_MINUTES = 60
 INTERVAL_SECONDS = INTERVAL_MINUTES * 60
 HYPER_API = "https://api.hyperliquid.xyz/info"
 MODEL_USED: dict[str, str] = {} 
+CONFIDENCE_USED: dict[str, float] = {}
+
 
 @dataclass
 class Decision:
