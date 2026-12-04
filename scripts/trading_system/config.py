@@ -9,7 +9,19 @@ from pathlib import Path
 # ─── Paths ───────────────────────────────────────────────
 BASE_DIR = Path(__file__).parent
 KILL_SWITCH_FILE = Path(os.getenv("KILL_SWITCH_FILE", str(BASE_DIR / "data" / "KILL")))
+
+# ─── Execution Mode (Khóa kép an toàn) ───────────────────
 PAPER_MODE = os.getenv("PAPER_MODE", "true").lower() not in ("0", "false", "no")
+LIVE_TRADING_ENABLED = os.getenv("LIVE_TRADING_ENABLED", "false").lower() == "true"
+
+# Chỉ thực sự gửi lệnh tiền thật khi CẢ HAI điều kiện cùng thỏa mãn
+IS_LIVE = (not PAPER_MODE) and LIVE_TRADING_ENABLED
+
+# ─── Live Exchange Credentials (Hyperliquid) ──────────────
+HL_WALLET_ADDRESS = os.getenv("HL_WALLET_ADDRESS", "").strip()
+HL_PRIVATE_KEY = os.getenv("HL_PRIVATE_KEY", "").strip()
+HL_TESTNET = os.getenv("HL_TESTNET", "false").lower() == "true"
+
 STATE_FILE = BASE_DIR / "data" / "state.json"
 LEDGER_FILE = BASE_DIR / "data" / "ledger.json"
 PROPOSALS_DIR = BASE_DIR / "data" / "proposals"
