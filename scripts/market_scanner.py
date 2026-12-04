@@ -1,4 +1,4 @@
-p"""
+"""
 Hyperliquid-first Long/Short Market Scanner.
 
 Architecture:
