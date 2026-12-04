@@ -3,7 +3,7 @@ name: TradingAgents-council-analysis
 on:
   workflow_dispatch:
   schedule:
-    - cron: "20 */12 * * *"
+    - cron: "25 */2 * * *"
 permissions:
   contents: write
 
