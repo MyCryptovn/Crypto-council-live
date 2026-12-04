@@ -166,5 +166,6 @@ class SystemState:
             kill_switch=bool(raw.get("kill_switch", False)),
             last_update=raw.get("last_update", datetime.now(timezone.utc).isoformat()),
         )
+        
         except Exception:
             return cls()
