@@ -140,7 +140,6 @@ def _call_single_model(
             # Lỗi tên model / endpoint không hỗ trợ -> in log rồi chuyển model kế tiếp
             if exc.code != 404:
                 raise
-            break
 
     oai_payload = {
         "model": model,
