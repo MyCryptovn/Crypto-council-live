@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 from pathlib import Path
-from .schemas import SystemState, Position
+from .schemas import SystemState, Position, Regime, CloseReason
 from .risk_layer import update_drawdown
 from .config import STATE_FILE
 
