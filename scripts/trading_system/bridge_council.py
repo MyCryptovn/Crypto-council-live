@@ -164,12 +164,16 @@ def process_council_result(
         result["reason"] = "NO_PRICE"
         return result
 
-    # 3. Quản lý lệnh đang mở trước
+    # 3. Quản lý lệnh đang mở trước (lấy đúng giá của từng pos.symbol)
     for pos in list(state.open_positions):
-        close_reason = manage_open_position(pos, price, state)
+        pos_price = price if pos.symbol == signal.symbol else get_mark_price(pos.symbol)
+        if pos_price is None or pos_price <= 0:
+            continue
+        close_reason = manage_open_position(pos, pos_price, state)
         if close_reason:
-            fill = gate.close(pos.symbol, price, close_reason)
-            print(f"[bridge] Closed {pos.symbol} → {close_reason} | pnl={fill.pnl_pct:.2%}" if fill else "")
+            fill = gate.close(pos.symbol, pos_price, close_reason)
+            if fill:
+                print(f"[bridge] Closed {pos.symbol} → {close_reason} | pnl={fill.pnl_pct:.2%}")
 
     # 4. Reflex + Risk Gate
     decision = reflex_decide(signal, state, price)
