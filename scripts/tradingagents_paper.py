@@ -28,7 +28,7 @@ SMALL_ALT_VOLUME_USD = 100_000      # volume 24h dưới mức này coi là alt 
 SMALL_ALT_TAKER_BUY = 0.52            # yêu cầu taker buy cao hơn
 NORMAL_TAKER_BUY = 0.47
 
-TOP_N = 10
+TOP_N = 5
 OUT_DIR = Path("tradingagents-council-paper-results")
 INTERVAL_MINUTES = 60
 INTERVAL_SECONDS = INTERVAL_MINUTES * 60
@@ -103,7 +103,7 @@ def hyper_candles(coin: str, interval: str = "1h", count: int = 200):
         for r in rows
     ]
 SCAN_INFO = {} 
-MAX_LLM_CANDIDATES = int(os.getenv("MAX_LLM_CANDIDATES", "6"))
+MAX_LLM_CANDIDATES = int(os.getenv("MAX_LLM_CANDIDATES", "5"))
 REQUIRE_DIRECTION = os.getenv("REQUIRE_DIRECTION", "1") == "1"
 SCAN_ROWS = {}
 REASONS = {}
