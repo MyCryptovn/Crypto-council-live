@@ -30,8 +30,8 @@ NORMAL_TAKER_BUY = 0.47
 
 TOP_N = 10
 OUT_DIR = Path("tradingagents-council-paper-results")
-INTERVAL_MINUTES = 90
-INTERVAL_SECONDS = INTERVAL_MINUTES * 90
+INTERVAL_MINUTES = 60
+INTERVAL_SECONDS = INTERVAL_MINUTES * 60
 HYPER_API = "https://api.hyperliquid.xyz/info"
 MODEL_USED: dict[str, str] = {} 
 
@@ -73,7 +73,7 @@ def hl_coin_from_symbol(symbol: str) -> str:
     return aliases.get(base.upper(), base)
 
 
-BLOCKED_TRADE_ASSETS = {"KPEPE"}
+BLOCKED_TRADE_ASSETS: set[str] = set()
 
 
 def is_blocked_asset(symbol: str) -> bool:
@@ -101,7 +101,7 @@ def hyper_candles(coin: str, interval: str = "1h", count: int = 200):
         for r in rows
     ]
 SCAN_INFO = {} 
-MAX_LLM_CANDIDATES = int(os.getenv("MAX_LLM_CANDIDATES", "3"))
+MAX_LLM_CANDIDATES = int(os.getenv("MAX_LLM_CANDIDATES", "6"))
 REQUIRE_DIRECTION = os.getenv("REQUIRE_DIRECTION", "1") == "1"
 SCAN_ROWS = {}
 REASONS = {}
@@ -473,11 +473,11 @@ def evaluate_decision(
     if ts > 1e11:
         ts = ts / 1000.0
     entry_time = datetime.fromtimestamp(ts, tz=timezone.utc).isoformat()
-    entry_price = float(candle[1])
+    entry_price = float(candle[0])
     outcome_time = datetime.fromtimestamp(ts + INTERVAL_SECONDS, tz=timezone.utc).isoformat()
-    outcome_price = float(candle[3])
+    outcome_price = float(candle[4])
     raw_return = outcome_price / entry_price - 1.0
-    signed_return = raw_return if decision in {"BUY", "OVERWEIGHT"} else raw_return
+    signed_return = raw_return if decision in {"BUY", "OVERWEIGHT"} else -raw_return
     return entry_time, entry_price, outcome_time, outcome_price, "MEASURED", signed_return
 
 
@@ -501,19 +501,53 @@ def wait_for_pending_candles(decisions: list[Decision]) -> None:
     if wait_seconds > 0:
         print(f"WAITING FOR NEXT COMPLETED {INTERVAL_MINUTES}M CANDLE: {wait_seconds:.0f}s")
         time.sleep(wait_seconds)
-        
-def run_with_retry(ticker: str, trade_date: str) -> str:
+
+
+def _build_rich_council_context(ticker: str, alt_sym: str) -> dict:
+    """Gộp đầy đủ dữ liệu Scanner + Orderbook + Funding + OI + Nến + Luật vào cho Hội đồng."""
+    norm = alt_sym.upper()
+    row = SCAN_ROWS.get(norm) or SCAN_ROWS.get(ticker.replace("-", "/").upper()) or {}
+    scan_line = SCAN_INFO.get(norm) or SCAN_INFO.get(ticker.replace("-", "/").upper()) or ""
+
+    context: dict = {
+        "scanner_summary": scan_line,
+        "tier": row.get("tier", "LARGE"),
+        "scores": row.get("scores", {}),
+        "quality": row.get("quality", {}),
+        "hl_perp_note": hl_perp_note(ticker),
+        "trading_horizon_note": SHORT_NOTE,
+        "decision_rules": SHORT_RULES,
+    }
+
+    try:
+        from scripts.market_data import crypto_identity
+        context["identity"] = crypto_identity(alt_sym)
+    except Exception:
+        pass
+
+    for mod_name, fn_name in (
+        ("scripts.candle_note", "candle_note"),
+        ("scripts.hl_note", "hl_note"),
+        ("scripts.hl_rich_note", "hl_rich_note"),
+        ("scripts.hl_feeder", "hl_feeder"),
+    ):
+        try:
+            mod = __import__(mod_name, fromlist=[fn_name])
+            note = getattr(mod, fn_name)(ticker)
+            if note:
+                context[fn_name] = note
+        except Exception:
+            pass
+
+    return context
+
+
+def run_with_retry(ticker: str, trade_date: str) -> tuple[str, float]:
     from scripts.crypto_council import run_crypto_council
-    # Tìm dữ liệu scanner tương ứng (hỗ trợ cả dạng 'BTC' lẫn 'BTC/USD')
+
     norm = ticker.replace("-", "/").strip().upper()
     alt_sym = norm if "/" in norm else f"{norm}/USD"
-    scan_ctx = (
-        SCAN_INFO.get(norm)
-        or SCAN_INFO.get(alt_sym)
-        or SCAN_ROWS.get(norm)
-        or SCAN_ROWS.get(alt_sym)
-        or ""
-    )
+    rich_context = _build_rich_council_context(ticker, alt_sym)
 
     transient = ("429", "RESOURCE_EXHAUSTED", "503", "UNAVAILABLE", "high demand", "DEADLINE_EXCEEDED", "HTTP 429", "HTTP 503")
     for attempt in range(4):
@@ -521,15 +555,33 @@ def run_with_retry(ticker: str, trade_date: str) -> str:
             res = run_crypto_council(
                 symbol=alt_sym,
                 trade_date=trade_date,
-                market_context=scan_ctx,
+                market_context=rich_context,
             )
             if isinstance(res, dict) and res.get("decision"):
+                decision = str(res["decision"]).strip().upper()
                 MODEL_USED[norm] = str(res.get("model_used") or "unknown")
-                return str(res["decision"]).strip().upper()
-            if isinstance(res, dict) and res.get("decision"):
-                return str(res["decision"]).strip().upper()
+                REASONS[ticker] = str(res.get("judge_verdict") or res.get("reason") or "")[:1500]
+                if REASONS[ticker]:
+                    print(f"REASON {ticker}: {REASONS[ticker][:400]}")
+
+                # Lấy confidence thật từ council; nếu council chưa trả về thì suy ra từ điểm scanner
+                raw_conf = res.get("confidence")
+                if raw_conf is not None:
+                    conf = float(raw_conf)
+                else:
+                    row = SCAN_ROWS.get(alt_sym) or {}
+                    sc = row.get("scores") or {}
+                    top_sc = max(float(sc.get("long_score", 0)), float(sc.get("short_score", 0)))
+                    conf = round(min(0.92, max(0.55, top_sc / 100.0)), 4)
+
+                CONFIDENCE_USED[norm] = conf
+                return decision, conf
+
             if isinstance(res, str) and res.strip():
-                return res.strip().upper()
+                decision = res.strip().upper()
+                CONFIDENCE_USED[norm] = 0.70
+                return decision, 0.70
+
             raise ValueError(f"Unexpected council result: {res!r}")
         except Exception as exc:
             msg = str(exc)
@@ -539,6 +591,7 @@ def run_with_retry(ticker: str, trade_date: str) -> str:
                 time.sleep(wait)
                 continue
             raise
+
             
 def scanner_direction(symbol: str) -> str:
     row = SCAN_ROWS.get(symbol)
@@ -672,21 +725,33 @@ def main() -> int:
         rank = len(decisions) + 1
         ticker = to_crypto_ticker(symbol)
         item = Decision(rank, symbol, ticker, "REVIEW", datetime.now(timezone.utc).isoformat())
+        
+        # Khởi tạo confidence mặc định từ điểm thực tế của Scanner (thay vì 0.60 cứng)
+        scan_row = SCAN_ROWS.get(symbol) or SCAN_ROWS.get(symbol.replace("-", "/")) or {}
+        sc = scan_row.get("scores") or {}
+        top_sc = max(float(sc.get("long_score", 0)), float(sc.get("short_score", 0)))
+        conf = round(min(0.92, max(0.55, top_sc / 100.0)), 4)
+        
         try:
-            item.decision = run_with_retry(ticker, trade_date)
+            item.decision, conf = run_with_retry(ticker, trade_date)
             successes += 1
-            print(f"{rank:02d} {symbol:12} -> {item.decision}")
+            print(f"{rank:02d} {symbol:12} -> {item.decision} (conf={conf:.2f})")
         except Exception as exc:
             item.error = f"{type(exc).__name__}: {exc}"
             item.outcome_status = "ERROR"
             print(f"{rank:02d} {symbol:12} -> ERROR -> {item.error}")
 
-        # Đưa vào hệ thống mới
+        # Lấy giá hiện tại từ scanner để reflex & risk layer tính stop/size chính xác
+        scan_row = SCAN_ROWS.get(symbol) or SCAN_ROWS.get(symbol.replace("-", "/")) or {}
+        mark_px = float(scan_row.get("mark_price") or 0.0)
+
+        # Đưa vào hệ thống mới với confidence thật & giá thật
         try:
             bridge_result = process_council_result(
                 symbol=symbol,
                 council_decision=item.decision,
-                confidence=0.60,          # nếu council trả confidence thì truyền vào
+                confidence=conf,
+                current_price=mark_px,
                 strength=_strength(symbol),
                 thesis=REASONS.get(ticker, ""),
                 scan_line=SCAN_INFO.get(symbol, ""),
@@ -696,8 +761,8 @@ def main() -> int:
             print(f"BRIDGE ERROR {symbol}: {type(exc).__name__}: {exc}")
 
         if successes < MAX_LLM_CANDIDATES and idx < len(pool) - 1:
-            time.sleep(10)
-            
+            time.sleep(6)
+
         decisions.append(item)
         
     wait_for_pending_candles(decisions)
