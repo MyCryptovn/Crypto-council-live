@@ -10,7 +10,7 @@ import urllib.error
 import urllib.request
 from typing import Any, Mapping
 
-GOOGLE_INTERACTIONS_URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
+GOOGLE_INTERACTIONS_URL = "https://generativelanguage.googleapis.com/v1beta/model"
 GEMINI_OPENAI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
 
 DEFAULT_MODEL_CHAIN = (
@@ -40,9 +40,11 @@ def _throttle_requests() -> None:
 
 def _get_model_chain() -> list[str]:
     custom = [
-        os.getenv("CUSTOM_API_MODEL", "").strip(),
+        os.getenv("CUSTOM_API_MODEL", "gemini-4-hydrogen").strip(),
         os.getenv("TRADINGAGENTS_QUICK_THINK_LLM", "").strip(),
         os.getenv("TRADINGAGENTS_DEEP_THINK_LLM", "").strip(),
+        os.getenv("GEMINI_MODEL", "").strip(),
+        os.getenv("LLM_MODEL",
     ]
     chain: list[str] = []
     for m in [*custom, *DEFAULT_MODEL_CHAIN]:
@@ -136,9 +138,10 @@ def _call_single_model(
             raise RuntimeError(f"Model {model} (Interactions) trả về đúng nội dung.")
         except urllib.error.HTTPError as exc:
             # Nếu key/model chưa bật endpoint interactions thì tự chuyển sang OpenAI endpoint
-            if exc.code != 404:
-                raise
-            print(f"INTERACTIONS 404 ({model}) -> dùng OpenAI endpoint")
+            # Lỗi tên model / endpoint không hỗ trợ -> in log rồi chuyển model kế tiếp
+            if exc.code in {404, 400}:
+                print(f"MODEL SKIP ({model}) HTTP {exc.code}: {err_body[:120]}")
+                break
 
     oai_payload = {
         "model": model,
