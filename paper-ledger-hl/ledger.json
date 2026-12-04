@@ -2016,12 +2016,18 @@
    "t0": 1796277921,
    "entry": 56911.5,
    "btc0": 56911.5,
-   "status": "open",
+   "status": "closed",
    "spread": 1.757114115776249e-05,
    "scan": "01 BTC/USD direction=SHORT score=82.15 long_score=15.19 short_score=82.15 mtf_score=0.8215 vol24h=$3,184,175,611 spread=0.176 depth10bps=$7,999,656",
    "cfg": "hl-v10",
    "src": "hyperliquid",
-   "council_checked_at": 1796343714
+   "council_checked_at": 1796377585,
+   "exit": 51509.0,
+   "t1": 1796364321.0,
+   "reason": "TIME",
+   "pnl_pct": 8.871,
+   "mfe_pct": 10.698,
+   "trail_pnl_pct": 5.468
   },
   {
    "id": "47046666999-HYPE/USD",
@@ -2032,11 +2038,14 @@
    "t0": 1796277921,
    "entry": 61.437,
    "btc0": 56911.5,
-   "status": "open",
+   "status": "closed",
    "spread": 3.2553672868181134e-05,
    "scan": "02 HYPE/USD direction=SHORT score=78.31 long_score=21.36 short_score=78.31 mtf_score=0.7831 vol24h=$517,240,213 spread=1.636 depth10bps=$344,411",
    "cfg": "hl-v10",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 61.887,
+   "t1": 1796364321.0,
+   "move_pct": 0.732
   },
   {
    "id": "47046666999-PUMP/USD",
@@ -2047,11 +2056,14 @@
    "t0": 1796277921,
    "entry": 0.0027095,
    "btc0": 56911.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.0003690717844621268,
    "scan": "03 PUMP/USD direction=SHORT score=78.26 long_score=20.74 short_score=78.26 mtf_score=0.7826 vol24h=$16,791,719 spread=3.713 depth10bps=$95,897",
    "cfg": "hl-v10",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 0.002554,
+   "t1": 1796364321.0,
+   "move_pct": -5.739
   },
   {
    "id": "47096155658-PUMP/USD",
@@ -2215,6 +2227,21 @@
    "status": "open",
    "spread": 0.00027701126157320116,
    "scan": "01 ZEC/USD direction=LONG score=61.33 long_score=61.33 short_score=38.67 mtf_score=0.6133 vol24h=$1,360,015,272 spread=0.107 depth10bps=$179,121",
+   "cfg": "hl-v10",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "47308902316-TRUMP/USD",
+   "symbol": "TRUMP/USD",
+   "pair": "TRUMP",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796377586,
+   "entry": 0.817145,
+   "btc0": 50693.5,
+   "status": "open",
+   "spread": 0.0001346150316040048,
+   "scan": "01 TRUMP/USD direction=LONG score=56.26 long_score=56.26 short_score=45.96 mtf_score=0.5626 vol24h=$33,663,722 spread=3.161 depth10bps=$42,883",
    "cfg": "hl-v10",
    "src": "hyperliquid"
   }
