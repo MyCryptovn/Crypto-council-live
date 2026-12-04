@@ -648,7 +648,20 @@ def calculate_direction_scores(
         for tf in ("1m", "15m")
         if timeframes.get(tf, {}).get("valid")
     ]
-    volume_ratio = sum(volume_ratios) / len(volume_ratios) if volume_ratios else 1.5
+    volume_ratio = sum(volume_ratios) / len(volume_ratios) if volume_ratios else 1.0
+    volume_bonus = min(7.0, max(0.0, (volume_ratio - 1.0) * 3.5))
+    
+    # Khởi tạo điểm gốc
+    long_score = 50.0 + 30.0 * composite
+    short_score = 50.0 - 30.0 * composite
+
+     # Orderbook imbalance
+    long_score += 9.0 * imbalance
+    short_score -= 9.0 * imbalance
+
+    # Funding
+    long_score -= 5.0 * funding_signal
+    short_score += 5.0 * funding_signal
     
     # Volume bonus theo chiều
     if composite > 0.05:
