@@ -1,4 +1,6 @@
 from scripts.trading_system.bridge_council import process_council_result
+import json
+import os
 
 def test(decision, conf, price):
     r = process_council_result(symbol="BTC/USD", council_decision=decision,
