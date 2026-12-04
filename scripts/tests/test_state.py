@@ -1,5 +1,4 @@
 # test_state.py
-import json
 import os
 from scripts.trading_system.schemas import SystemState
 p = "/tmp/state_test.json"
