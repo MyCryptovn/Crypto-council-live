@@ -4,7 +4,7 @@ This code owns every threshold. The model (BRAIN) can never override it.
 """
 
 from __future__ import annotations
-
+import os
 from typing import Optional
 from pathlib import Path
 
@@ -12,7 +12,6 @@ from .schemas import Decision, Side, SystemState, Regime
 from . import config as cfg
 
 
-KILL_SWITCH_FILE = Path(os.getenv("KILL_SWITCH_FILE", "KILL_SWITCH"))
 def is_kill_switch_active() -> bool:
     return cfg.KILL_SWITCH_FILE.exists()
 
