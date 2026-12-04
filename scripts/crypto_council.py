@@ -25,9 +25,9 @@ _LAST_CALL_TS = 0.0
 
 
 def _throttle_requests() -> None:
-    """Giữ khoảng cách tối thiểu giữa 2 lần gọi API (mặc định 1.5s)."""
+    """Giữ khoảng cách tối thiểu giữa 2 lần gọi API (mặc định 2.5s)."""
     global _LAST_CALL_TS
-    min_interval = float(os.getenv("GEMINI_MIN_INTERVAL_SEC", "1.5"))
+    min_interval = float(os.getenv("GEMINI_MIN_INTERVAL_SEC", "2.5"))
     if min_interval <= 0:
         return
     with _RATE_LOCK:
