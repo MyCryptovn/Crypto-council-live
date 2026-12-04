@@ -44,7 +44,7 @@ def _get_model_chain() -> list[str]:
         os.getenv("TRADINGAGENTS_QUICK_THINK_LLM", "").strip(),
         os.getenv("TRADINGAGENTS_DEEP_THINK_LLM", "").strip(),
         os.getenv("GEMINI_MODEL", "").strip(),
-        os.getenv("LLM_MODEL",
+        os.getenv("LLM_MODEL").strip()
     ]
     chain: list[str] = []
     for m in [*custom, *DEFAULT_MODEL_CHAIN]:
