@@ -256,15 +256,79 @@ def _extract_action(raw_text: str) -> str:
     return "HOLD"
 
 
+def _extract_confidence(raw_text: str, decision: str) -> float:
+    """Đọc CONFIDENCE: 0.xx từ phản hồi của Thẩm phán."""
+    text = (raw_text or "").upper()
+    m = re.search(r"CONFIDENCE\s*[:=]\s*\**\s*(0?\.\d+|1(?:\.0+)?|\d{2,3}\s*%)", text)
+    if m:
+        raw_val = m.group(1).replace("%", "").strip()
+        try:
+            val = float(raw_val)
+            if val > 1.0:
+                val = val / 100.0
+            return round(max(0.0, min(0.98, val)), 4)
+        except ValueError:
+            pass
+    return 0.72 if decision in {"BUY", "SELL"} else 0.50
+
+
+def _call_judge_model(
+    system_prompt: str,
+    user_prompt: str,
+    timeout: float = 25.0,
+    temperature: float = 0.1,
+) -> str:
+    """Ưu tiên model suy luận sâu (gemini-3.8-flash / gemini-4-hydrogen) cho Thẩm phán chốt lệnh."""
+    api_key = (os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY") or "").strip()
+    if not api_key:
+        raise RuntimeError("Thiếu GOOGLE_API_KEY hoặc GEMINI_API_KEY trong biến môi trường.")
+
+    deep_env = os.getenv("TRADINGAGENTS_DEEP_THINK_LLM", "").strip()
+    judge_chain: list[str] = []
+    for m in [deep_env, "gemini-3.8-flash", "gemini-4-hydrogen", "gemini-3.5-flash-lite"]:
+        if m and m not in judge_chain:
+            judge_chain.append(m)
+
+    last_err: Exception | None = None
+    for model in judge_chain:
+        for attempt in range(2):
+            try:
+                return _call_single_model(
+                    model=model,
+                    system_prompt=system_prompt,
+                    user_prompt=user_prompt,
+                    api_key=api_key,
+                    timeout=timeout,
+                    temperature=temperature,
+                    thinking_level="high",
+                )
+            except urllib.error.HTTPError as exc:
+                last_err = exc
+                if exc.code == 404:
+                    break
+                if exc.code in {429, 500, 502, 503, 504} and attempt == 0:
+                    time.sleep(_parse_retry_after(exc, attempt))
+                    continue
+                break
+            except Exception as exc:
+                last_err = exc
+                if attempt == 0:
+                    time.sleep(2.0)
+                    continue
+                break
+
+    raise RuntimeError(f"Thẩm phán gọi model thất bại: {last_err}")
+
+
 def run_crypto_council(
     symbol: str,
     trade_date: str,
     market_context: Mapping[str, Any] | str = "",
 ) -> dict[str, Any]:
     """
-    Hội đồng thuần Gemini cho Hyperliquid Perps.
-    Mặc định FAST_COUNCIL=1 dùng 2 bước (Phân tích + Phản biện gộp -> Thẩm phán) để giảm 33% tải API & chống 503.
-    Đặt FAST_COUNCIL=0 nếu muốn tách riêng 3 bước.
+    Hội đồng thuần Gemini cho Hyperliquid Perps:
+    - Bước 1: Tổ Phân tích định lượng tổng hợp số liệu đa khung & dòng tiền.
+    - Bước 2: Thẩm phán (model mạnh) chấm điểm xác suất thực tế và ra quyết định BUY / SELL / HOLD.
     """
     if isinstance(market_context, Mapping):
         ctx_text = json.dumps(dict(market_context), ensure_ascii=False, indent=2)
@@ -274,22 +338,21 @@ def run_crypto_council(
     fast_council = os.getenv("FAST_COUNCIL", "1").strip() != "0"
 
     if fast_council:
-        # Bước 1 (Gộp): Phân tích định lượng + Phản biện 2 chiều Bull/Bear trong 1 lần gọi
         combined_brief = call_gemini_with_fallback(
             system_prompt=(
-                "Bạn là Tổ Phân tích dữ liệu & Phản biện Phái sinh Crypto trên Hyperliquid. "
-                "Chỉ dùng số liệu thực tế trong dữ liệu đầu vào live; thiếu số liệu thì ghi 'Không có dữ liệu'. "
-                "Trả lời cực kỳ súc tích, chính xác công việc."
+                "Bạn là Tổ Phân tích Định lượng Phái sinh Crypto trên Hyperliquid. "
+                "Chỉ dùng số liệu thực tế có trong đầu vào; thiếu số liệu thì ghi 'Không có dữ liệu'. "
+                "Không tự suy diễn bi quan khi đã có số liệu scanner."
             ),
             user_prompt=(
                 f"Ngày: {trade_date} | Cặp: {symbol}\n"
                 f"Dữ liệu thị trường:\n{ctx_text}\n\n"
                 "Trình bày đúng 3 phần ngắn gọn:\n"
-                "[ĐỊNH LƯỢNG]: Xu hướng đa khung, thanh khoản/spread, OI & funding.\n"
-                "[PHE BÒ]: 3 luận điểm ủng hộ Long + điều kiện kích hoạt.\n"
-                "[PHE GẤU]: 3 luận điểm ủng hộ Short + nguy cơ bull/bear trap quét SL."
+                "[ĐỊNH LƯỢNG]: Điểm long_score/short_score, xu hướng 15m/1h, RSI, OI & funding.\n"
+                "[LỢI THẾ VÀO LỆNH]: Các yếu tố ủng hộ hướng mạnh hơn (Long hoặc Short).\n"
+                "[RỦI RO CẦN LƯU Ý]: Nguy cơ quét SL / spread / quá mua quá bán."
             ),
-            temperature=0.15,
+            temperature=0.1,
             thinking_level="medium",
         )
         analyst_report = combined_brief
@@ -311,8 +374,8 @@ def run_crypto_council(
 
         debate_report = call_gemini_with_fallback(
             system_prompt=(
-                "Bạn điều phối tranh biện ngắn gọn chắc chắn giữa Phe Bò và Phe Gấu cho giao dịch phái sinh ngắn hạn. "
-                "Mỗi phe nêu 3 điểm bám sát số liệu trên hyperliquid và nguy cơ bull/bear trap."
+                "Bạn điều phối tranh biện ngắn gọn giữa Phe Bò và Phe Gấu cho giao dịch phái sinh ngắn hạn. "
+                "Bám sát số liệu scanner và dòng tiền trên Hyperliquid."
             ),
             user_prompt=(
                 f"Cặp: {symbol} ({trade_date})\n"
@@ -320,35 +383,45 @@ def run_crypto_council(
                 f"Phân tích:\n{analyst_report}\n\n"
                 "Trình bày ngắn gọn:\n[PHE BÒ]: ...\n[PHE GẤU]: ..."
             ),
-            temperature=0.2,
+            temperature=0.15,
             thinking_level="medium",
         )
 
-    # Bước chốt: Thẩm phán Quản trị Rủi ro
-    judge_verdict = call_gemini_with_fallback(
+    # Bước chốt: Thẩm phán ra quyết định dựa trên bằng chứng định lượng (không mặc định HOLD)
+    judge_verdict = _call_judge_model(
         system_prompt=(
-            "Bạn là Thẩm phán Quản trị Rủi ro quỹ Hyperliquid (chi phí khứ hồi 0.62%, SL tham chiếu 2.5%). "
-            "Nguyên tắc sống còn: bảo toàn vốn quan trọng hơn bắt lệnh. "
-            "Chỉ chọn BUY hoặc SELL khi xu hướng đa khung, dòng tiền và thanh khoản thực sự có tín hiệu tốt hoặc đồng thuận để quyết định, "
-            "biên độ kỳ vọng đủ lớn vượt phí 0.62% và rủi ro SL 2.5%. "
-            "Nếu nhiễu, thiếu dữ liệu, spread giãn hoặc hai phe giằng co -> BẮT BUỘC chọn HOLD.\n"
-            "Dòng cuối cùng BẮT BUỘC ghi đúng:\n"
-            "FINAL_DECISION: BUY hoặc FINAL_DECISION: SELL hoặc FINAL_DECISION: HOLD"
+            "Bạn là Trưởng Hội đồng Giao dịch Phái sinh Hyperliquid (tầm nhìn 1h-24h, SL 2.5%, phí khứ hồi 0.62%). "
+            "Nhiệm vụ của bạn là chọn kèo có xác suất thắng cao dựa trên dữ liệu định lượng đã kiểm chứng, "
+            "KHÔNG được chọn HOLD chỉ vì thị trường có hai chiều phản biện.\n"
+            "Quy tắc ra quyết định bắt buộc:\n"
+            "1. Chọn BUY (LONG) nếu hướng chính là LONG (long_score >= 52 hoặc có >= 3/4 điều kiện tăng giá: "
+            "xu hướng 15m/1h dương, RSI chưa quá mua > 76, dòng tiền/imbalance ủng hộ, spread hợp lý).\n"
+            "2. Chọn SELL (SHORT) nếu hướng chính là SHORT (short_score >= 52 hoặc có >= 3/4 điều kiện giảm giá: "
+            "xu hướng 15m/1h âm, RSI chưa quá bán < 24, áp lực bán/imbalance ủng hộ, spread hợp lý).\n"
+            "3. Chỉ chọn HOLD khi hai phe cân bằng (chênh lệch long_score và short_score < 8), "
+            "hoặc RSI cực đoan ngược hướng (mua khi RSI > 80 / bán khi RSI < 20), hoặc dữ liệu lỗi.\n"
+            "4. Tự chấm mức độ tự tin CONFIDENCE từ 0.50 đến 0.92 phản ánh đúng độ mạnh của tín hiệu.\n"
+            "Hai dòng cuối cùng BẮT BUỘC ghi đúng định dạng:\n"
+            "CONFIDENCE: 0.xx\n"
+            "FINAL_DECISION: BUY (hoặc SELL hoặc HOLD)"
         ),
         user_prompt=(
             f"Cặp: {symbol} | Ngày: {trade_date}\n"
             f"Dữ liệu gốc:\n{ctx_text}\n\n"
-            f"Báo cáo & Phản biện:\n{debate_report}\n\n"
-            "Viết tối đa 5 câu đánh giá rủi ro/lợi thế, sau đó kết thúc bằng dòng FINAL_DECISION."
+            f"Báo cáo Phân tích:\n{debate_report}\n\n"
+            "Viết tối đa 4 câu lập luận ngắn gọn, sau đó kết thúc bằng 2 dòng CONFIDENCE và FINAL_DECISION."
         ),
         temperature=0.1,
-        thinking_level="high",
     )
 
     decision = _extract_action(judge_verdict)
+    confidence = _extract_confidence(judge_verdict, decision)
+
     return {
         "symbol": symbol,
         "decision": decision,
+        "confidence": confidence,
+        "model_used": LAST_MODEL_USED or "unknown",
         "analyst_report": analyst_report,
         "debate_report": debate_report,
         "judge_verdict": judge_verdict,
