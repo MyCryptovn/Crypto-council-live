@@ -12,8 +12,9 @@ from .schemas import Decision, Side, SystemState, Regime
 from . import config as cfg
 
 
+KILL_SWITCH_FILE = Path(os.getenv("KILL_SWITCH_FILE", "KILL_SWITCH"))
 def is_kill_switch_active() -> bool:
-    return cfg.KILL_SWITCH_FILE.exists() or False
+    return cfg.KILL_SWITCH_FILE.exists()
 
 
 def risk_gate(decision: Decision, state: SystemState) -> Optional[Decision]:
