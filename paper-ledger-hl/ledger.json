@@ -2347,7 +2347,8 @@
    "spread": 0.00013219644391560743,
    "scan": "04 FARTCOIN/USD direction=SHORT score=75.68 long_score=24.32 short_score=75.68 mtf_score=0.7568 vol24h=$5,491,605 spread=1.318 depth10bps=$17,737",
    "cfg": "hl-v10",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "council_checked_at": 1796439771
   },
   {
    "id": "47367781003-UNI/USD",
