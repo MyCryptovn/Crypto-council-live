@@ -41,16 +41,16 @@ jobs:
           GEMINI_MIN_INTERVAL_SEC: "2.5"
           GOOGLE_API_BASE_URL: "https://generativelanguage.googleapis.com"
           TRADINGAGENTS_LLM_PROVIDER: google
-          TRADINGAGENTS_DEEP_THINK_LLM: gemini-3.5-flash-lite
-          TRADINGAGENTS_QUICK_THINK_LLM: gemini-4-hydrogen
-          TRADINGAGENTS_MAX_DEBATE_ROUNDS: "2"
-          TRADINGAGENTS_MAX_RISK_ROUNDS: "2"
+          TRADINGAGENTS_DEEP_THINK_LLM: gemini-4-hydrogen
+          TRADINGAGENTS_QUICK_THINK_LLM: gemini-3.5-flash-lite
+          TRADINGAGENTS_MAX_DEBATE_ROUNDS: "3"
+          TRADINGAGENTS_MAX_RISK_ROUNDS: "3"
           TRADINGAGENTS_LLM_MAX_RETRIES: "5"
         run: python -m scripts.tradingagents_paper
 
       - name: Record paper ledger
         env:
-          CONFIG_TAG: "hl-v10"
+          CONFIG_TAG: "hl-v11"
           LEDGER_FILE: "paper-ledger-hl/ledger.json"
         run: python scripts/paper_ledger.py record
 
@@ -85,8 +85,12 @@ jobs:
           git config user.name "paper-bot"
           git config user.email "paper-bot@users.noreply.github.com"
           git add paper-ledger-hl/ledger.json paper-ledger-hl/report.md
+          [ -d data ] && git add data/ || true
+          [ -d scripts/trading_system/data ] && git add scripts/trading_system/data/ || true
+          [ -f paper-ledger-hl/state.json ] && git add paper-ledger-hl/state.json || true
+          [ -f state.json ] && git add state.json || true
           git diff --staged --quiet && exit 0
-          git commit -m "update paper ledger [skip ci]"
+          git commit -m "update paper ledger and state [skip ci]"
           git pull --rebase --autostash origin main
           git push origin main
 
