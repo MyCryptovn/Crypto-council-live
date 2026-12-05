@@ -60,10 +60,11 @@ class HLWatchConfig:
     lock_profit_giveback_pct: float = 1.0
     lock_profit_min_align: float = -0.35
 
-    mild_loss_floor_pct: float = -1.5          # vùng âm nhẹ (-1.5% -> 0%)
-    mild_loss_cut_align: float = -0.45         # chỉ cắt âm nhẹ khi dòng tiền xả ngược thực sự mạnh
-    mild_loss_burst_align: float = -0.20       # nếu có lệnh lớn ngược chiều + align <= -0.20 thì vẫn cắt
+    mild_loss_floor_pct: float = -1.8          # mở rộng vùng âm dễ thở lên -1.8% (đã bao gồm 0.62% phí)
+    mild_loss_cut_align: float = -0.75         # nâng ngưỡng từ -0.45 <= -0.75 để chỉ cắt khi CẢ sổ lệnh L2 lẫn dòng tiền cùng xả cực mạnh
+    mild_loss_burst_align: float = -0.50       # nâng lệnh lớn ngược chiều + align từ -0.20 > -0.50 để tránh nhiễu 10 lệnh nhỏ 1m
 
+    
     @classmethod
     def from_env(cls) -> "HLWatchConfig":
         cfg = cls()
