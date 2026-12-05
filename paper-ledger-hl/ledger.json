@@ -2505,8 +2505,8 @@
    "scan": "02 XMR/USD direction=SHORT score=77.20 long_score=22.80 short_score=77.20 mtf_score=0.7720 vol24h=$73,723,591 spread=0.384 depth10bps=$21,389",
    "cfg": "hl-v11",
    "src": "hyperliquid",
-   "pnl_pct": -1.39,
-   "peak_pnl_pct": 0.261
+   "pnl_pct": 0.342,
+   "peak_pnl_pct": 0.64
   },
   {
    "id": "47509044447-NEAR/USD",
@@ -2538,13 +2538,17 @@
    "t0": 1796466641,
    "entry": 0.038775000000000004,
    "btc0": 43366.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.0007736943907155462,
    "scan": "01 STRK/USD direction=LONG score=75.89 long_score=75.89 short_score=25.24 mtf_score=0.7589 vol24h=$25,244,070 spread=4.986 depth10bps=$21,933",
    "cfg": "hl-v11",
    "src": "hyperliquid",
-   "pnl_pct": 1.74,
-   "peak_pnl_pct": 1.74
+   "pnl_pct": -0.478,
+   "peak_pnl_pct": 1.74,
+   "exit": 0.03883,
+   "t1": 1796468712.5270483,
+   "reason": "HL_FLOW_CUT",
+   "close_reason": "HL_FLOW_CUT pnl=-0.48% align=-0.76 big=0"
   },
   {
    "id": "47509044447-INJ/USD",
@@ -2555,14 +2559,18 @@
    "t0": 1796466641,
    "entry": 4.7425,
    "btc0": 43366.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.0010964681075382849,
    "scan": "04 INJ/USD direction=SHORT score=74.33 long_score=25.67 short_score=74.33 mtf_score=0.7433 vol24h=$6,187,099 spread=5.986 depth10bps=$15,496",
    "cfg": "hl-v11",
    "src": "hyperliquid",
-   "pnl_pct": -2.16,
+   "pnl_pct": -0.977,
    "peak_pnl_pct": 0.553,
-   "council_checked_at": 1796468370
+   "council_checked_at": 1796468370,
+   "exit": 4.75945,
+   "t1": 1796469095.0128763,
+   "reason": "HL_FLOW_CUT",
+   "close_reason": "HL_FLOW_CUT pnl=-0.98% align=-0.75 big=0"
   }
  ]
 }
