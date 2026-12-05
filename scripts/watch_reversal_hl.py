@@ -476,9 +476,9 @@ def hl_market_context(coin: str, cache: dict, now_ms: int, timeout: float = 6.0)
     if key not in cache:
         cache[key] = {
             "1m": hl_candle_summary(hl_coin, "1m", 180, now_ms),
-            "15m": hl_candle_summary(hl_coin, "15m", 60 * 15 * 6, now_ms),
+            "15m": hl_candle_summary(hl_coin, "15m", 60 * 15 * 5, now_ms),
             "1h": hl_candle_summary(hl_coin, "1h", 60 * 24 * 10, now_ms),
-            "4h": hl_candle_summary(hl_coin, "4h", 60 * 240 * 6, now_ms),
+            "4h": hl_candle_summary(hl_coin, "4h", 60 * 240 * 5, now_ms),
         }
 
     return {
@@ -623,6 +623,12 @@ def run_watch_cycle(
         htf_dir = tf.get("1h", {}).get("trend")
         if htf_dir in ("UP", "DOWN"):
             state["htf_same_direction"] = (side == "LONG" and htf_dir == "UP") or (side == "SHORT" and htf_dir == "DOWN")
+        
+        tf = ctx["tf"]
+        htf_dir = tf.get("4h", {}).get("trend")
+        if htf_dir in ("UP", "DOWN"):
+            state["htf_same_direction"] = (side == "LONG" and htf_dir == "UP") or (side == "SHORT" and htf_dir == "DOWN")
+
         m1_dir = tf.get("1m", {}).get("trend")
         if m1_dir in ("UP", "DOWN"):
             state["minor_candle_flip"] = (side == "LONG" and m1_dir == "DOWN") or (side == "SHORT" and m1_dir == "UP")
@@ -632,6 +638,8 @@ def run_watch_cycle(
         if sys_state is not None and coin in sys_positions:
             try:
                 reflex_reason = manage_open_position(sys_positions[coin], px, sys_state)
+                if se is not None:
+                    se.save()
             except Exception:
                 reflex_reason = None
 
@@ -661,7 +669,7 @@ def run_watch_cycle(
             f"  [HL] {coin} {side} px={px:.6g} pnl={state['pnl_pct']:+.2f}% "
             f"give={state['giveback_pct']:.2f}% peak={state['peak_pnl_pct']:+.2f}% "
             f"| OI=${oi_txt} fund={ctx['funding']:+.6f} vol24h=${ctx['vol24h_usd']:,.0f} "
-            f"| {_fmt_tf('1m', tf['1m'])} | {_fmt_tf('15m', tf['15m'])} | {_fmt_tf('1h', tf['1h'])} "
+            f"| {_fmt_tf('1m', tf['1m'])} | {_fmt_tf('15m', tf['15m'])} | {_fmt_tf('1h', tf['1h'])} | {_fmt_tf('4h', tf['4h'])} "
             f"| buy_share={flow.taker_buy_share:.2f} book={flow.book_imbalance:+.2f} "
             f"align={flow.aligned_with_side:+.2f} n_tr={flow.trade_count} -> {reason}"
         )
