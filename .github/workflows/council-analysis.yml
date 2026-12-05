@@ -41,7 +41,7 @@ jobs:
           GEMINI_MIN_INTERVAL_SEC: "2.5"
           GOOGLE_API_BASE_URL: "https://generativelanguage.googleapis.com"
           TRADINGAGENTS_LLM_PROVIDER: google
-          TRADINGAGENTS_DEEP_THINK_LLM: gemini-4-hydrogen
+          TRADINGAGENTS_DEEP_THINK_LLM: gemini-3.5-flash-lite
           TRADINGAGENTS_QUICK_THINK_LLM: gemini-4-hydrogen
           TRADINGAGENTS_MAX_DEBATE_ROUNDS: "2"
           TRADINGAGENTS_MAX_RISK_ROUNDS: "2"
