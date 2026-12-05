@@ -2272,11 +2272,14 @@
    "t0": 1796377586,
    "entry": 0.817145,
    "btc0": 50693.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.0001346150316040048,
    "scan": "01 TRUMP/USD direction=LONG score=56.26 long_score=56.26 short_score=45.96 mtf_score=0.5626 vol24h=$33,663,722 spread=3.161 depth10bps=$42,883",
    "cfg": "hl-v10",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 0.73914,
+   "t1": 1796463986.0,
+   "move_pct": -9.546
   },
   {
    "id": "47367781003-WLFI/USD",
@@ -2462,6 +2465,81 @@
    "t1": 1796459092.1633737,
    "reason": "HL_FLOW_CUT",
    "close_reason": "HL_FLOW_CUT pnl=-0.76% align=-0.50 big=0"
+  },
+  {
+   "id": "47509044447-ZEC/USD",
+   "symbol": "ZEC/USD",
+   "pair": "ZEC",
+   "action": "SELL",
+   "raw": "SELL",
+   "t0": 1796466640,
+   "entry": 788.035,
+   "btc0": 43366.5,
+   "status": "open",
+   "spread": 0.000571040626368176,
+   "scan": "01 ZEC/USD direction=SHORT score=80.57 long_score=23.05 short_score=80.57 mtf_score=0.8057 vol24h=$1,182,667,271 spread=2.235 depth10bps=$158,372",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "47509044447-XMR/USD",
+   "symbol": "XMR/USD",
+   "pair": "XMR",
+   "action": "SELL",
+   "raw": "SELL",
+   "t0": 1796466641,
+   "entry": 258.31,
+   "btc0": 43366.5,
+   "status": "open",
+   "spread": 0.00015485269637243476,
+   "scan": "02 XMR/USD direction=SHORT score=77.20 long_score=22.80 short_score=77.20 mtf_score=0.7720 vol24h=$73,723,591 spread=0.384 depth10bps=$21,389",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "47509044447-NEAR/USD",
+   "symbol": "NEAR/USD",
+   "pair": "NEAR",
+   "action": "SELL",
+   "raw": "SELL",
+   "t0": 1796466641,
+   "entry": 2.7205500000000002,
+   "btc0": 43366.5,
+   "status": "open",
+   "spread": 0.0003308154601092143,
+   "scan": "03 NEAR/USD direction=SHORT score=76.00 long_score=24.00 short_score=76.00 mtf_score=0.7600 vol24h=$152,988,517 spread=0.358 depth10bps=$160,472",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "47509044447-STRK/USD",
+   "symbol": "STRK/USD",
+   "pair": "STRK",
+   "action": "BUY",
+   "raw": "BUY",
+   "t0": 1796466641,
+   "entry": 0.038775000000000004,
+   "btc0": 43366.5,
+   "status": "open",
+   "spread": 0.0007736943907155462,
+   "scan": "01 STRK/USD direction=LONG score=75.89 long_score=75.89 short_score=25.24 mtf_score=0.7589 vol24h=$25,244,070 spread=4.986 depth10bps=$21,933",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "47509044447-INJ/USD",
+   "symbol": "INJ/USD",
+   "pair": "INJ",
+   "action": "SELL",
+   "raw": "SELL",
+   "t0": 1796466641,
+   "entry": 4.7425,
+   "btc0": 43366.5,
+   "status": "open",
+   "spread": 0.0010964681075382849,
+   "scan": "04 INJ/USD direction=SHORT score=74.33 long_score=25.67 short_score=74.33 mtf_score=0.7433 vol24h=$6,187,099 spread=5.986 depth10bps=$15,496",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
   }
  ]
 }
