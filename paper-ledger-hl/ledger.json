@@ -2505,8 +2505,8 @@
    "scan": "02 XMR/USD direction=SHORT score=77.20 long_score=22.80 short_score=77.20 mtf_score=0.7720 vol24h=$73,723,591 spread=0.384 depth10bps=$21,389",
    "cfg": "hl-v11",
    "src": "hyperliquid",
-   "pnl_pct": 0.342,
-   "peak_pnl_pct": 0.64
+   "pnl_pct": 1.368,
+   "peak_pnl_pct": 1.496
   },
   {
    "id": "47509044447-NEAR/USD",
