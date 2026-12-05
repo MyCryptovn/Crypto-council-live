@@ -1,20 +1,21 @@
 # Báo cáo paper trading
-Cập nhật: 2026-12-05 15:07 UTC
+Cập nhật: 2026-12-05 15:22 UTC
 
-- Lệnh đã chốt: **24** | đang mở: 1 | HOLD đã chấm: 113
+- Lệnh đã chốt: **25** | đang mở: 0 | HOLD đã chấm: 113
 - Thiết lập: giữ tối đa 24h, SL 3%, TP tắt (reversal ưu tiên), chi phí khứ hồi 0.62%
 
 ## Kết quả lệnh BUY/SELL
-- Win rate: **20.8%** (5/24)
-- PnL trung bình/lệnh: +0.340%
-- Tổng PnL (cộng dồn): **+8.15%**
-- Profit factor: 1.18
+- Win rate: **24.0%** (6/25)
+- PnL trung bình/lệnh: +0.570%
+- Tổng PnL (cộng dồn): **+14.24%**
+- Profit factor: 1.32
 - Max drawdown: 28.55%
 - Benchmark (cùng hướng, cùng kỳ, theo BTC): +0.00%  -> bot THẮNG benchmark
 
 ## 10 lệnh gần nhất
 | Coin | Hướng | Vào | Ra | Lý do | PnL % |
 |---|---|---|---|---|---|
+| XMR/USD | SELL | 258.31 | 240.985 | HL_LOCK_PROFIT_EXIT | +6.09 |
 | INJ/USD | SELL | 4.7425 | 4.75945 | HL_FLOW_CUT | -0.98 |
 | STRK/USD | BUY | 0.038775 | 0.03883 | HL_FLOW_CUT | -0.48 |
 | FARTCOIN/USD | SELL | 0.075645 | 0.05415 | HL_GIVEBACK_EXIT | +27.80 |
@@ -24,7 +25,6 @@ Cập nhật: 2026-12-05 15:07 UTC
 | XMR/USD | SELL | 268.185 | 268.86 | HL_FLOW_CUT | -0.87 |
 | BTC/USD | BUY | 44928.5 | 44867.5 | HL_FLOW_CUT | -0.76 |
 | STRK/USD | BUY | 0.03842 | 0.03837 | HL_FLOW_CUT | -0.75 |
-| UNI/USD | SELL | 4.15635 | 3.8045 | HL_GIVEBACK_EXIT | +7.84 |
 - Lãi tối đa từng đạt (trung bình): 2.09% (14 lệnh)
 
 ## Quyết định HOLD

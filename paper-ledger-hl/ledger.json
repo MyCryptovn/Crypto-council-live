@@ -2500,13 +2500,17 @@
    "t0": 1796466641,
    "entry": 258.31,
    "btc0": 43366.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.00015485269637243476,
    "scan": "02 XMR/USD direction=SHORT score=77.20 long_score=22.80 short_score=77.20 mtf_score=0.7720 vol24h=$73,723,591 spread=0.384 depth10bps=$21,389",
    "cfg": "hl-v11",
    "src": "hyperliquid",
-   "pnl_pct": 1.368,
-   "peak_pnl_pct": 1.496
+   "pnl_pct": 6.087,
+   "peak_pnl_pct": 7.125,
+   "exit": 240.985,
+   "t1": 1796484134.9054854,
+   "reason": "HL_LOCK_PROFIT_EXIT",
+   "close_reason": "HL_LOCK_PROFIT_EXIT pnl=+6.09% give=1.04% align=-0.81 big=0"
   },
   {
    "id": "47509044447-NEAR/USD",
