@@ -2354,7 +2354,7 @@
    "scan": "04 FARTCOIN/USD direction=SHORT score=75.68 long_score=24.32 short_score=75.68 mtf_score=0.7568 vol24h=$5,491,605 spread=1.318 depth10bps=$17,737",
    "cfg": "hl-v10",
    "src": "hyperliquid",
-   "council_checked_at": 1796453184,
+   "council_checked_at": 1796459064,
    "pnl_pct": 27.016,
    "peak_pnl_pct": 27.148
   },
@@ -2378,6 +2378,66 @@
    "t1": 1796453207.914761,
    "reason": "HL_GIVEBACK_EXIT",
    "close_reason": "HL_GIVEBACK_EXIT pnl=+7.84% give=2.59% align=-0.65 share=1.00"
+  },
+  {
+   "id": "47498434257-STRK/USD",
+   "symbol": "STRK/USD",
+   "pair": "STRK",
+   "action": "BUY",
+   "raw": "BUY",
+   "t0": 1796459065,
+   "entry": 0.038419999999999996,
+   "btc0": 44926.5,
+   "status": "open",
+   "spread": 0.0005205622071837373,
+   "scan": "01 STRK/USD direction=LONG score=64.82 long_score=64.82 short_score=35.18 mtf_score=0.6482 vol24h=$24,815,305 spread=5.172 depth10bps=$17,434",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "47498434257-XMR/USD",
+   "symbol": "XMR/USD",
+   "pair": "XMR",
+   "action": "SELL",
+   "raw": "SELL",
+   "t0": 1796459065,
+   "entry": 268.185,
+   "btc0": 44926.5,
+   "status": "open",
+   "spread": 3.728769319682646e-05,
+   "scan": "02 XMR/USD direction=SHORT score=63.34 long_score=36.66 short_score=63.34 mtf_score=0.6334 vol24h=$74,260,230 spread=2.211 depth10bps=$230,784",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "47498434257-DOGE/USD",
+   "symbol": "DOGE/USD",
+   "pair": "DOGE",
+   "action": "SELL",
+   "raw": "SELL",
+   "t0": 1796459065,
+   "entry": 0.0462575,
+   "btc0": 44926.5,
+   "status": "open",
+   "spread": 2.161811598121386e-05,
+   "scan": "03 DOGE/USD direction=SHORT score=60.47 long_score=39.53 short_score=60.47 mtf_score=0.6047 vol24h=$38,513,961 spread=0.215 depth10bps=$169,005",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "47498434257-BTC/USD",
+   "symbol": "BTC/USD",
+   "pair": "BTC",
+   "action": "BUY",
+   "raw": "BUY",
+   "t0": 1796459065,
+   "entry": 44928.5,
+   "btc0": 44926.5,
+   "status": "open",
+   "spread": 2.225758705498737e-05,
+   "scan": "02 BTC/USD direction=LONG score=54.26 long_score=54.26 short_score=45.74 mtf_score=0.5426 vol24h=$13,377,029,336 spread=0.222 depth10bps=$5,129,379",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
   }
  ]
 }
