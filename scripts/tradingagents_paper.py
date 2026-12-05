@@ -665,7 +665,7 @@ def main() -> int:
         return max(float(sc.get("long_score", 0)), float(sc.get("short_score", 0)))
 
     # ========== BỘ LỌC RỦI RO + CHẤT LƯỢNG ==========
-    MAX_OPEN_POSITIONS = 3
+    MAX_OPEN_POSITIONS = 5
     MIN_MTF_SCORE = 0.28
     MAX_SPREAD_BPS = 40.0
 
