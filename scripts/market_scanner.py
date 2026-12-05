@@ -312,6 +312,118 @@ MEME_COINS = {
 MEME_MIN_VOLUME_USD = float(os.getenv("SCANNER_MEME_MIN_VOLUME_USD", "150000"))
 MEME_SLOTS = int(os.getenv("SCANNER_MEME_SLOTS", "6"))
 
+def _calc_surge_bonus(row: dict) -> float:
+    """Tính điểm thưởng gia tốc dòng tiền thực tế khớp cấu trúc features của Scanner."""
+    scores = row.get("scores") or {}
+    feats = row.get("features") or {}
+    tf = feats.get("timeframes") or {}
+    book = feats.get("book") or {}
+
+    direction = str(scores.get("direction") or "").upper()
+    tier = str(row.get("tier") or "LARGE").upper()
+
+    # Lấy xu hướng 1m, 5m thực tế từ features -> timeframes (số > 0 là UP, < 0 là DOWN)
+    t1m = safe_float((tf.get("1m") or {}).get("trend"))
+    t5m = safe_float((tf.get("5m") or {}).get("trend"))
+
+    # Lấy thẳng 2 chỉ số chuẩn đã được score_market tính sẵn trong dict scores
+    ob_imb = safe_float(scores.get("orderbook_imbalance"))
+    vol_ratio = safe_float(scores.get("volume_ratio_confirmation"))
+    one_min_label = str(scores.get("one_minute_label") or "TRUNG_TINH")
+
+    vol_ratio = safe_float(
+        feats.get("volume_ratio_confirmation")
+        or row.get("volume_ratio_confirmation")
+        or (tf.get("15m") or {}).get("volume_ratio")
+    )
+
+    bonus = 0.0
+    # 1. Thưởng mạnh khi volume tức thời bùng nổ
+    if vol_ratio >= 2.5:
+        bonus += 12.0
+    elif vol_ratio >= 1.5:
+        bonus += 7.0
+    elif vol_ratio >= 1.2:
+        bonus += 3.0
+
+    # 2. Thưởng khi đạt chuẩn điều kiện A & B (đồng thuận 1m/5m + sổ lệnh đè mạnh)
+    if direction == "LONG":
+        if t1m > 0 and t5m >= 0:
+            bonus += 5.0
+        if ob_imb >= 0.25:
+            bonus += 8.0
+        elif ob_imb >= 0.15:
+            bonus += 4.0
+    elif direction == "SHORT":
+        if t1m < 0 and t5m <= 0:
+            bonus += 5.0
+        if ob_imb <= -0.25:
+            bonus += 8.0
+        elif ob_imb <= -0.15:
+            bonus += 4.0
+
+    # 3. Ưu tiên thêm cho MEME và MID_ALT khi có dòng tiền thực sự
+    if tier in ("MEME", "MID_ALT") and (vol_ratio >= 1.5 or abs(ob_imb) >= 0.20):
+        bonus += 4.0
+
+    return bonus
+
+
+def rank_candidates(rows: list[dict]) -> tuple[list, list, list]:
+    valid = [
+        row for row in rows
+        if row.get("passed_quality")
+    ]
+
+    for row in valid:
+        row["surge_bonus"] = _calc_surge_bonus(row)
+
+    long_rows = [
+        row for row in valid
+        if row["scores"]["direction"] == "LONG"
+    ]
+
+    short_rows = [
+        row for row in valid
+        if row["scores"]["direction"] == "SHORT"
+    ]
+
+    watchlist = [
+        row for row in valid
+        if row["status"] == "WATCHLIST"
+    ]
+
+    # Xếp hạng theo: Tổng điểm (điểm xu hướng + điểm thưởng bùng nổ dòng tiền) -> chất lượng thanh khoản
+    long_rows.sort(
+        key=lambda x: (
+            x["scores"]["long_score"] + x.get("surge_bonus", 0.0),
+            x["quality"]["quality_score"],
+        ),
+        reverse=True,
+    )
+
+    short_rows.sort(
+        key=lambda x: (
+            x["scores"]["short_score"] + x.get("surge_bonus", 0.0),
+            x["quality"]["quality_score"],
+        ),
+        reverse=True,
+    )
+
+    watchlist.sort(
+        key=lambda x: max(
+            x["scores"]["long_score"],
+            x["scores"]["short_score"],
+        ) + x.get("surge_bonus", 0.0),
+        reverse=True,
+    )
+
+    return (
+        long_rows[:TOP_N_PER_SIDE],
+        short_rows[:TOP_N_PER_SIDE],
+        watchlist[:20],
+    )
+
 
 def select_deep_scan_markets(
     markets: list[dict],
@@ -324,6 +436,8 @@ def select_deep_scan_markets(
         volume = safe_float(market.get("day_volume_usd"))
         price = safe_float(market.get("mark_price"))
         prev_price = safe_float(market.get("previous_day_price"))
+        oi_usd = safe_float(market.get("open_interest_usd") or market.get("oi_usd"))
+        funding = abs(safe_float(market.get("funding")))
 
         reasons = []
         if not coin:
@@ -345,26 +459,28 @@ def select_deep_scan_markets(
 
         ret_24h = abs(price / prev_price - 1.0) if prev_price > 0 else 0.0
         abs_ret_24h = abs(ret_24h)
-        # Ưu tiên biến động và tỷ lệ volume theo phe bò, phe gấu đang diễn ra
+
+        # Kết hợp biến động giá + tỷ lệ xoay vòng thanh khoản (Volume / OI) + độ lệch funding để bắt sóng sớm
         ratio_score = math.log10(max(volume, 1.0)) - math.log10(max(MIN_DAY_VOLUME_USD, 1.0))
-        move_score = min(abs(ret_24h), 0.30) * 10
-        priority = ratio_score * 0.3 + move_score
-        
+        move_score = min(abs(ret_24h), 0.35) * 12.0
+        turnover_bonus = min(volume / max(oi_usd, 1.0), 5.0) * 0.4 if oi_usd > 0 else 0.0
+        funding_bonus = min(funding * 10000.0, 2.0) * 0.3
+
+        priority = ratio_score * 0.25 + move_score + turnover_bonus + funding_bonus
+
         eligible.append({
             "market": market,
             "volume": volume,
             "abs_change_24h": abs_ret_24h,
             "priority": priority,
         })
-        
+
     limit = max(1, MAX_DETAILED_MARKETS)
 
-    # Nhóm MEME_COIN: thanh khoản tốt trên thị trường
     def _is_meme(item: dict) -> bool:
         base = str(item["market"].get("base_coin") or item["market"].get("coin") or "").upper()
         return base in MEME_COINS and item["volume"] >= MEME_MIN_VOLUME_USD
 
-    # Chọn Nhóm MEME trước, so sánh realtime,vol,oi,fund với BTC,ETH,SOL,BNB,HYPE để nắm sát giá lên xuống
     meme = sorted(
         [i for i in eligible if _is_meme(i)],
         key=lambda x: x["priority"],
@@ -372,7 +488,6 @@ def select_deep_scan_markets(
     )[:min(MEME_SLOTS, limit)]
     meme_ids = {id(i) for i in meme}
 
-    # Nhóm MID_ALT: altcoin thanh khoản tốt, không phải meme
     mid_room = max(0, limit - len(meme))
     mid_alt = sorted(
         [
@@ -385,7 +500,6 @@ def select_deep_scan_markets(
     )[:min(MID_ALT_SLOTS, mid_room)]
     mid_ids = {id(i) for i in mid_alt}
 
-    # Nhóm LARGE: phần còn lại
     large_slots = max(0, limit - len(meme) - len(mid_alt))
     taken = meme_ids | mid_ids
     large = sorted(
@@ -401,6 +515,7 @@ def select_deep_scan_markets(
             selected.append(item["market"])
 
     return selected[:limit], rejected
+    
 
 # ============================================================
 # DATA QUALITY
@@ -622,6 +737,7 @@ def directional_composite(features: dict) -> tuple[float, dict]:
         return 0.0, components
 
     return clamp(composite / total_weight), components
+    
 
 # ============================================================
 # LONG AND SHORT SCORING
@@ -818,60 +934,8 @@ def analyze_market(
 
 
 # ============================================================
-# RANKING AND REPORTING
+# CANDIDATE & REPORTING
 # ============================================================
-
-
-def rank_candidates(rows: list[dict]) -> tuple[list, list, list]:
-    valid = [
-        row for row in rows
-        if row.get("passed_quality")
-    ]
-
-    long_rows = [
-        row for row in valid
-        if row["scores"]["direction"] == "LONG"
-    ]
-
-    short_rows = [
-        row for row in valid
-        if row["scores"]["direction"] == "SHORT"
-    ]
-
-    watchlist = [
-        row for row in valid
-        if row["status"] == "WATCHLIST"
-    ]
-
-    long_rows.sort(
-        key=lambda x: (
-            x["scores"]["long_score"],
-            x["quality"]["quality_score"],
-        ),
-        reverse=True,
-    )
-
-    short_rows.sort(
-        key=lambda x: (
-            x["scores"]["short_score"],
-            x["quality"]["quality_score"],
-        ),
-        reverse=True,
-    )
-
-    watchlist.sort(
-        key=lambda x: max(
-            x["scores"]["long_score"],
-            x["scores"]["short_score"],
-        ),
-        reverse=True,
-    )
-
-    return (
-        long_rows[:TOP_N_PER_SIDE],
-        short_rows[:TOP_N_PER_SIDE],
-        watchlist[:20],
-    )
 
 
 def format_candidate_line(rank: int, row: dict, direction: str) -> str:
