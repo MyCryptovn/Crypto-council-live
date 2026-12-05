@@ -4,9 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       watch_mode:
-        description: "Chế độ chạy (observe hoặc close)"
         required: false
-        default: "observe"
 
   schedule:
     - cron: "*/20 * * * *"
