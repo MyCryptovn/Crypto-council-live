@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>HL AI Trading Command Center</title>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --card: #131823;
+      --card-border: #1f2838;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --green: #00d27a;
+      --green-bg: rgba(0, 210, 122, 0.12);
+      --red: #ff5b6e;
+      --red-bg: rgba(255, 91, 110, 0.12);
+      --blue: #4ea1ff;
+      --blue-bg: rgba(78, 161, 255, 0.12);
+      --amber: #f5b041;
+      --amber-bg: rgba(245, 176, 65, 0.12);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 14px;
+      line-height: 1.45;
+      padding: 12px 12px 32px;
+      max-width: 540px;
+      margin: 0 auto;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      padding: 4px 2px;
+    }
+    .title-wrap h1 {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .dot-live {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 8px var(--green);
+      display: inline-block;
+    }
+    .sub-time {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .btn-refresh {
+      background: var(--card);
+      color: var(--blue);
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      padding: 7px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-refresh:active { opacity: 0.75; }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .card-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--muted);
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* Pipeline Diagram */
+    .pipeline {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .node {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(255,255,255,0.02);
+      border: 1px solid var(--card-border);
+      border-radius: 9px;
+      padding: 8px 10px;
+    }
+    .node-left {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+    .step-num {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      background: var(--blue-bg);
+      color: var(--blue);
+      font-weight: 700;
+      font-size: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .node-name { font-weight: 600; font-size: 13px; }
+    .node-desc { font-size: 11px; color: var(--muted); }
+    .badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .b-ok { background: var(--green-bg); color: var(--green); }
+    .b-warn { background: var(--amber-bg); color: var(--amber); }
+    .b-err { background: var(--red-bg); color: var(--red); }
+    .b-info { background: var(--blue-bg); color: var(--blue); }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+    .kpi {
+      background: rgba(255,255,255,0.02);
+      border: 1px solid var(--card-border);
+      border-radius: 9px;
+      padding: 9px 10px;
+    }
+    .kpi-label { font-size: 11px; color: var(--muted); }
+    .kpi-val { font-size: 17px; font-weight: 700; margin-top: 2px; }
+    .pos { color: var(--green); }
+    .neg { color: var(--red); }
+
+    /* Positions & Decisions */
+    .item-box {
+      border: 1px solid var(--card-border);
+      background: rgba(255,255,255,0.015);
+      border-radius: 9px;
+      padding: 10px;
+      margin-bottom: 8px;
+    }
+    .item-box:last-child { margin-bottom: 0; }
+    .row-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 5px;
+    }
+    .sym { font-weight: 700; font-size: 14px; }
+    .side-long { color: var(--green); background: var(--green-bg); padding: 2px 7px; border-radius: 5px; font-size: 11px; font-weight: 700; }
+    .side-short { color: var(--red); background: var(--red-bg); padding: 2px 7px; border-radius: 5px; font-size: 11px; font-weight: 700; }
+    .meta-line {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 12px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .meta-line span b { color: var(--text); font-weight: 600; }
+    .reason-txt {
+      margin-top: 6px;
+      font-size: 12px;
+      color: #c9d1d9;
+      background: rgba(0,0,0,0.25);
+      padding: 6px 8px;
+      border-radius: 6px;
+    }
+    .empty-msg {
+      color: var(--muted);
+      font-size: 12px;
+      text-align: center;
+      padding: 10px 0;
+    }
+
+    /* History Table */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    th {
+      text-align: left;
+      color: var(--muted);
+      font-weight: 600;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--card-border);
+    }
+    td {
+      padding: 7px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.04);
+    }
+    tr:last-child td { border-bottom: none; }
+    .right { text-align: right; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="title-wrap">
+      <h1><span class="dot-live" id="liveDot"></span> HL AI Trading Bot</h1>
+      <div class="sub-time" id="lastSync">Đang tải dữ liệu từ repo...</div>
+    </div>
+    <button class="btn-refresh" onclick="loadAll()">Làm mới</button>
+  </header>
+
+  <!-- 1. SƠ ĐỒ LUỒNG KẾT NỐI -->
+  <div class="card">
+    <div class="card-title">
+      <span>Luồng kết nối hệ thống</span>
+      <span id="modeBadge" class="badge b-info">PAPER MODE</span>
+    </div>
+    <div class="pipeline">
+      <div class="node">
+        <div class="node-left">
+          <div class="step-num">1</div>
+          <div>
+            <div class="node-name">Hyperliquid Scanner</div>
+            <div class="node-desc" id="scanDesc">Quét L2 Book, OI, Funding & MTF</div>
+          </div>
+        </div>
+        <span class="badge b-ok" id="scanStatus">--</span>
+      </div>
+
+      <div class="node">
+        <div class="node-left">
+          <div class="step-num">2</div>
+          <div>
+            <div class="node-name">Hội đồng AI (Council)</div>
+            <div class="node-desc" id="councilDesc">3.5-Flash-Lite + 4-Hydrogen</div>
+          </div>
+        </div>
+        <span class="badge b-ok" id="councilStatus">--</span>
+      </div>
+
+      <div class="node">
+        <div class="node-left">
+          <div class="step-num">3</div>
+          <div>
+            <div class="node-name">Bridge & Risk Gate</div>
+            <div class="node-desc" id="bridgeDesc">Khóa 5% vị thế / 3% lỗ ngày</div>
+          </div>
+        </div>
+        <span class="badge b-ok" id="bridgeStatus">--</span>
+      </div>
+
+      <div class="node">
+        <div class="node-left">
+          <div class="step-num">4</div>
+          <div>
+            <div class="node-name">Watch Reversal HL (24/7)</div>
+            <div class="node-desc" id="watchDesc">Canh đảo chiều L2 & Trailing Stop</div>
+          </div>
+        </div>
+        <span class="badge b-ok" id="watchStatus">--</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. CHỈ SỐ HIỆU SUẤT -->
+  <div class="card">
+    <div class="card-title">
+      <span>Hiệu suất tổng hợp</span>
+      <span id="tradeCount" style="color:var(--text)">0 lệnh</span>
+    </div>
+    <div class="kpi-grid">
+      <div class="kpi">
+        <div class="kpi-label">Tổng PnL cộng dồn</div>
+        <div class="kpi-val" id="kpiTotalPnl">0.00%</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Tỷ lệ thắng (Win Rate)</div>
+        <div class="kpi-val" id="kpiWinRate">0.0%</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Đang mở (Open)</div>
+        <div class="kpi-val" id="kpiOpenCount">0 / 5</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">PnL trung bình / lệnh</div>
+        <div class="kpi-val" id="kpiAvgPnl">0.00%</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. VỊ THẾ ĐANG MỞ -->
+  <div class="card">
+    <div class="card-title">
+      <span>Vị thế đang mở (Watch đang canh)</span>
+    </div>
+    <div id="openPositionsList">
+      <div class="empty-msg">Đang kiểm tra sổ lệnh...</div>
+    </div>
+  </div>
+
+  <!-- 4. QUYẾT ĐỊNH MỚI NHẤT CỦA HỘI ĐỒNG -->
+  <div class="card">
+    <div class="card-title">
+      <span>Tín hiệu Hội đồng & Bridge gần nhất</span>
+    </div>
+    <div id="decisionsList">
+      <div class="empty-msg">Đang tải quyết định từ Hội đồng...</div>
+    </div>
+  </div>
+
+  <!-- 5. LỊCH SỬ LỆNH ĐÃ CHỐT -->
+  <div class="card">
+    <div class="card-title">
+      <span>Lịch sử 10 lệnh chốt gần nhất</span>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Coin / Hướng</th>
+          <th>Lý do thoát</th>
+          <th class="right">PnL %</th>
+        </tr>
+      </thead>
+      <tbody id="closedTableBody">
+        <tr><td colspan="3" class="empty-msg">Đang tải lịch sử...</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+<script>
+  // Đọc file JSON từ repo (tránh cache bằng timestamp)
+  async function fetchJson(path) {
+    try {
+      const res = await fetch(`${path}?t=${Date.now()}`, { cache: "no-store" });
+      if (!res.ok) return null;
+      return await res.json();
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function fmtVNTime(isoStr) {
+    if (!isoStr) return "Chưa rõ";
+    const d = new Date(isoStr);
+    if (isNaN(d.getTime())) return String(isoStr);
+    return d.toLocaleString("vi-VN", {
+      timeZone: "Asia/Ho_Chi_Minh",
+      hour12: false,
+      day: "2-digit", month: "2-digit",
+      hour: "2-digit", minute: "2-digit", second: "2-digit"
+    }) + " (VN)";
+  }
+
+  function fmtPct(val) {
+    const num = Number(val || 0);
+    const sign = num > 0 ? "+" : "";
+    return `${sign}${num.toFixed(2)}%`;
+  }
+
+  function pctClass(val) {
+    const num = Number(val || 0);
+    if (num > 0) return "pos";
+    if (num < 0) return "neg";
+    return "";
+  }
+
+  function extractTrades(ledger) {
+    if (!ledger) return [];
+    if (Array.isArray(ledger)) return ledger;
+    return ledger.trades || ledger.positions || ledger.open_positions || [];
+  }
+
+  async function loadAll() {
+    document.getElementById("lastSync").textContent = "Đang đồng bộ dữ liệu...";
+
+    const [ledger, scanner, decisions, state] = await Promise.all([
+      fetchJson("paper-ledger-hl/ledger.json"),
+      fetchJson("tradingagents-council-paper-results/scanner.json"),
+      fetchJson("tradingagents-council-paper-results/decisions.json"),
+      fetchJson("data/state.json")
+    ]);
+
+    // 1. Cập nhật thời gian & trạng thái Pipeline
+    const nowVN = new Date().toLocaleTimeString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour12: false });
+    document.getElementById("lastSync").textContent = `Cập nhật lúc ${nowVN} (Giờ VN)`;
+
+    if (scanner) {
+      const cands = scanner.candidates || scanner.top_candidates || [];
+      document.getElementById("scanStatus").textContent = `${cands.length} kèo đạt chuẩn`;
+      document.getElementById("scanStatus").className = "badge b-ok";
+      if (scanner.timestamp || scanner.ts) {
+        document.getElementById("scanDesc").textContent = `Quét gần nhất: ${fmtVNTime(scanner.timestamp || scanner.ts)}`;
+      }
+    } else {
+      document.getElementById("scanStatus").textContent = "Chờ dữ liệu";
+      document.getElementById("scanStatus").className = "badge b-warn";
+    }
+
+    const decList = Array.isArray(decisions) ? decisions : (decisions?.decisions || []);
+    if (decList.length > 0) {
+      const execCount = decList.filter(d => ["BUY", "SELL", "LONG", "SHORT"].includes(String(d.decision || d.action || "").toUpperCase())).length;
+      document.getElementById("councilStatus").textContent = `${execCount} tín hiệu`;
+      document.getElementById("councilStatus").className = "badge b-ok";
+      document.getElementById("bridgeStatus").textContent = "Đã kiểm duyệt";
+      document.getElementById("bridgeStatus").className = "badge b-ok";
+    } else {
+      document.getElementById("councilStatus").textContent = "Sẵn sàng";
+      document.getElementById("bridgeStatus").textContent = "Khóa an toàn ON";
+    }
+
+    // 2. Xử lý sổ lệnh (Ledger)
+    const allTrades = extractTrades(ledger).filter(t => t && typeof t === "object");
+    const validOrders = allTrades.filter(t => ["BUY", "SELL", "LONG", "SHORT"].includes(String(t.action || t.side || "").toUpperCase()));
+    const openTrades = validOrders.filter(t => String(t.status || "").toLowerCase() === "open");
+    const closedTrades = validOrders.filter(t => String(t.status || "").toLowerCase() === "closed");
+
+    document.getElementById("watchStatus").textContent = openTrades.length > 0 ? `Canh ${openTrades.length} lệnh` : "Đang trực 24/7";
+    document.getElementById("watchStatus").className = openTrades.length > 0 ? "badge b-ok" : "badge b-info";
+    if (ledger && (ledger.updated_at || ledger.last_watch_ts)) {
+      document.getElementById("watchDesc").textContent = `Nhịp cuối: ${fmtVNTime(ledger.updated_at || ledger.last_watch_ts)}`;
+    }
+
+    // 3. Tính KPI
+    const wins = closedTrades.filter(t => Number(t.pnl_pct ?? t.pnl ?? 0) > 0).length;
+    const totalPnl = closedTrades.reduce((acc, t) => acc + Number(t.pnl_pct ?? t.pnl ?? 0), 0);
+    const avgPnl = closedTrades.length ? totalPnl / closedTrades.length : 0;
+    const winRate = closedTrades.length ? (wins / closedTrades.length) * 100 : 0;
+
+    document.getElementById("tradeCount").textContent = `${closedTrades.length} lệnh đã chốt`;
+    const elTotal = document.getElementById("kpiTotalPnl");
+    elTotal.textContent = fmtPct(totalPnl);
+    elTotal.className = `kpi-val ${pctClass(totalPnl)}`;
+
+    document.getElementById("kpiWinRate").textContent = `${winRate.toFixed(1)}% (${wins}/${closedTrades.length})`;
+    document.getElementById("kpiOpenCount").textContent = `${openTrades.length} / 5`;
+
+    const elAvg = document.getElementById("kpiAvgPnl");
+    elAvg.textContent = fmtPct(avgPnl);
+    elAvg.className = `kpi-val ${pctClass(avgPnl)}`;
+
+    // 4. Render Vị thế đang mở
+    const openWrap = document.getElementById("openPositionsList");
+    if (openTrades.length === 0) {
+      openWrap.innerHTML = `<div class="empty-msg">Hiện không có vị thế nào đang mở (0/5 slot).</div>`;
+    } else {
+      openWrap.innerHTML = openTrades.map(t => {
+        const rawSide = String(t.side || t.action || "").toUpperCase();
+        const isLong = rawSide === "BUY" || rawSide === "LONG";
+        const pnl = Number(t.unrealized_pnl_pct ?? t.pnl_pct ?? 0);
+        const peak = Number(t.peak_pnl_pct ?? pnl);
+        const entry = t.entry_price ?? t.entry ?? "--";
+        const curr = t.last_price ?? t.mark_price ?? entry;
+        return `
+          <div class="item-box">
+            <div class="row-top">
+              <div>
+                <span class="sym">${t.symbol || t.coin}</span>
+                <span class="${isLong ? "side-long" : "side-short"}">${isLong ? "LONG" : "SHORT"}</span>
+              </div>
+              <span class="sym ${pctClass(pnl)}">${fmtPct(pnl)}</span>
+            </div>
+            <div class="meta-line">
+              <span>Vào: <b>${entry}</b></span>
+              <span>Hiện tại: <b>${curr}</b></span>
+              <span>Đỉnh lãi: <b class="pos">${fmtPct(peak)}</b></span>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    // 5. Render Quyết định gần nhất của Hội đồng
+    const decWrap = document.getElementById("decisionsList");
+    const recentDecs = decList.slice(0, 5);
+    if (recentDecs.length === 0) {
+      decWrap.innerHTML = `<div class="empty-msg">Chưa có bản ghi quyết định mới từ Hội đồng.</div>`;
+    } else {
+      decWrap.innerHTML = recentDecs.map(d => {
+        const act = String(d.decision || d.action || "HOLD").toUpperCase();
+        const isBuy = act === "BUY" || act === "LONG";
+        const isSell = act === "SELL" || act === "SHORT";
+        const badgeCls = isBuy ? "side-long" : (isSell ? "side-short" : "badge b-info");
+        const conf = d.confidence != null ? `${(Number(d.confidence) * 100).toFixed(0)}%` : "--";
+        return `
+          <div class="item-box">
+            <div class="row-top">
+              <div>
+                <span class="sym">${d.symbol || d.coin}</span>
+                <span class="${badgeCls}">${act}</span>
+              </div>
+              <span style="font-size:12px;color:var(--muted)">Conf: <b style="color:var(--text)">${conf}</b></span>
+            </div>
+            ${d.reason ? `<div class="reason-txt">${String(d.reason).slice(0, 180)}...</div>` : ""}
+          </div>
+        `;
+      }).join("");
+    }
+
+    // 6. Render 10 lệnh đã chốt gần nhất
+    const tbody = document.getElementById("closedTableBody");
+    const last10 = closedTrades.slice(-10).reverse();
+    if (last10.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="3" class="empty-msg">Chưa có lệnh nào chốt.</td></tr>`;
+    } else {
+      tbody.innerHTML = last10.map(t => {
+        const rawSide = String(t.side || t.action || "").toUpperCase();
+        const isLong = rawSide === "BUY" || rawSide === "LONG";
+        const pnl = Number(t.pnl_pct ?? t.pnl ?? 0);
+        const reason = t.exit_reason || t.close_reason || t.reason || "--";
+        return `
+          <tr>
+            <td>
+              <b>${t.symbol || t.coin}</b>
+              <span class="${isLong ? "side-long" : "side-short"}" style="margin-left:4px">${isLong ? "LONG" : "SHORT"}</span>
+            </td>
+            <td style="color:var(--muted)">${reason}</td>
+            <td class="right"><b class="${pctClass(pnl)}">${fmtPct(pnl)}</b></td>
+          </tr>
+        `;
+      }).join("");
+    }
+  }
+
+  loadAll();
+  // Tự động làm mới mỗi 60 giây khi mở trên điện thoại
+  setInterval(loadAll, 60000);
+</script>
+</body>
+</html>
