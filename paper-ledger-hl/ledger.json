@@ -2313,7 +2313,7 @@
    "scan": "02 XRP/USD direction=SHORT score=77.65 long_score=22.35 short_score=77.65 mtf_score=0.7765 vol24h=$84,149,686 spread=0.124 depth10bps=$222,478",
    "cfg": "hl-v10",
    "src": "hyperliquid",
-   "pnl_pct": 8.549,
+   "pnl_pct": 8.146,
    "peak_pnl_pct": 10.141
   },
   {
@@ -2351,8 +2351,8 @@
    "cfg": "hl-v10",
    "src": "hyperliquid",
    "council_checked_at": 1796439771,
-   "pnl_pct": 23.275,
-   "peak_pnl_pct": 23.817
+   "pnl_pct": 25.033,
+   "peak_pnl_pct": 25.152
   },
   {
    "id": "47367781003-UNI/USD",
@@ -2368,7 +2368,7 @@
    "scan": "05 UNI/USD direction=SHORT score=75.63 long_score=24.37 short_score=75.63 mtf_score=0.7563 vol24h=$12,843,043 spread=0.479 depth10bps=$53,799",
    "cfg": "hl-v10",
    "src": "hyperliquid",
-   "pnl_pct": 7.788,
+   "pnl_pct": 8.76,
    "peak_pnl_pct": 10.439
   }
  ]
