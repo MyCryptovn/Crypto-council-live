@@ -2308,13 +2308,17 @@
    "t0": 1796399587,
    "entry": 0.803655,
    "btc0": 51236.5,
-   "status": "open",
+   "status": "closed",
    "spread": 1.2443150356888853e-05,
    "scan": "02 XRP/USD direction=SHORT score=77.65 long_score=22.35 short_score=77.65 mtf_score=0.7765 vol24h=$84,149,686 spread=0.124 depth10bps=$222,478",
    "cfg": "hl-v10",
    "src": "hyperliquid",
-   "pnl_pct": 8.146,
-   "peak_pnl_pct": 10.141
+   "pnl_pct": 7.371,
+   "peak_pnl_pct": 10.141,
+   "exit": 0.739435,
+   "t1": 1796453205.2257626,
+   "reason": "HL_GIVEBACK_EXIT",
+   "close_reason": "HL_GIVEBACK_EXIT pnl=+7.37% give=2.77% align=-0.36 share=0.83"
   },
   {
    "id": "47367781003-CRV/USD",
@@ -2351,8 +2355,8 @@
    "cfg": "hl-v10",
    "src": "hyperliquid",
    "council_checked_at": 1796453184,
-   "pnl_pct": 25.033,
-   "peak_pnl_pct": 25.152
+   "pnl_pct": 27.016,
+   "peak_pnl_pct": 27.148
   },
   {
    "id": "47367781003-UNI/USD",
@@ -2363,13 +2367,17 @@
    "t0": 1796399588,
    "entry": 4.15635,
    "btc0": 51236.5,
-   "status": "open",
+   "status": "closed",
    "spread": 2.4059571498975532e-05,
    "scan": "05 UNI/USD direction=SHORT score=75.63 long_score=24.37 short_score=75.63 mtf_score=0.7563 vol24h=$12,843,043 spread=0.479 depth10bps=$53,799",
    "cfg": "hl-v10",
    "src": "hyperliquid",
-   "pnl_pct": 8.76,
-   "peak_pnl_pct": 10.439
+   "pnl_pct": 7.845,
+   "peak_pnl_pct": 10.439,
+   "exit": 3.8045,
+   "t1": 1796453207.914761,
+   "reason": "HL_GIVEBACK_EXIT",
+   "close_reason": "HL_GIVEBACK_EXIT pnl=+7.84% give=2.59% align=-0.65 share=1.00"
   }
  ]
 }
