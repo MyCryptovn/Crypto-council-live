@@ -4,3 +4,5 @@
 {"event": "OPEN", "symbol": "XMR/USD", "side": "SHORT", "price": 271.17, "size_pct": 0.033, "confidence": 0.66, "ts": "2026-12-05T08:21:09.136304+00:00", "mode": "PAPER"}
 {"event": "OPEN", "symbol": "DOGE/USD", "side": "SHORT", "price": 0.046452, "size_pct": 0.033, "confidence": 0.66, "ts": "2026-12-05T08:21:36.943509+00:00", "mode": "PAPER"}
 {"event": "OPEN", "symbol": "BTC/USD", "side": "LONG", "price": 45017.0, "size_pct": 0.032, "confidence": 0.64, "ts": "2026-12-05T08:22:23.808908+00:00", "mode": "PAPER"}
+{"symbol": "BTC/USD", "side": "LONG", "entry": 45017.0, "exit": 43852.0, "size_pct": 0.032, "pnl_pct": -0.025879112335339984, "reason": "HARD_SL", "confidence": 0.0, "regime": "unknown", "opened_at": "2026-12-05T08:22:23.807908+00:00", "closed_at": "2026-12-05T10:57:30.359904+00:00"}
+{"event": "OPEN", "symbol": "INJ/USD", "side": "SHORT", "price": 4.7553, "size_pct": 0.04000000000000001, "confidence": 0.8, "ts": "2026-12-05T10:57:30.360764+00:00", "mode": "PAPER"}

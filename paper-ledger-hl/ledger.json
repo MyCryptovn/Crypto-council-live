@@ -2561,7 +2561,8 @@
    "cfg": "hl-v11",
    "src": "hyperliquid",
    "pnl_pct": -2.16,
-   "peak_pnl_pct": 0.553
+   "peak_pnl_pct": 0.553,
+   "council_checked_at": 1796468370
   }
  ]
 }
