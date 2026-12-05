@@ -1,0 +1,22 @@
+{
+  "equity": 10000.0,
+  "peak_equity": 10000.0,
+  "drawdown": 0.0,
+  "daily_pnl": 0.0,
+  "open_positions": [
+    {
+      "symbol": "FARTCOIN/USD",
+      "side": "SHORT",
+      "entry": 0.0552,
+      "size_pct": 0.044000000000000004,
+      "stop": 0.05658,
+      "highest_pnl": 0.0,
+      "opened_at": "2026-12-05T06:44:23.520026+00:00",
+      "thesis": "REFLEX"
+    }
+  ],
+  "regime": "unknown",
+  "confidence_avg": 0.0,
+  "kill_switch": false,
+  "last_update": "2026-12-05T06:44:23.519858+00:00"
+}
