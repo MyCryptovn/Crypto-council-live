@@ -108,28 +108,27 @@ REQUIRE_DIRECTION = os.getenv("REQUIRE_DIRECTION", "1") == "1"
 SCAN_ROWS = {}
 REASONS = {}
 SHORT_NOTE = (
-    " TRADING HORIZON: short-term paper, max hold about 24 hours, hard stop about 3 percent. "
+    "TRADING HORIZON: short-term perp, max hold about 24 hours, hard stop about 3 percent. "
     "No fixed take-profit required; exit on reversal or horizon. "
     "BUY = LONG, SELL = SHORT, HOLD = no new position. "
-    "Prefer action when 1m + 15m and flow align; do not require perfect agreement on every timeframe."
+    "Prioritize capital preservation: only act when 1m, 5m, 15m and orderbook flow strictly align; "
+    "when in doubt or facing counter-trend bounce, choose HOLD."
 )
 SHORT_RULES = (
-    " POSITION MODEL: Perpetual / paper futures. BUY = LONG, SELL = SHORT, HOLD = flat. "
-    "ENTRY BUY (LONG) if at least 3 of 4 are true: "
-    "(1) RSI14 on 5m or 15m below 72, "
-    "(2) trend15 from scanner above 0 OR trend1h above 0, "
-    "(3) taker buy share at least 52 percent, "
-    "(4) order book bid volume >= ask volume and Hyperliquid funding is not extremely positive. "
-     "Strong bonus if 1m trend is also positive and vol_spike_1m is elevated. "
-    "If fewer than 3 of the 4 conditions hold, rate HOLD. "
-    "ENTRY SELL (SHORT) if at least 3 of 4 are true: "
-    "(1) RSI14 on 5m or 15m above 28, "
-    "(2) trend15 below 0 OR trend1h below 0, "
-    "(3) taker buy share at most 52 percent, "
-    "(4) order book ask volume >= bid volume and Hyperliquid funding is not extremely negative. "
-    "If fewer than 3 of the 4 conditions hold, rate HOLD. "
-    "Hard stop about 3 percent. Let winners run under reversal guard."
-    " Avoid chasing when 1m is already strongly extended against the higher timeframe. ")
+    "LUẬT BẮT BUỘC CỦA HỘI ĐỒNG (CHỐNG ĐUỔI SÓNG & BÁN ĐÁY/MUA ĐỈNH):\n"
+    "Chỉ được phép ra quyết định BUY/LONG hoặc SELL/SHORT khi ĐỒNG THỜI thỏa mãn cả 3 điều kiện thực tế tại thời điểm quét; "
+    "nếu vi phạm BẤT KỲ điều kiện nào, BẮT BUỘC trả về HOLD:\n"
+    "1. Điều kiện A (Nến ngắn hạn chưa quay đầu): "
+    "Với SHORT, khung 1m và 5m phải cùng chiều giảm (1m = DOWN, 5m <= 0); hễ 1m đã quay đầu tăng (UP) là CẤM vào lệnh (HOLD). "
+    "Với LONG, khung 1m và 5m phải cùng chiều tăng (1m = UP, 5m >= 0); hễ 1m đã quay đầu giảm (DOWN) là CẤM vào lệnh (HOLD).\n"
+    "2. Điều kiện B (Dòng tiền sổ lệnh L2 ủng hộ thực tế): "
+    "Với SHORT, orderbook_imbalance <= -0.15. Với LONG, orderbook_imbalance >= +0.15.\n"
+    "3. Điều kiện C (Khối lượng xác nhận phá vỡ): "
+    "volume_ratio_confirmation >= 1.20 (có dòng tiền thật đẩy giá, loại bỏ nhiễu thanh khoản mỏng).\n"
+    "4. Vùng cực trị RSI (RSI 1h < 30 cho SHORT hoặc > 70 cho LONG): "
+    "Chỉ được phép vào tiếp sóng (như kịch bản phá đáy/đỉnh tiếp diễn) nếu cả 3 điều kiện A, B, C trên đều đạt chuẩn tuyệt đối; "
+    "nếu 1m đã chững lại hoặc bật hồi ngược thì bắt buộc HOLD chờ nhịp hồi kết thúc."
+)
 
 def run_scanner() -> list[str]:
     print(">>> STARTING SCANNER...")
@@ -475,7 +474,7 @@ def evaluate_decision(
     if ts > 1e11:
         ts = ts / 1000.0
     entry_time = datetime.fromtimestamp(ts, tz=timezone.utc).isoformat()
-    entry_price = float(candle[0])
+    entry_price = float(candle[1])
     outcome_time = datetime.fromtimestamp(ts + INTERVAL_SECONDS, tz=timezone.utc).isoformat()
     outcome_price = float(candle[4])
     raw_return = outcome_price / entry_price - 1.0
@@ -540,6 +539,41 @@ def _build_rich_council_context(ticker: str, alt_sym: str) -> dict:
                 context[fn_name] = note
         except Exception:
             pass
+
+    # --- BỔ SUNG: BỘ LỌC NHẬN DIỆN BẪY SÀN & ĐIỀU KIỆN A, B, C ---
+    ob_imb = float(row.get("orderbook_imbalance", 0.0))
+    vol_ratio = float(row.get("volume_ratio_confirmation", 0.0))
+    tf_1m = str(row.get("tf_1m_dir") or row.get("trend_1m") or "UNKNOWN").upper()
+    tf_5m = str(row.get("tf_5m_dir") or row.get("trend_5m") or "UNKNOWN").upper()
+    rsi_1h = float(row.get("rsi_1h", 50.0))
+
+    # Kiểm tra điều kiện cho phe LONG và SHORT
+    long_ok = (tf_1m == "UP" and tf_5m != "DOWN" and ob_imb >= 0.15 and vol_ratio >= 1.2)
+    short_ok = (tf_1m == "DOWN" and tf_5m != "UP" and ob_imb <= -0.15 and vol_ratio >= 1.2)
+
+    trap_warnings = []
+    if rsi_1h < 30 and tf_1m == "UP":
+        trap_warnings.append("CẢNH BÁO BẪY SHORT ĐÁY: RSI 1h quá bán (<30) nhưng 1m đã bật UP -> Nghi vấn bot sàn hồi quét Short.")
+    if rsi_1h > 70 and tf_1m == "DOWN":
+        trap_warnings.append("CẢNH BÁO BẪY LONG ĐỈNH: RSI 1h quá mua (>70) nhưng 1m đã gãy DOWN -> Nghi vấn bot sàn xả quét Long.")
+    if vol_ratio < 1.2:
+        trap_warnings.append(f"THANH KHOẢN YẾU: volume_ratio={vol_ratio:.2f} < 1.20 -> Dễ bị trượt giá hoặc kéo râu giả.")
+
+    context["anti_trap_gate"] = {
+        "tf_1m": tf_1m,
+        "tf_5m": tf_5m,
+        "orderbook_imbalance": round(ob_imb, 4),
+        "volume_ratio_confirmation": round(vol_ratio, 4),
+        "rsi_1h": round(rsi_1h, 2),
+        "allow_long_abc": long_ok,
+        "allow_short_abc": short_ok,
+        "warnings": trap_warnings or ["KHÔNG CÓ BẪY RÕ RÀNG"],
+        "mandatory_instruction": (
+            "Nếu allow_long_abc=False thì CẤM ra quyết định BUY/LONG. "
+            "Nếu allow_short_abc=False thì CẤM ra quyết định SELL/SHORT. "
+            "Khi cả hai đều False, BẮT BUỘC trả về HOLD."
+        ),
+    }
 
     return context
 
@@ -768,32 +802,52 @@ def main() -> int:
         decisions.append(item)
         
     wait_for_pending_candles(decisions)
+    # --- LỚP KHÓA CỨNG CUỐI CÙNG: KIỂM DUYỆT ĐIỀU KIỆN A, B, C & BRIDGE ---
     for item in decisions:
-        if item.outcome_status == "ERROR":
-            continue
-        try:
-            (
-                item.entry_time,
-                item.entry_price,
-                item.outcome_time,
-                item.outcome_price,
-                item.outcome_status,
-                signed_return,
-            ) = evaluate_decision(item.symbol.replace("/", "-"), item.decision, item.analyzed_at)
-            if signed_return is not None:
-                item.return_pct = signed_return
-            print(f"{item.rank:02d} {item.symbol:12} -> {item.decision:12} -> {item.outcome_status}")
-        except Exception as exc:
-            item.error = f"{type(exc).__name__}: {exc}"
-            item.outcome_status = "ERROR"
-            print(f"{item.rank:02d} {item.symbol:12} -> {item.decision:12} -> ERROR -> {item.error}")
+        sym_norm = item.symbol.replace("-", "/").upper()
+        alt_key = sym_norm.split("/")[0]
+        row = SCAN_ROWS.get(alt_key) or SCAN_ROWS.get(sym_norm) or {}
 
-    
+        ob_imb = float(row.get("orderbook_imbalance", 0.0))
+        vol_ratio = float(row.get("volume_ratio_confirmation", 0.0))
+        tf_1m = str(row.get("tf_1m_dir") or row.get("trend_1m") or "").upper()
+        tf_5m = str(row.get("tf_5m_dir") or row.get("trend_5m") or "").upper()
+
+        block_reasons = []
+        if item.decision in {"BUY", "OVERWEIGHT"}:
+            if tf_1m != "UP" or tf_5m == "DOWN":
+                block_reasons.append(f"COND_A(1m={tf_1m},5m={tf_5m})")
+            if ob_imb < 0.15:
+                block_reasons.append(f"COND_B(ob={ob_imb:.2f}<0.15)")
+            if vol_ratio < 1.2:
+                block_reasons.append(f"COND_C(vol={vol_ratio:.2f}<1.2)")
+        elif item.decision in {"SELL", "UNDERWEIGHT"}:
+            if tf_1m != "DOWN" or tf_5m == "UP":
+                block_reasons.append(f"COND_A(1m={tf_1m},5m={tf_5m})")
+            if ob_imb > -0.15:
+                block_reasons.append(f"COND_B(ob={ob_imb:.2f}>-0.15)")
+            if vol_ratio < 1.2:
+                block_reasons.append(f"COND_C(vol={vol_ratio:.2f}<1.2)")
+
+        # Nếu vi phạm A, B, C -> Ép về HOLD ngay lập tức để không vào lệnh bừa
+        if block_reasons:
+            orig_dec = item.decision
+            item.decision = "HOLD"
+            item.return_pct = None
+            item.status = "BLOCKED_BY_ABC_GATE"
+            gate_note = f"[AUTO-HOLD từ {orig_dec} do vi phạm: {', '.join(block_reasons)}] "
+            item.reason = gate_note + (item.reason or "")
+            print(f"GATE BLOCKED {item.symbol}: {orig_dec} -> HOLD ({', '.join(block_reasons)})")
+
     payload = [asdict(item) for item in decisions]
     for p in payload:
-        p["scan"] = SCAN_INFO.get(p["symbol"], "")
-        p["model_used"] = MODEL_USED.get(p["symbol"].replace("/", "-").replace("-", "/").upper(), "unknown")
-    (OUT_DIR / "decisions.json").write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        sym_norm = p["symbol"].replace("-", "/").upper()
+        alt_key = sym_norm.split("/")[0]
+        p["scan"] = SCAN_INFO.get(alt_key) or SCAN_INFO.get(sym_norm, "")
+        p["model_used"] = MODEL_USED.get(sym_norm, "unknown")
+
+    (OUT_DIR / "decisions.json").write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+
     measured = [d for d in decisions if d.return_pct is not None]
     wins = [d for d in measured if d.return_pct > 0]
     executable = [d for d in decisions if d.decision in {"BUY", "OVERWEIGHT", "SELL", "UNDERWEIGHT"}]
