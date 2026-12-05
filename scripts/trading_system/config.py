@@ -30,7 +30,7 @@ FILLS_DIR = BASE_DIR / "data" / "fills"
 # ─── Hard Risk Limits (code-owned, model cannot change) ───
 MAX_DRAWDOWN = 0.15              # 15%
 MAX_POSITION_SIZE_PCT = 0.05     # 5% equity per position
-MAX_OPEN_POSITIONS = 3
+MAX_OPEN_POSITIONS = 5
 MAX_DAILY_LOSS_PCT = 0.03        # 3%
 MIN_CONFIDENCE = 0.60
 KILL_SWITCH_FILE = BASE_DIR / "data" / "KILL"
