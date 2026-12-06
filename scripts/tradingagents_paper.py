@@ -111,23 +111,23 @@ SHORT_NOTE = (
     "TRADING HORIZON: short-term perp, max hold about 24 hours, hard stop about 3 percent. "
     "No fixed take-profit required; exit on reversal or horizon. "
     "BUY = LONG, SELL = SHORT, HOLD = no new position. "
-    "Prioritize capital preservation: act on standard alignment (1m/5m + L2 + volume >= 1.2x) "
-    "or confirmed high-volume structural surge (volume >= 2.0x with 5m/15m aligned and shallow 1m pullback); "
-    "when liquidity is thin or trend is unclear, choose HOLD."
+    "Prioritize capital preservation: act on standard trend alignment (15m/1h aligned + L2 support + volume >= 0.85x) "
+    "or confirmed high-volume structural surge (volume >= 1.50x with 5m/15m aligned and shallow 1m pullback); "
+    "when liquidity is thin (< 0.85x) or trend is unclear, choose HOLD."
 )
 SHORT_RULES = (
     "LUẬT BẮT BUỘC CỦA HỘI ĐỒNG (CHỐNG BẪY THANH KHOẢN MỎNG & BẮT SÓNG BÙNG NỔ):\n"
     "Chỉ được phép ra quyết định BUY/LONG hoặc SELL/SHORT khi `allow_long_abc=True` (cho LONG) hoặc `allow_short_abc=True` (cho SHORT) "
     "và không vi phạm giới hạn rủi ro; nếu cả hai đều False, BẮT BUỘC trả về HOLD:\n"
     "1. Điều kiện A (Cấu trúc đa khung thời gian):\n"
-    "   - Chế độ Chuẩn (Trend): LONG cần 15m = UP, 1h != DOWN và 5m không giảm; SHORT cần 15m = DOWN, 1h != UP và 5m không tăng.\n"
-    "   - Chế độ Bùng Nổ (Surge, volume_ratio >= 1.50): LONG cần 5m = UP và 15m = UP; SHORT cần 5m = DOWN và 15m = DOWN (cho phép 1m chỉnh/hồi kỹ thuật nhẹ, miễn chưa gãy cấu trúc 5m).\n"
+    "   - Chế độ Chuẩn (Trend): LONG cần 15m = UP và 1h != DOWN; SHORT cần 15m = DOWN và 1h != UP (cho phép 1m/5m chỉnh/hồi kỹ thuật nhẹ nếu cấu trúc 15m giữ vững).\n"
+    "   - Chế độ Bùng Nổ (Surge, volume_ratio >= 1.50): LONG cần 5m = UP và 15m = UP; SHORT cần 5m = DOWN và 15m = DOWN.\n"
     "2. Điều kiện B (Dòng tiền sổ lệnh L2):\n"
-    "   - Với LONG, orderbook_imbalance >= +0.05 (phe mua chủ động chiếm ưu thế thực tế).\n"
-    "   - Với SHORT, orderbook_imbalance <= -0.05 (phe bán chủ động chiếm ưu thế thực tế).\n"
-    "3. Điều kiện C (Khối lượng xác nhận): volume_ratio_confirmation >= 0.95 cho chế độ Chuẩn và >= 1.50 cho chế độ Bùng Nổ (cấm tuyệt đối kèo thanh khoản yếu < 0.85).\n"
-    "4. Vùng cực trị RSI (RSI 1h < 30 cho SHORT hoặc > 70 cho LONG): Chỉ vào tiếp sóng nếu đạt chuẩn tuyệt đối và không có dấu hiệu đảo chiều gãy cấu trúc.\n"
-    "5. Bộ nhớ & Kỷ luật vốn: Tuyệt đối tuân thủ trạng thái Cooldown 2h (cấm vào lại mã vừa cắt lỗ) và trần lỗ ngày 3%."
+    "   - Với LONG, orderbook_imbalance >= -0.05 (phe bán không đè ngược đầu; ưu tiên cao khi >= +0.05).\n"
+    "   - Với SHORT, orderbook_imbalance <= +0.05 (phe mua không đỡ ngược đầu; ưu tiên cao khi <= -0.05).\n"
+    "3. Điều kiện C (Khối lượng xác nhận): volume_ratio_confirmation >= 0.85 cho chế độ Chuẩn và >= 1.50 cho chế độ Bùng Nổ (cấm tuyệt đối kèo thanh khoản ngủ đông < 0.85).\n"
+    "4. Vùng cực trị RSI (RSI 1h < 30 cho SHORT hoặc > 70 cho LONG): Chỉ vào tiếp sóng nếu lực xu hướng 5m/15m và dòng tiền vẫn đang tiếp diễn mạnh, không có dấu hiệu đảo chiều gãy cấu trúc.\n"
+    "5. Bộ nhớ & Kỷ luật vốn: Tuyệt đối tuân thủ trạng thái Cooldown 2h (cấm vào lại mã vừa cắt lỗ) và trần lỗ ngày < 10%."
 )
 
 
@@ -322,6 +322,7 @@ def hl_perp_note(symbol: str) -> str:
         f"10bps depth ${q.get('depth_10bps_usd', 0):,.0f}, "
         f"tier {row.get('tier', 'LARGE')}."
     )
+
 
 def run_tradingagents(ticker: str, trade_date: str) -> str:
     """Run crypto-native multi-agent council over Hyperliquid market context."""
@@ -545,10 +546,8 @@ def _build_rich_council_context(ticker: str, alt_sym: str) -> dict:
     ob_imb = float(row.get("orderbook_imbalance", 0.0))
     vol_ratio = float(row.get("volume_ratio_confirmation", 0.0))
     tf_1m = str(row.get("tf_1m_dir") or row.get("trend_1m") or "UNKNOWN").upper()
-    rsi_1m = float(row.get("rsi_1m", 20.0))
     tf_5m = str(row.get("tf_5m_dir") or row.get("trend_5m") or "UNKNOWN").upper()
     tf_15m = str(row.get("tf_15m_dir") or row.get("trend_15m") or "UNKNOWN").upper()
-    rsi_15m = float(row.get("rsi_15m", 30.0))
     tf_1h = str(row.get("tf_1h_dir") or row.get("trend_1h") or "UNKNOWN").upper()
     rsi_1h = float(row.get("rsi_1h", 50.0))
     symbol_clean = str(row.get("symbol") or row.get("coin") or "").upper().replace("/USD", "")
