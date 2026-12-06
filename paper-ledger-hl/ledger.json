@@ -2910,6 +2910,51 @@
    "scan": "03 ASTER/USD direction=LONG score=60.55 long_score=60.55 short_score=39.45 mtf_score=0.6055 vol24h=$2,736,545 spread=2.323 depth10bps=$30,482",
    "cfg": "hl-v11",
    "src": "hyperliquid"
+  },
+  {
+   "id": "47656698994-MET/USD",
+   "symbol": "MET/USD",
+   "pair": "MET/USD",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796564861,
+   "entry": 0.15659,
+   "btc0": 45945.5,
+   "status": "open",
+   "spread": 0.0,
+   "scan": "02 MET/USD direction=LONG score=73.29 long_score=73.29 short_score=26.71 mtf_score=0.7329 vol24h=$2,312,890 spread=7.635 depth10bps=$6,730",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "47656698994-ARB/USD",
+   "symbol": "ARB/USD",
+   "pair": "ARB/USD",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796564862,
+   "entry": 0.11599000000000001,
+   "btc0": 45945.5,
+   "status": "open",
+   "spread": 0.0,
+   "scan": "03 ARB/USD direction=LONG score=71.80 long_score=71.80 short_score=28.67 mtf_score=0.7180 vol24h=$4,550,519 spread=3.430 depth10bps=$29,451",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "47656698994-KAS/USD",
+   "symbol": "KAS/USD",
+   "pair": "KAS/USD",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796564862,
+   "entry": 0.024294999999999997,
+   "btc0": 45945.5,
+   "status": "open",
+   "spread": 0.0,
+   "scan": "01 KAS/USD direction=LONG score=71.28 long_score=71.28 short_score=28.72 mtf_score=0.7128 vol24h=$700,911 spread=11.878 depth10bps=$12,759",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
   }
  ]
 }
