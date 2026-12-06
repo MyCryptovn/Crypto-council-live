@@ -88,6 +88,7 @@ jobs:
           [ -d data ] && git add data/ || true
           [ -d scripts/trading_system/data ] && git add scripts/trading_system/data/ || true
           [ -f paper-ledger-hl/state.json ] && git add paper-ledger-hl/state.json || true
+          [ -f paper-ledger-hl/trade_memory.json ] && git add paper-ledger-hl/trade_memory.json || true
           [ -f state.json ] && git add state.json || true
           git diff --staged --quiet && exit 0
           git commit -m "update paper ledger and state [skip ci]"
