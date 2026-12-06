@@ -353,7 +353,7 @@ MEME_COINS = {
     c.strip().upper()
     for c in os.getenv(
         "SCANNER_MEME_COINS",
-        "PEPE,KPEPE,WIF,BONK,FARTCOIN,PUMP,MYRO,POPCAT,TRUMP,MEW,BRETT,GOAT,PNUT,MOODENG,BANANA,SHIA,SPX,FLOKI",
+        "PEPE,WIF,BONK,FARTCOIN,PUMP,MYRO,POPCAT,TRUMP,MEW,BRETT,GOAT,PNUT,MOODENG,BANANA,SHIA,SPX,FLOKI",
     ).split(",")
     if c.strip()
 }
@@ -387,7 +387,7 @@ def _calc_surge_bonus(row: dict) -> float:
 
     bonus = 0.0
     # 1. Thưởng mạnh khi volume tức thời bùng nổ
-    if vol_ratio >= 2.5:
+    if vol_ratio >= 2.2:
         bonus += 12.0
     elif vol_ratio >= 1.5:
         bonus += 7.0
@@ -398,14 +398,14 @@ def _calc_surge_bonus(row: dict) -> float:
     if direction == "LONG":
         if t1m > 0 and t5m >= 0:
             bonus += 5.0
-        if ob_imb >= 0.25:
+        if ob_imb >= 0.22:
             bonus += 8.0
         elif ob_imb >= 0.15:
             bonus += 4.0
     elif direction == "SHORT":
         if t1m < 0 and t5m <= 0:
             bonus += 5.0
-        if ob_imb <= -0.25:
+        if ob_imb <= -0.22:
             bonus += 8.0
         elif ob_imb <= -0.15:
             bonus += 4.0
@@ -417,14 +417,55 @@ def _calc_surge_bonus(row: dict) -> float:
     return bonus
 
 
-def rank_candidates(rows: list[dict]) -> tuple[list, list, list]:
-    valid = [
-        row for row in rows
-        if row.get("passed_quality")
-    ]
+BLOCKED_SCAN_COINS = {"KPEPE"}
+MIN_SCAN_VOL_RATIO = 0.85  # Chặn ngay tại Scanner các mã thanh khoản ngủ đông (< 0.85x)
 
-    for row in valid:
-        row["surge_bonus"] = _calc_surge_bonus(row)
+
+def _extract_row_vol_ratio(row: dict) -> float:
+    feats = row.get("features") or {}
+    tf = feats.get("timeframes") or {}
+    for key in ("volume_ratio_confirmation", "volume_ratio", "vol_ratio"):
+        v = safe_float(row.get(key) or feats.get(key))
+        if v > 0:
+            return v
+    for tf_name in ("5m", "15m", "1m"):
+        v = safe_float((tf.get(tf_name) or {}).get("volume_ratio"))
+        if v > 0:
+            return v
+    return 1.0  # fallback nếu thị trường chưa trả trường này để không chặn nhầm
+
+
+def rank_candidates(rows: list[dict]) -> tuple[list, list, list]:
+    momentum_map = load_recent_snapshot_momentum(window_seconds=3600)
+
+    valid = []
+    for row in rows:
+        if not row.get("passed_quality"):
+            continue
+        sym = str(row.get("symbol") or row.get("coin") or "").upper().split("/")[0].split("-")[0]
+        if sym in BLOCKED_SCAN_COINS:
+            continue
+
+        vol_ratio = _extract_row_vol_ratio(row)
+        # Chỉ đẩy sang Hội đồng những mã đang có dòng tiền thực tế (>= 0.85x)
+        if vol_ratio < MIN_SCAN_VOL_RATIO:
+            continue
+
+        # Cộng điểm thưởng bùng nổ tức thời + điểm tích lũy dòng tiền 15-60 phút
+        bonus = _calc_surge_bonus(row)
+        mom = momentum_map.get(f"{sym}/USD") or momentum_map.get(sym) or {}
+        if mom.get("samples", 0) >= 2:
+            oi_drift = safe_float(mom.get("oi_drift_pct"))
+            if oi_drift > 0.3:
+                bonus += min(oi_drift * 1.5, 4.0)
+            direction = (row.get("scores") or {}).get("direction")
+            if direction == "LONG" and safe_float(mom.get("long_score_drift")) > 2.0:
+                bonus += 2.5
+            elif direction == "SHORT" and safe_float(mom.get("short_score_drift")) > 2.0:
+                bonus += 2.5
+
+        row["surge_bonus"] = round(bonus, 2)
+        valid.append(row)
 
     long_rows = [
         row for row in valid
@@ -441,7 +482,7 @@ def rank_candidates(rows: list[dict]) -> tuple[list, list, list]:
         if row["status"] == "WATCHLIST"
     ]
 
-    # Xếp hạng theo: Tổng điểm (điểm xu hướng + điểm thưởng bùng nổ dòng tiền) -> chất lượng thanh khoản
+    # Xếp hạng theo: Tổng điểm (điểm xu hướng + điểm thưởng bùng nổ & tích lũy OI) -> chất lượng thanh khoản
     long_rows.sort(
         key=lambda x: (
             x["scores"]["long_score"] + x.get("surge_bonus", 0.0),
@@ -481,6 +522,7 @@ def select_deep_scan_markets(
 
     for market in markets:
         coin = str(market.get("coin") or "")
+        base_upper = str(market.get("base_coin") or coin).upper()
         volume = safe_float(market.get("day_volume_usd"))
         price = safe_float(market.get("mark_price"))
         prev_price = safe_float(market.get("previous_day_price"))
@@ -490,6 +532,8 @@ def select_deep_scan_markets(
         reasons = []
         if not coin:
             reasons.append("MISSING_MARKET_ID")
+        if base_upper in BLOCKED_SCAN_COINS:
+            reasons.append("BLOCKED_ASSET")
         if ":" in coin:
             reasons.append("SKIP_HIP3_MARKET")
         if price <= 0:
@@ -563,7 +607,7 @@ def select_deep_scan_markets(
             selected.append(item["market"])
 
     return selected[:limit], rejected
-    
+
 
 # ============================================================
 # DATA QUALITY
