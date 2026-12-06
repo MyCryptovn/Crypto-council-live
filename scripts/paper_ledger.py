@@ -10,14 +10,15 @@ import sys
 import time
 import urllib.parse
 import urllib.request
+import urllib.error
 from datetime import datetime, timezone
 
 RESULT_FILE = os.getenv("RESULT_FILE", "tradingagents-council-paper-results/decisions.json")
 LEDGER = os.getenv("LEDGER_FILE", "paper-ledger-hl/ledger.json")
 MEMORY_FILE = os.path.join(os.path.dirname(LEDGER) or ".", "trade_memory.json")
 REPORT = os.path.join(os.path.dirname(LEDGER) or ".", "report.md")
-HORIZON_H = float(os.getenv("HORIZON_HOURS", "24"))       # giữ lệnh tối đa
-SL = float(os.getenv("STOP_LOSS_PCT", "3")) / 100          # cắt lỗ
+HORIZON_H = float(os.getenv("HORIZON_HOURS", "48"))       # giữ lệnh tối đa
+SL = float(os.getenv("STOP_LOSS_PCT", "2.5")) / 100        # cắt lỗ
 TP = float(os.getenv("TAKE_PROFIT_PCT", "0")) / 100        # 0 = tắt TP cứng, để reversal chốt
 FEE = float(os.getenv("FEE_PCT", "0.26"))                  # phí taker mỗi chiều (%)
 SLIP = float(os.getenv("SLIPPAGE_PCT", "0.05"))            # trượt giá mỗi chiều (%)
@@ -30,26 +31,56 @@ def now():
     return int(time.time())
 
 
-def hl_post(body):
-    req = urllib.request.Request(
-        HL_API,
-        data=json.dumps(body).encode("utf-8"),
-        headers={"Content-Type": "application/json",
-                 "User-Agent": "TradingAgents-council-analysis/paper-ledger"},
-    )
-    with urllib.request.urlopen(req, timeout=30) as r:
-        return json.load(r)
+def hl_post(body, retries=4):
+    payload = json.dumps(body).encode("utf-8")
+    last_err = None
+    for attempt in range(retries + 1):
+        try:
+            req = urllib.request.Request(
+                HL_API,
+                data=payload,
+                headers={
+                    "Content-Type": "application/json",
+                    "User-Agent": "TradingAgents-council-analysis/paper-ledger",
+                },
+            )
+            with urllib.request.urlopen(req, timeout=30) as r:
+                return json.load(r)
+        except urllib.error.HTTPError as e:
+            last_err = e
+            if e.code in (429, 500, 502, 503, 504) and attempt < retries:
+                # Gặp 429 Too Many Requests -> nghỉ tăng dần (2s, 4s, 6s, 8s) rồi gọi lại
+                time.sleep(2.0 * (attempt + 1))
+                continue
+            raise
+        except Exception as e:
+            last_err = e
+            if attempt < retries:
+                time.sleep(1.5 * (attempt + 1))
+                continue
+            raise
+    raise last_err
 
 
 def coin_of(sym):
     """Tên coin Hyperliquid từ BTC/USD, BTC-USD, kPEPE-USD, kPEPE/USD, xyz:CL/USD."""
-    base = sym.strip().split("/", 1)[0].split("-", 1)[0]
-    return {"XBT": "BTC", "XDG": "DOGE"}.get(base.upper(), base)
+    base = sym.strip().split("/", 1)[0].split("-", 1)[0].strip()
+    upper = base.upper()
+    if upper in {"XBT", "BTC"}:
+        return "BTC"
+    if upper in {"XDG", "DOGE"}:
+        return "DOGE"
+    # Giữ đúng chuẩn Hyperliquid cho các token có tiền tố 'k' (kPEPE, kSHIB, kBONK, kDOGS, kNEIRO...)
+    if len(base) > 1 and upper.startswith("K") and upper[1:] in {"PEPE", "SHIB", "BONK", "FLOKI", "LUNC", "NEIRO", "DOGS"}:
+        return "k" + upper[1:]
+    return upper
 
-# Coins bị chặn khỏi danh sách mở lệnh paper
+
+# Coins bị chặn khỏi danh sách mở lệnh paper (tính theo coin_of)
 BLOCKED_TRADE_ASSETS = {
     "KPEPE",
 }
+
 
 def is_trade_allowed(sym):
     coin = coin_of(sym)
@@ -215,6 +246,13 @@ def record():
     known = {t["id"] for t in led["trades"]}
     run = os.getenv("GITHUB_RUN_ID", str(now()))
     btc0 = price("BTC")
+        run = os.getenv("GITHUB_RUN_ID", str(now()))
+    try:
+        btc0 = price("BTC")
+    except Exception as e:
+        print("Warn không lấy được giá BTC benchmark:", e)
+        btc0 = 0.0
+
     for sym, act, raw in decisions:
         if raw == "REVIEW" or council_exit(led, sym, act):
             continue
@@ -223,12 +261,6 @@ def record():
             continue
         tid = f"{run}-{sym}"
         if tid in known:
-            continue
-        try:
-            coin = coin_of(sym)
-            entry, sp = book(coin)
-        except Exception as e:
-            print("Bỏ qua", sym, e)
             continue
         led["trades"].append({"id": tid, "symbol": sym, "pair": coin, "action": act, "raw": raw,
                               "t0": now(), "entry": entry, "btc0": btc0, "status": "open",
