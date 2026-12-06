@@ -2730,6 +2730,66 @@
    "scan": "04 PUMP/USD direction=SHORT score=59.22 long_score=40.78 short_score=59.22 mtf_score=0.5922 vol24h=$57,079,762 spread=4.601 depth10bps=$27,494",
    "cfg": "hl-v11",
    "src": "hyperliquid"
+  },
+  {
+   "id": "47590723264-SPX/USD",
+   "symbol": "SPX/USD",
+   "pair": "SPX",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796519019,
+   "entry": 0.2276,
+   "btc0": 43113.0,
+   "status": "open",
+   "spread": 0.000527240773286507,
+   "scan": "01 SPX/USD direction=LONG score=74.10 long_score=74.10 short_score=32.90 mtf_score=0.7410 vol24h=$840,003 spread=9.645 depth10bps=$36,871",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "47590723264-HBAR/USD",
+   "symbol": "HBAR/USD",
+   "pair": "HBAR",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796519020,
+   "entry": 0.0523445,
+   "btc0": 43113.0,
+   "status": "open",
+   "spread": 0.0006686471358022391,
+   "scan": "02 HBAR/USD direction=LONG score=73.59 long_score=73.59 short_score=31.67 mtf_score=0.7359 vol24h=$3,988,384 spread=5.080 depth10bps=$24,536",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "47590723264-ASTER/USD",
+   "symbol": "ASTER/USD",
+   "pair": "ASTER",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796519020,
+   "entry": 0.389685,
+   "btc0": 43113.0,
+   "status": "open",
+   "spread": 0.00048757329638047007,
+   "scan": "05 ASTER/USD direction=LONG score=67.08 long_score=67.08 short_score=32.92 mtf_score=0.6708 vol24h=$3,461,618 spread=1.801 depth10bps=$38,627",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "47590723264-TRUMP/USD",
+   "symbol": "TRUMP/USD",
+   "pair": "TRUMP",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796519020,
+   "entry": 0.750605,
+   "btc0": 43113.0,
+   "status": "open",
+   "spread": 0.00038635500696106807,
+   "scan": "04 TRUMP/USD direction=LONG score=66.93 long_score=66.93 short_score=36.95 mtf_score=0.6693 vol24h=$17,460,500 spread=3.868 depth10bps=$24,088",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
   }
  ]
 }
