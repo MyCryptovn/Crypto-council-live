@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 
 RESULT_FILE = os.getenv("RESULT_FILE", "tradingagents-council-paper-results/decisions.json")
 LEDGER = os.getenv("LEDGER_FILE", "paper-ledger-hl/ledger.json")
+MEMORY_FILE = os.path.join(os.path.dirname(LEDGER) or ".", "trade_memory.json")
 REPORT = os.path.join(os.path.dirname(LEDGER) or ".", "report.md")
 HORIZON_H = float(os.getenv("HORIZON_HOURS", "24"))       # giữ lệnh tối đa
 SL = float(os.getenv("STOP_LOSS_PCT", "3")) / 100          # cắt lỗ
@@ -134,10 +135,52 @@ def load():
         return {"trades": []}
 
 
+def sync_trade_memory(led):
+    """Đồng bộ 30 lệnh BUY/SELL đã đóng gần nhất ra trade_memory.json cho Hội đồng ghi nhớ dài hạn."""
+    closed = sorted(
+        [
+            t for t in led.get("trades", [])
+            if t.get("status") == "closed"
+            and t.get("action") in ("BUY", "SELL")
+            and not t.get("base")
+        ],
+        key=lambda x: int(x.get("t1") or 0),
+    )
+
+    recent_records = []
+    for t in closed[-30:]:
+        t1 = int(t.get("t1") or now())
+        recent_records.append({
+            "id": t.get("id"),
+            "symbol": t.get("symbol"),
+            "pair": t.get("pair") or trade_coin(t),
+            "action": t.get("action"),
+            "entry": t.get("entry"),
+            "exit": t.get("exit"),
+            "pnl_pct": round(float(t.get("pnl_pct") or 0.0), 3),
+            "reason": t.get("reason") or "UNKNOWN",
+            "closed_ts": t1,
+            "closed_at": datetime.fromtimestamp(t1, tz=timezone.utc).strftime("%Y-%m-%d %H:%M:%S"),
+        })
+
+    payload = {
+        "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
+        "total_closed": len(closed),
+        "closed_trades": recent_records,
+    }
+    os.makedirs(os.path.dirname(MEMORY_FILE) or ".", exist_ok=True)
+    with open(MEMORY_FILE, "w", encoding="utf-8") as f:
+        json.dump(payload, f, indent=2, ensure_ascii=False)
+
+
 def save(led):
     os.makedirs(os.path.dirname(LEDGER) or ".", exist_ok=True)
     with open(LEDGER, "w") as f:
         json.dump(led, f, indent=1)
+    try:
+        sync_trade_memory(led)
+    except Exception as e:
+        print("Lỗi đồng bộ trade_memory:", e)
 
 def council_exit(led, sym, act):
     op = [t for t in led["trades"] if t["symbol"] == sym and t["status"] == "open" and t["action"] != "HOLD"]
