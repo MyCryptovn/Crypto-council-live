@@ -242,6 +242,7 @@ def record():
         data = json.load(f)
     decisions = extract(data)
     scans = {d.get("symbol"): d.get("scan", "") for d in data if isinstance(d, dict)}
+    spreads = {d.get("symbol"): float(d.get("spread") or 0.0) for d in data if isinstance(d, dict)}
     led = load()
     known = {t["id"] for t in led["trades"]}
     run = os.getenv("GITHUB_RUN_ID", str(now()))
@@ -260,6 +261,15 @@ def record():
         tid = f"{run}-{sym}"
         if tid in known:
             continue
+        coin = sym.split("/")[0].split("-")[0]
+        try:
+            entry = price(coin)
+        except Exception as e:
+            print(f"Warn không lấy được giá {sym}:", e)
+            continue
+        if not entry or entry <= 0:
+            continue
+        sp = spreads.get(sym, 0.0)
         led["trades"].append({"id": tid, "symbol": sym, "pair": sym, "action": act, "raw": raw,
                               "t0": now(), "entry": entry, "btc0": btc0, "status": "open",
                               "spread": sp, "scan": scans.get(sym, ""),
