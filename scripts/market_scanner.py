@@ -46,7 +46,7 @@ MIN_DAY_VOLUME_USD = float(
 
 # Tăng mẫu quét sâu lên 24 coin để phủ cả coin lớn, mid-alt và meme
 MAX_DETAILED_MARKETS = int(
-    os.getenv("SCANNER_MAX_DETAILED_MARKETS", "24")
+    os.getenv("SCANNER_MAX_DETAILED_MARKETS", "25")
 )
 
 TOP_LIQUID_SAMPLE = int(
@@ -428,7 +428,7 @@ def _extract_row_vol_ratio(row: dict) -> float:
         v = safe_float(row.get(key) or feats.get(key))
         if v > 0:
             return v
-    for tf_name in ("5m", "15m", "1m"):
+    for tf_name in ("1m", "15m", "1h"):
         v = safe_float((tf.get(tf_name) or {}).get("volume_ratio"))
         if v > 0:
             return v
@@ -554,11 +554,11 @@ def select_deep_scan_markets(
 
         # Kết hợp biến động giá + tỷ lệ xoay vòng thanh khoản (Volume / OI) + độ lệch funding để bắt sóng sớm
         ratio_score = math.log10(max(volume, 1.0)) - math.log10(max(MIN_DAY_VOLUME_USD, 1.0))
-        move_score = min(abs(ret_24h), 0.35) * 12.0
-        turnover_bonus = min(volume / max(oi_usd, 1.0), 5.0) * 0.4 if oi_usd > 0 else 0.0
+        move_score = min(abs(ret_24h), 0.35) * 25.0
+        turnover_bonus = min(volume / max(oi_usd, 1.0), 5.0) * 0.6 if oi_usd > 0 else 0.0
         funding_bonus = min(funding * 10000.0, 2.0) * 0.3
 
-        priority = ratio_score * 0.25 + move_score + turnover_bonus + funding_bonus
+        priority = ratio_score * 0.10 + move_score + turnover_bonus + funding_bonus
 
         eligible.append({
             "market": market,
