@@ -2970,6 +2970,36 @@
    "scan": "01 PUMP/USD direction=LONG score=72.63 long_score=72.63 short_score=28.93 mtf_score=0.7263 vol24h=$14,288,533 spread=4.271 depth10bps=$36,813",
    "cfg": "hl-v11",
    "src": "hyperliquid"
+  },
+  {
+   "id": "47689721066-XMR/USD",
+   "symbol": "XMR/USD",
+   "pair": "XMR/USD",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796584341,
+   "entry": 303.45500000000004,
+   "btc0": 46110.5,
+   "status": "open",
+   "spread": 0.0,
+   "scan": "01 XMR/USD direction=LONG score=70.93 long_score=70.93 short_score=29.44 mtf_score=0.7093 vol24h=$41,755,241 spread=0.330 depth10bps=$48,482",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "47689721066-FARTCOIN/USD",
+   "symbol": "FARTCOIN/USD",
+   "pair": "FARTCOIN/USD",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796584341,
+   "entry": 0.059835,
+   "btc0": 46110.5,
+   "status": "open",
+   "spread": 0.0,
+   "scan": "02 FARTCOIN/USD direction=LONG score=59.90 long_score=59.90 short_score=40.50 mtf_score=0.5990 vol24h=$7,261,569 spread=5.013 depth10bps=$15,212",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
   }
  ]
 }
