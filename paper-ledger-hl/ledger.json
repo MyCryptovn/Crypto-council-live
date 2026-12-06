@@ -2850,6 +2850,66 @@
    "scan": "04 PUMP/USD direction=LONG score=64.53 long_score=64.53 short_score=35.47 mtf_score=0.6453 vol24h=$26,920,655 spread=4.475 depth10bps=$38,125",
    "cfg": "hl-v11",
    "src": "hyperliquid"
+  },
+  {
+   "id": "47613023622-TRUMP/USD",
+   "symbol": "TRUMP/USD",
+   "pair": "TRUMP",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796534943,
+   "entry": 0.726105,
+   "btc0": 44013.5,
+   "status": "open",
+   "spread": 0.0002616701441250404,
+   "scan": "02 TRUMP/USD direction=SHORT score=65.56 long_score=38.90 short_score=65.56 mtf_score=0.6556 vol24h=$14,308,455 spread=2.610 depth10bps=$29,384",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "47613023622-PUMP/USD",
+   "symbol": "PUMP/USD",
+   "pair": "PUMP",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796534943,
+   "entry": 0.0021855,
+   "btc0": 44013.5,
+   "status": "open",
+   "spread": 0.0004575611988104016,
+   "scan": "01 PUMP/USD direction=SHORT score=63.22 long_score=41.31 short_score=63.22 mtf_score=0.6322 vol24h=$26,437,077 spread=4.574 depth10bps=$45,060",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "47613023622-WLFI/USD",
+   "symbol": "WLFI/USD",
+   "pair": "WLFI",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796534943,
+   "entry": 0.0072115,
+   "btc0": 44013.5,
+   "status": "open",
+   "spread": 0.00013866740622606467,
+   "scan": "02 WLFI/USD direction=LONG score=61.27 long_score=61.27 short_score=40.22 mtf_score=0.6127 vol24h=$7,123,497 spread=1.379 depth10bps=$17,218",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "47613023622-ASTER/USD",
+   "symbol": "ASTER/USD",
+   "pair": "ASTER",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796534943,
+   "entry": 0.38707,
+   "btc0": 44013.5,
+   "status": "open",
+   "spread": 5.16702405248779e-05,
+   "scan": "03 ASTER/USD direction=LONG score=60.55 long_score=60.55 short_score=39.45 mtf_score=0.6055 vol24h=$2,736,545 spread=2.323 depth10bps=$30,482",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
   }
  ]
 }
