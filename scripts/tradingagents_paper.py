@@ -119,13 +119,13 @@ SHORT_RULES = (
     "LUẬT BẮT BUỘC CỦA HỘI ĐỒNG (CHỐNG BẪY THANH KHOẢN MỎNG & BẮT SÓNG BÙNG NỔ):\n"
     "Chỉ được phép ra quyết định BUY/LONG hoặc SELL/SHORT khi `allow_long_abc=True` (cho LONG) hoặc `allow_short_abc=True` (cho SHORT) "
     "và không vi phạm giới hạn rủi ro; nếu cả hai đều False, BẮT BUỘC trả về HOLD:\n"
-    "1. Điều kiện A (Cấu trúc nến ngắn hạn):\n"
-    "   - Chế độ Chuẩn: LONG cần 1m = UP và 5m >= 0; SHORT cần 1m = DOWN và 5m <= 0.\n"
-    "   - Chế độ Bùng Nổ Volume (volume_ratio >= 2.0): Cho phép 1m chỉnh/hồi nhẹ (pullback) nếu 5m và 15m đang đồng thuận xu hướng chính.\n"
+    "1. Điều kiện A (Cấu trúc đa khung thời gian):\n"
+    "   - Chế độ Chuẩn (Trend): LONG cần 15m = UP, 1h != DOWN và 5m không giảm; SHORT cần 15m = DOWN, 1h != UP và 5m không tăng.\n"
+    "   - Chế độ Bùng Nổ (Surge, volume_ratio >= 1.50): LONG cần 5m = UP và 15m = UP; SHORT cần 5m = DOWN và 15m = DOWN (cho phép 1m chỉnh/hồi kỹ thuật nhẹ, miễn chưa gãy cấu trúc 5m).\n"
     "2. Điều kiện B (Dòng tiền sổ lệnh L2):\n"
-    "   - Chế độ Chuẩn: LONG cần orderbook_imbalance >= +0.15; SHORT cần orderbook_imbalance <= -0.15.\n"
-    "   - Chế độ Bùng Nổ Volume (volume_ratio >= 2.0): Cho phép sổ lệnh cân bằng nhẹ (LONG >= -0.05, SHORT <= +0.05).\n"
-    "3. Điều kiện C (Khối lượng xác nhận): volume_ratio_confirmation >= 1.20 (cấm vào kèo volume yếu < 1.20).\n"
+    "   - Với LONG, orderbook_imbalance >= +0.05 (phe mua chủ động chiếm ưu thế thực tế).\n"
+    "   - Với SHORT, orderbook_imbalance <= -0.05 (phe bán chủ động chiếm ưu thế thực tế).\n"
+    "3. Điều kiện C (Khối lượng xác nhận): volume_ratio_confirmation >= 0.95 cho chế độ Chuẩn và >= 1.50 cho chế độ Bùng Nổ (cấm tuyệt đối kèo thanh khoản yếu < 0.85).\n"
     "4. Vùng cực trị RSI (RSI 1h < 30 cho SHORT hoặc > 70 cho LONG): Chỉ vào tiếp sóng nếu đạt chuẩn tuyệt đối và không có dấu hiệu đảo chiều gãy cấu trúc.\n"
     "5. Bộ nhớ & Kỷ luật vốn: Tuyệt đối tuân thủ trạng thái Cooldown 2h (cấm vào lại mã vừa cắt lỗ) và trần lỗ ngày 3%."
 )
@@ -576,12 +576,12 @@ def _build_rich_council_context(ticker: str, alt_sym: str) -> dict:
         pass
 
     # 1. Chế độ Chuẩn (Standard Alignment: 1m & 5m đồng pha ngay lập tức)
-    std_long = (tf_1m == "UP" and tf_5m != "DOWN" and ob_imb >= 0.15 and vol_ratio >= 1.2)
-    std_short = (tf_1m == "DOWN" and tf_5m != "UP" and ob_imb <= -0.15 and vol_ratio >= 1.2)
+    std_long = (tf_1m == "UP" and tf_5m != "DOWN" and ob_imb >= 0.15 and vol_ratio >= 0.95)
+    std_short = (tf_1m == "DOWN" and tf_5m != "UP" and ob_imb <= -0.15 and vol_ratio >= 0.95)
 
     # 2. Chế độ Bùng Nổ Sớm (Early Surge >= 1.60x: bắt chân sóng khi 5m+15m đồng thuận, cho phép 1m chỉnh nhẹ)
-    surge_long = (vol_ratio >= 1.60 and tf_5m == "UP" and tf_15m == "UP" and ob_imb >= 0.05 and rsi_1h <= 72.0)
-    surge_short = (vol_ratio >= 1.60 and tf_5m == "DOWN" and tf_15m == "DOWN" and ob_imb <= -0.05 and rsi_1h >= 28.0)
+    surge_long = (vol_ratio >= 1.50 and tf_5m == "UP" and tf_15m == "UP" and ob_imb >= 0.05 and rsi_1h <= 72.0)
+    surge_short = (vol_ratio >= 1.50 and tf_5m == "DOWN" and tf_15m == "DOWN" and ob_imb <= -0.05 and rsi_1h >= 28.0)
 
     long_ok = (std_long or surge_long) and (memory_block_reason is None)
     short_ok = (std_short or surge_short) and (memory_block_reason is None)
@@ -593,8 +593,8 @@ def _build_rich_council_context(ticker: str, alt_sym: str) -> dict:
         trap_warnings.append("CẢNH BÁO BẪY SHORT ĐÁY: RSI 1h quá bán (<30) nhưng 1m đã bật UP -> Nghi vấn bot sàn hồi quét Short.")
     if rsi_1h > 70 and tf_1m == "DOWN":
         trap_warnings.append("CẢNH BÁO BẪY LONG ĐỈNH: RSI 1h quá mua (>70) nhưng 1m đã gãy DOWN -> Nghi vấn bot sàn xả quét Long.")
-    if vol_ratio < 1.2:
-        trap_warnings.append(f"THANH KHOẢN YẾU: volume_ratio={vol_ratio:.2f} < 1.20 -> Dễ bị trượt giá hoặc kéo râu giả.")
+    if vol_ratio < 1.0:
+        trap_warnings.append(f"THANH KHOẢN YẾU: volume_ratio={vol_ratio:.2f} < 1.0 -> Dễ bị trượt giá hoặc kéo râu giả.")
     if surge_long and not std_long:
         trap_warnings.append(f"KÍCH HOẠT CHẾ ĐỘ SURGE LONG: Volume nổ {vol_ratio:.2f}x kèm 5m+15m UP, bỏ qua nhiễu pullback 1m.")
     if surge_short and not std_short:
@@ -844,8 +844,10 @@ def main() -> int:
 
         decisions.append(item)
         
+    # Chờ 3 phút (180s) để cây nến thực tế đóng cửa và dòng tiền xác nhận trước khi chốt quyết định
     wait_for_pending_candles(decisions)
-    # --- LỚP KHÓA CỨNG CUỐI CÙNG: KIỂM DUYỆT ĐIỀU KIỆN A, B, C & BRIDGE ---
+
+    # --- LỚP KHÓA CỨNG CUỐI CÙNG: KIỂM DUYỆT ĐA KHUNG & THANH KHOẢN THỰC TẾ ---
     for item in decisions:
         sym_norm = item.symbol.replace("-", "/").upper()
         alt_key = sym_norm.split("/")[0]
@@ -855,24 +857,35 @@ def main() -> int:
         vol_ratio = float(row.get("volume_ratio_confirmation", 0.0))
         tf_1m = str(row.get("tf_1m_dir") or row.get("trend_1m") or "").upper()
         tf_5m = str(row.get("tf_5m_dir") or row.get("trend_5m") or "").upper()
+        tf_15m = str(row.get("tf_15m_dir") or row.get("trend_15m") or "").upper()
+        tf_1h = str(row.get("tf_1h_dir") or row.get("trend_1h") or "").upper()
 
         block_reasons = []
-        if item.decision in {"BUY", "OVERWEIGHT"}:
-            if tf_1m != "UP" or tf_5m == "DOWN":
-                block_reasons.append(f"COND_A(1m={tf_1m},5m={tf_5m})")
-            if ob_imb < 0.15:
-                block_reasons.append(f"COND_B(ob={ob_imb:.2f}<0.15)")
-            if vol_ratio < 1.2:
-                block_reasons.append(f"COND_C(vol={vol_ratio:.2f}<1.2)")
-        elif item.decision in {"SELL", "UNDERWEIGHT"}:
-            if tf_1m != "DOWN" or tf_5m == "UP":
-                block_reasons.append(f"COND_A(1m={tf_1m},5m={tf_5m})")
-            if ob_imb > -0.15:
-                block_reasons.append(f"COND_B(ob={ob_imb:.2f}>-0.15)")
-            if vol_ratio < 1.2:
-                block_reasons.append(f"COND_C(vol={vol_ratio:.2f}<1.2)")
 
-        # Nếu vi phạm A, B, C -> Ép về HOLD ngay lập tức để không vào lệnh bừa
+        # Chốt chặn sàn thanh khoản: dưới 0.85x là thị trường ngủ đông -> cấm vào lệnh tránh bẫy thanh khoản mỏng
+        if item.decision in {"BUY", "OVERWEIGHT", "SELL", "UNDERWEIGHT"} and vol_ratio < 0.85:
+            block_reasons.append(f"THIN_LIQ(vol={vol_ratio:.2f}<0.85)")
+
+        elif item.decision in {"BUY", "OVERWEIGHT"}:
+            # Kèo bùng nổ sớm (vol >= 1.50x + 5m & 15m UP): bỏ qua nhiễu 1m, chỉ cần book không chống mạnh
+            is_surge = (vol_ratio >= 1.50 and tf_5m == "UP" and tf_15m == "UP" and ob_imb >= +0.05)
+            # Kèo theo xu hướng chuẩn (vol >= 0.95x + 15m & 1h UP + 5m không giảm + book nghiêng mua >= 0.05)
+            is_trend = (vol_ratio >= 0.95 and tf_15m == "UP" and tf_1h != "DOWN" and tf_5m != "DOWN" and ob_imb >= 0.05)
+            if not (is_surge or is_trend):
+                block_reasons.append(
+                    f"LONG_GATE(1m={tf_1m},5m={tf_5m},15m={tf_15m},1h={tf_1h},ob={ob_imb:.2f},vol={vol_ratio:.2f})"
+                )
+
+        elif item.decision in {"SELL", "UNDERWEIGHT"}:
+            is_surge = (vol_ratio >= 1.50 and tf_5m == "DOWN" and tf_15m == "DOWN" and ob_imb <= -0.05)
+            is_trend = (vol_ratio >= 0.95 and tf_15m == "DOWN" and tf_1h != "UP" and tf_5m != "UP" and ob_imb <= -0.05)
+            if not (is_surge or is_trend):
+                block_reasons.append(
+                    f"SHORT_GATE(1m={tf_1m},5m={tf_5m},15m={tf_15m},1h={tf_1h},ob={ob_imb:.2f},vol={vol_ratio:.2f})"
+                )
+
+        # Nếu vi phạm -> Ép về HOLD ngay lập tức để không vào lệnh bừa
+
         if block_reasons:
             orig_dec = item.decision
             item.decision = "HOLD"
