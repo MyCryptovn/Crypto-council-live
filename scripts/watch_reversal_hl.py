@@ -62,7 +62,9 @@ class HLWatchConfig:
 
     mild_loss_floor_pct: float = -1.8          # mở rộng vùng âm dễ thở lên -1.8% (đã bao gồm 0.62% phí)
     mild_loss_cut_align: float = -0.75         # nâng ngưỡng từ -0.45 <= -0.75 để chỉ cắt khi CẢ sổ lệnh L2 lẫn dòng tiền cùng xả cực mạnh
-    mild_loss_burst_align: float = -0.50       # nâng lệnh lớn ngược chiều + align từ -0.20 > -0.50 để tránh nhiễu 10 lệnh nhỏ 1m
+    mild_loss_burst_align: float = -0.50      # nâng lệnh lớn ngược chiều + align từ -0.20 > -0.50 để tránh nhiễu 10 lệnh nhỏ 1m
+    min_age_before_flow_cut_sec: float = 420.0  # 7 phút đầu mở lệnh: chỉ cắt nếu chạm HARD SL, không cắt non HL_FLOW_CUT
+    flow_cut_confirm_rounds: int = 6            # cần 6 vòng quét liên tiếp (~6 phút) dòng tiền xấu mới cắt ở vùng âm nhẹ
 
     
     @classmethod
@@ -337,6 +339,7 @@ def evaluate_hl_exit(
     state: Mapping[str, Any],
     flow: HLFlowSnapshot,
     config: HLWatchConfig,
+    pos_ref: dict[str, Any] | None = None,
 ) -> tuple[bool, str]:
     pnl_pct = _to_float(state.get("pnl_pct"))
     giveback_pct = max(0.0, _to_float(state.get("giveback_pct")))
@@ -348,7 +351,7 @@ def evaluate_hl_exit(
     )
     has_big_counter_burst = opposed_large_notional > 0.0
 
-    # 1. Đang có lãi tốt (>= min_pnl_giveback) và bị giật ngược + dòng tiền đè ngược rõ
+    # 1. Đang có lãi tốt (>= min_pnl_giveback) và bị giật ngược + dòng tiền đè ngược rõ -> Giữ nguyên độ nhạy chốt lời
     if (
         pnl_pct >= config.min_pnl_giveback
         and giveback_pct >= config.giveback_exit_pct
@@ -360,7 +363,7 @@ def evaluate_hl_exit(
             f"align={flow.aligned_with_side:+.2f} share={flow.taker_buy_share:.2f}",
         )
 
-    # 2. Đang có lãi lớn (>= lock_profit_pnl_pct) nhưng xuất hiện lực bơm/xả ngược chiều mạnh
+    # 2. Đang có lãi lớn (>= lock_profit_pnl_pct, như XMR +7.4% -> +6.08%) -> Giữ nguyên độ nhạy khóa lãi
     if (
         pnl_pct >= config.lock_profit_pnl_pct
         and giveback_pct >= config.lock_profit_giveback_pct
@@ -372,20 +375,51 @@ def evaluate_hl_exit(
             f"align={flow.aligned_with_side:+.2f} big={opposed_large_notional:.0f}",
         )
 
-    # 3. Đang âm nhẹ (mild_loss_floor_pct -> 0%): ưu tiên giữ qua nhịp rũ nhẹ nếu dòng tiền chưa xả mạnh
+    # 3. Đang âm nhẹ (mild_loss_floor_pct -> 0%):
+    #    - 7 phút đầu mở lệnh (age < 420s): để lệnh "thức" qua đủ 1-2 cây nến 5m, tránh cắt non lệnh mới vào
+    #    - Sau 7 phút: cần đủ 6 vòng liên tiếp (~6 phút) dòng tiền đè ngược mới cắt HL_FLOW_CUT
     if config.mild_loss_floor_pct <= pnl_pct < 0.0:
+        t0 = _to_float((pos_ref or {}).get("t0"))
+        age_sec = (time.time() - t0) if t0 > 0 else 9999.0
+
+        if age_sec < config.min_age_before_flow_cut_sec:
+            remain_min = max(1, int((config.min_age_before_flow_cut_sec - age_sec) / 60) + 1)
+            return (
+                False,
+                f"NEW_TRADE_WARMUP({remain_min}m_left) pnl={pnl_pct:+.2f}% align={flow.aligned_with_side:+.2f}",
+            )
+
+        is_severe_counter = flow.aligned_with_side <= config.mild_loss_cut_align or (
+            has_big_counter_burst and flow.aligned_with_side <= config.mild_loss_burst_align
+        )
+
+        if is_severe_counter:
+            strikes = int((pos_ref or {}).get("_flow_cut_strikes", 0)) + 1
+            if pos_ref is not None:
+                pos_ref["_flow_cut_strikes"] = strikes
+            if strikes < config.flow_cut_confirm_rounds:
+                return (
+                    False,
+                    f"FLOW_CUT_WAIT({strikes}/{config.flow_cut_confirm_rounds}) pnl={pnl_pct:+.2f}% "
+                    f"align={flow.aligned_with_side:+.2f} big={opposed_large_notional:.0f}",
+                )
+            return (
+                True,
+                f"HL_FLOW_CUT pnl={pnl_pct:+.2f}% align={flow.aligned_with_side:+.2f} "
+                f"big={opposed_large_notional:.0f} strikes={strikes}",
+            )
+
+        # Dòng tiền hồi phục -> reset bộ đếm về 0
+        if pos_ref is not None and "_flow_cut_strikes" in pos_ref:
+            pos_ref["_flow_cut_strikes"] = 0
+
         if htf_same and flow.aligned_with_side > config.mild_loss_cut_align and not has_big_counter_burst:
             tag = "MINOR_CANDLE_NOISE_HOLD" if minor_flip else "PULLBACK_HOLD"
             return False, f"{tag} align={flow.aligned_with_side:+.2f} share={flow.taker_buy_share:.2f}"
 
-        if flow.aligned_with_side <= config.mild_loss_cut_align or (
-            has_big_counter_burst and flow.aligned_with_side <= config.mild_loss_burst_align
-        ):
-            return (
-                True,
-                f"HL_FLOW_CUT pnl={pnl_pct:+.2f}% align={flow.aligned_with_side:+.2f} "
-                f"big={opposed_large_notional:.0f}",
-            )
+    else:
+        if pos_ref is not None and "_flow_cut_strikes" in pos_ref:
+            pos_ref["_flow_cut_strikes"] = 0
 
     return False, f"HOLD align={flow.aligned_with_side:+.2f} share={flow.taker_buy_share:.2f}"
 
@@ -551,6 +585,46 @@ def save_ledger_safe(path_str: str, ledger_obj: Any) -> None:
     tmp_path.write_text(json.dumps(ledger_obj, indent=2, ensure_ascii=False), encoding="utf-8")
     os.replace(tmp_path, p)
 
+    # Đồng bộ ngay các lệnh đã đóng sang trade_memory.json cho Hội đồng ghi nhớ
+    try:
+        trades = ledger_obj.get("trades") or ledger_obj.get("positions") or []
+        closed = sorted(
+            [
+                t for t in trades
+                if isinstance(t, dict)
+                and str(t.get("status") or "").lower() == "closed"
+                and normalize_side(t.get("action") or t.get("side")) in ("LONG", "SHORT")
+                and not t.get("base")
+            ],
+            key=lambda x: float(x.get("t1") or 0),
+        )
+        recent_records = []
+        for t in closed[-30:]:
+            t1 = int(_to_float(t.get("t1"), default=time.time()))
+            recent_records.append({
+                "id": t.get("id"),
+                "symbol": t.get("symbol"),
+                "pair": normalize_hl_coin(str(t.get("pair") or t.get("symbol") or "")),
+                "action": t.get("action") or t.get("side"),
+                "entry": t.get("entry"),
+                "exit": t.get("exit"),
+                "pnl_pct": round(_to_float(t.get("pnl_pct")), 3),
+                "reason": t.get("reason") or "UNKNOWN",
+                "closed_ts": t1,
+                "closed_at": time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(t1)),
+            })
+        mem_path = p.parent / "trade_memory.json"
+        mem_payload = {
+            "updated_at": time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime()),
+            "total_closed": len(closed),
+            "closed_trades": recent_records,
+        }
+        mem_tmp = mem_path.with_suffix(".tmp")
+        mem_tmp.write_text(json.dumps(mem_payload, indent=2, ensure_ascii=False), encoding="utf-8")
+        os.replace(mem_tmp, mem_path)
+    except Exception as exc:
+        print(f"  -> warn đồng bộ trade_memory.json: {exc}", flush=True)
+
 
 def _is_active_trade(pos: Any) -> bool:
     if not isinstance(pos, dict):
@@ -657,7 +731,7 @@ def run_watch_cycle(
             if reflex_reason:
                 should_exit, reason = True, f"REFLEX_{reflex_reason} pnl={cur_pnl:+.2f}%"
             else:
-                should_exit, reason = evaluate_hl_exit(state=state, flow=flow, config=config)
+                should_exit, reason = evaluate_hl_exit(state=state, flow=flow, config=config, pos_ref=pos)
         except Exception as exc:
             if reflex_reason:
                 should_exit, reason = True, f"REFLEX_{reflex_reason} pnl={cur_pnl:+.2f}%"
