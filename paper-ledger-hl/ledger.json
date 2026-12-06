@@ -3000,6 +3000,51 @@
    "scan": "02 FARTCOIN/USD direction=LONG score=59.90 long_score=59.90 short_score=40.50 mtf_score=0.5990 vol24h=$7,261,569 spread=5.013 depth10bps=$15,212",
    "cfg": "hl-v11",
    "src": "hyperliquid"
+  },
+  {
+   "id": "47707107537-WIF/USD",
+   "symbol": "WIF/USD",
+   "pair": "WIF/USD",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796594858,
+   "entry": 0.127355,
+   "btc0": 46329.5,
+   "status": "open",
+   "spread": 0.0,
+   "scan": "01 WIF/USD direction=LONG score=75.70 long_score=75.70 short_score=31.30 mtf_score=0.7570 vol24h=$841,818 spread=4.723 depth10bps=$6,792",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "47707107537-JUP/USD",
+   "symbol": "JUP/USD",
+   "pair": "JUP/USD",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796594858,
+   "entry": 0.21171,
+   "btc0": 46329.5,
+   "status": "open",
+   "spread": 0.0,
+   "scan": "02 JUP/USD direction=LONG score=66.59 long_score=66.59 short_score=40.41 mtf_score=0.6659 vol24h=$2,550,209 spread=6.602 depth10bps=$26,083",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "47707107537-FARTCOIN/USD",
+   "symbol": "FARTCOIN/USD",
+   "pair": "FARTCOIN/USD",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796594858,
+   "entry": 0.060344999999999996,
+   "btc0": 46329.5,
+   "status": "open",
+   "spread": 0.0,
+   "scan": "03 FARTCOIN/USD direction=LONG score=61.90 long_score=61.90 short_score=38.47 mtf_score=0.6190 vol24h=$6,406,462 spread=1.669 depth10bps=$8,618",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
   }
  ]
 }
