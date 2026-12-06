@@ -100,7 +100,7 @@ def hyper_candles(coin: str, interval: str = "1h", count: int = 200):
     return [
         {"time": r["t"], "open": float(r["o"]), "high": float(r["h"]),
          "low": float(r["l"]), "close": float(r["c"]), "volume": float(r["v"])}
-        for r in rows
+        for r in rows]
 
 
 def hyper_live_price(symbol: str) -> float:
@@ -112,7 +112,7 @@ def hyper_live_price(symbol: str) -> float:
         if px > 0:
             return px
     return 0.0
-    ]
+
 SCAN_INFO = {} 
 MAX_LLM_CANDIDATES = int(os.getenv("MAX_LLM_CANDIDATES", "5"))
 REQUIRE_DIRECTION = os.getenv("REQUIRE_DIRECTION", "1") == "1"
