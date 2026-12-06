@@ -177,6 +177,7 @@ def atomic_json_write(path: Path, payload: Any) -> None:
 
 SNAPSHOT_FILE = OUT_DIR / "scanner_snapshots.jsonl"
 
+
 def append_scanner_snapshots(rows: list[dict], path: Path = SNAPSHOT_FILE, now: float | None = None) -> int:
     """Ghi một dòng JSON cho mỗi coin đã phân tích sâu (kể cả coin không được chọn)."""
     now = now or time.time()
@@ -211,6 +212,53 @@ def append_scanner_snapshots(rows: list[dict], path: Path = SNAPSHOT_FILE, now: 
     return count
 
 
+def load_recent_snapshot_momentum(
+    path: Path = SNAPSHOT_FILE,
+    now: float | None = None,
+    window_seconds: int = 3600,
+) -> dict[str, dict]:
+    """Đọc lịch sử quét 15-60 phút gần nhất để phát hiện coin đang tích lũy sóng liên tục."""
+    now = now or time.time()
+    if not path.exists():
+        return {}
+
+    history_by_sym: dict[str, list[dict]] = {}
+    try:
+        # Chỉ đọc 500 dòng cuối để giữ tốc độ siêu nhanh
+        lines = path.read_text(encoding="utf-8").splitlines()[-500:]
+        for line in lines:
+            if not line.strip():
+                continue
+            rec = json.loads(line)
+            ts = safe_float(rec.get("ts"))
+            if now - ts > window_seconds:
+                continue
+            sym = str(rec.get("symbol") or "").upper()
+            if sym:
+                history_by_sym.setdefault(sym, []).append(rec)
+    except (OSError, ValueError):
+        return {}
+
+    momentum_map: dict[str, dict] = {}
+    for sym, recs in history_by_sym.items():
+        if len(recs) < 2:
+            continue
+        recs.sort(key=lambda r: safe_float(r.get("ts")))
+        first, last = recs[0], recs[-1]
+        old_oi = safe_float(first.get("oi"))
+        new_oi = safe_float(last.get("oi"))
+        oi_drift = (new_oi / old_oi - 1.0) if old_oi > 0 and new_oi > 0 else 0.0
+        long_drift = safe_float(last.get("long_score")) - safe_float(first.get("long_score"))
+        short_drift = safe_float(last.get("short_score")) - safe_float(first.get("short_score"))
+        momentum_map[sym] = {
+            "samples": len(recs),
+            "oi_drift_pct": round(oi_drift * 100, 3),
+            "long_score_drift": round(long_drift, 2),
+            "short_score_drift": round(short_drift, 2),
+        }
+    return momentum_map
+
+
 def load_oi_state() -> dict:
     try:
         data = json.loads(OI_STATE_FILE.read_text(encoding="utf-8"))
@@ -233,8 +281,7 @@ def calculate_oi_change(
 ) -> float | None:
     """
     Compare current OI with a previous timestamped observation.
-
-    OI change is not invented when history is unavailable.
+    Cho phép tối đa 6 giờ (21600s) để không bị mất dữ liệu nếu chạy lệch nhịp.
     """
     coin = market["coin"]
     current = safe_float(market.get("open_interest"))
@@ -251,11 +298,12 @@ def calculate_oi_change(
     old_time = safe_float(previous.get("timestamp"))
 
     age = now - old_time
+    max_age = max(OI_MAX_AGE_SECONDS, 21600)
 
     if old_value <= 0:
         return None
 
-    if age < 60 or age > OI_MAX_AGE_SECONDS:
+    if age < 60 or age > max_age:
         return None
 
     return current / old_value - 1.0
