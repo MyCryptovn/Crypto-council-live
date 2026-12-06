@@ -260,7 +260,7 @@ def record():
         tid = f"{run}-{sym}"
         if tid in known:
             continue
-        led["trades"].append({"id": tid, "symbol": sym, "pair": coin, "action": act, "raw": raw,
+        led["trades"].append({"id": tid, "symbol": sym, "pair": sym, "action": act, "raw": raw,
                               "t0": now(), "entry": entry, "btc0": btc0, "status": "open",
                               "spread": sp, "scan": scans.get(sym, ""),
                               "cfg": os.getenv("CONFIG_TAG", "v1"), "src": "hyperliquid"})
