@@ -245,8 +245,6 @@ def record():
     led = load()
     known = {t["id"] for t in led["trades"]}
     run = os.getenv("GITHUB_RUN_ID", str(now()))
-    btc0 = price("BTC")
-        run = os.getenv("GITHUB_RUN_ID", str(now()))
     try:
         btc0 = price("BTC")
     except Exception as e:
