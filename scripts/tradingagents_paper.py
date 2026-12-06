@@ -93,7 +93,7 @@ def hyper_post(body: dict):
 
 
 def hyper_candles(coin: str, interval: str = "1h", count: int = 200):
-    ms = {"5m": 300000, "15m": 900000, "1h": 3600000, "4h": 14400000, "1d": 86400000}[interval]
+    ms = {"1m": 60000, "5m": 300000, "15m": 900000, "1h": 3600000, "4h": 14400000, "1d": 86400000}[interval]
     end = int(time.time() * 1000)
     start = end - count * ms
     rows = hyper_post({"type": "candleSnapshot", "req": {"coin": coin, "interval": interval, "startTime": start, "endTime": end}})
@@ -911,12 +911,45 @@ def main() -> int:
     decisions: list[Decision] = []
     successes = 0
 
-        # Lấy giá trực tiếp thời gian thực từ Hyperliquid (chỉ dùng scanner làm dự phòng)
-        scan_row = SCAN_ROWS.get(symbol) or SCAN_ROWS.get(symbol.replace("-", "/"))
+    for idx, symbol in enumerate(pool):
+        if successes >= MAX_LLM_CANDIDATES:
+            break
+        rank = len(decisions) + 1
+        ticker = to_crypto_ticker(symbol)
+        item = Decision(rank, symbol, ticker, "REVIEW", datetime.now(timezone.utc).isoformat())
+
+        # 1. Kéo giá & dữ liệu nến/sổ lệnh LIVE trực tiếp từ Hyperliquid ngay tại giây phân tích (không dùng ảnh trễ của scanner)
+        scan_row = SCAN_ROWS.get(symbol) or SCAN_ROWS.get(symbol.replace("-", "/")) or {}
         try:
-            mark_px = hyper_live_price(symbol) or float(scan_row.get("mark_price") or 0.0)
+            live_px = hyper_live_price(symbol)
+            if live_px > 0 and isinstance(scan_row, dict):
+                scan_row["mark_price"] = live_px
+                # Cập nhật lại nến 1m & 5m mới nhất trực tiếp từ Hyperliquid
+                coin = hl_coin_from_symbol(symbol)
+                c1m = hyper_candles(coin, "1m", 15)
+                c5m = hyper_candles(coin, "5m", 15)
+                if len(c1m) >= 5 and len(c5m) >= 3:
+                    feats = scan_row.setdefault("features", {}).setdefault("timeframes", {})
+                    feats["1m"] = {**(feats.get("1m") or {}), "trend": 1 if c1m[-1]["close"] > c1m[-3]["close"] else -1}
+                    feats["5m"] = {**(feats.get("5m") or {}), "trend": 1 if c5m[-1]["close"] > c5m[-3]["close"] else -1}
+                    vols = [x["volume"] for x in c5m[:-1][-6:]]
+                    avg_v = (sum(vols) / len(vols)) if vols else 0.0
+                    if avg_v > 0:
+                        live_vr = round(c5m[-1]["volume"] / avg_v, 4)
+                        scan_row.setdefault("scores", {})["volume_ratio_confirmation"] = live_vr
+            mark_px = live_px or float(scan_row.get("mark_price") or 0.0)
         except Exception:
             mark_px = float(scan_row.get("mark_price") or 0.0)
+
+        conf = 0.0
+        try:
+            item.decision, conf = run_with_retry(ticker, trade_date)
+            successes += 1
+            print(f"{rank:02d} {symbol:12} -> {item.decision} (conf={conf:.2f}, live_px={mark_px:.6g})")
+        except Exception as exc:
+            item.error = f"{type(exc).__name__}: {exc}"
+            item.outcome_status = "ERROR"
+            print(f"{rank:02d} {symbol:12} -> ERROR -> {item.error}")
 
         # Xác nhận thực tế 3 phút (3 nến 1m) trước khi duyệt lệnh BUY/SELL
         if item.decision in {"BUY", "OVERWEIGHT", "SELL", "UNDERWEIGHT"}:
