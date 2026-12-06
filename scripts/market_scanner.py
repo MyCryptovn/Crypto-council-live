@@ -63,14 +63,14 @@ MIN_DEPTH_10BPS_USD = float(
 
 # Ngưỡng riêng cho MID_ALT và MEME (sổ lệnh mỏng hơn coin top nhưng vẫn đủ thanh khoản khớp)
 ALT_MAX_SPREAD_BPS = float(
-    os.getenv("SCANNER_ALT_MAX_SPREAD_BPS", "32")
+    os.getenv("SCANNER_ALT_MAX_SPREAD_BPS", "38")
 )
 ALT_MIN_DEPTH_10BPS_USD = float(
-    os.getenv("SCANNER_ALT_MIN_DEPTH_10BPS_USD", "8000")
+    os.getenv("SCANNER_ALT_MIN_DEPTH_10BPS_USD", "5000")
 )
 
 MIN_QUALITY_SCORE = float(
-    os.getenv("SCANNER_MIN_QUALITY_SCORE", "32")
+    os.getenv("SCANNER_MIN_QUALITY_SCORE", "26")
 )
 
 MIN_DIRECTION_SCORE = float(
@@ -375,10 +375,6 @@ def _calc_surge_bonus(row: dict) -> float:
     t5m = safe_float((tf.get("5m") or {}).get("trend"))
 
     # Lấy thẳng 2 chỉ số chuẩn đã được score_market tính sẵn trong dict scores
-    ob_imb = safe_float(scores.get("orderbook_imbalance"))
-    vol_ratio = safe_float(scores.get("volume_ratio_confirmation"))
-    one_min_label = str(scores.get("one_minute_label") or "TRUNG_TINH")
-
     vol_ratio = safe_float(
         feats.get("volume_ratio_confirmation")
         or row.get("volume_ratio_confirmation")
@@ -418,7 +414,7 @@ def _calc_surge_bonus(row: dict) -> float:
 
 
 BLOCKED_SCAN_COINS = {"KPEPE"}
-MIN_SCAN_VOL_RATIO = 0.85  # Chặn ngay tại Scanner các mã thanh khoản ngủ đông (< 0.85x)
+MIN_SCAN_VOL_RATIO => 0.85  # Chặn ngay tại Scanner các mã thanh khoản ngủ đông (< 0.85x)
 
 
 def _extract_row_vol_ratio(row: dict) -> float:
