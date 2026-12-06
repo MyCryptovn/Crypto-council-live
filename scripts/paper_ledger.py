@@ -243,14 +243,11 @@ def record():
     decisions = extract(data)
     scans = {d.get("symbol"): d.get("scan", "") for d in data if isinstance(d, dict)}
     spreads = {d.get("symbol"): float(d.get("spread") or 0.0) for d in data if isinstance(d, dict)}
+    entry_map = {d.get("symbol"): float(d.get("entry_price") or 0.0) for d in data if isinstance(d, dict)}
     led = load()
     known = {t["id"] for t in led["trades"]}
     run = os.getenv("GITHUB_RUN_ID", str(now()))
-    try:
-        btc0 = price("BTC")
-    except Exception as e:
-        print("Warn không lấy được giá BTC benchmark:", e)
-        btc0 = 0.0
+    btc0 = price("BTC")
 
     for sym, act, raw in decisions:
         if raw == "REVIEW" or council_exit(led, sym, act):
@@ -262,13 +259,9 @@ def record():
         if tid in known:
             continue
         coin = sym.split("/")[0].split("-")[0]
-        try:
-            entry = price(coin)
-        except Exception as e:
-            print(f"Warn không lấy được giá {sym}:", e)
-            continue
+        entry = entry_map.get(sym) or price(coin)
         if not entry or entry <= 0:
-            continue
+            raise RuntimeError(f"CRITICAL: Không lấy được giá hợp lệ cho {sym}")
         sp = spreads.get(sym, 0.0)
         led["trades"].append({"id": tid, "symbol": sym, "pair": sym, "action": act, "raw": raw,
                               "t0": now(), "entry": entry, "btc0": btc0, "status": "open",
