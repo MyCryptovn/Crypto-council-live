@@ -2955,6 +2955,21 @@
    "scan": "01 KAS/USD direction=LONG score=71.28 long_score=71.28 short_score=28.72 mtf_score=0.7128 vol24h=$700,911 spread=11.878 depth10bps=$12,759",
    "cfg": "hl-v11",
    "src": "hyperliquid"
+  },
+  {
+   "id": "47676073945-PUMP/USD",
+   "symbol": "PUMP/USD",
+   "pair": "PUMP/USD",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796576462,
+   "entry": 0.0023375,
+   "btc0": 46629.5,
+   "status": "open",
+   "spread": 0.0,
+   "scan": "01 PUMP/USD direction=LONG score=72.63 long_score=72.63 short_score=28.93 mtf_score=0.7263 vol24h=$14,288,533 spread=4.271 depth10bps=$36,813",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
   }
  ]
 }
