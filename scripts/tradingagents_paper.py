@@ -541,12 +541,15 @@ def _build_rich_council_context(ticker: str, alt_sym: str) -> dict:
         except Exception:
             pass
 
-    # --- BỔ SUNG: BỘ LỌC NHẬN DIỆN BẪY SÀN, ĐIỀU KIỆN A, B, C & TRÍ NHỚ LỆNH ---
+    # --- BỔ SUNG: BỘ LỌC NHẬN DIỆN BẪY SÀN, ĐIỀU KIỆN THEO DIỄN BIẾN Ở SÀN & TRÍ NHỚ LỆNH ---
     ob_imb = float(row.get("orderbook_imbalance", 0.0))
     vol_ratio = float(row.get("volume_ratio_confirmation", 0.0))
     tf_1m = str(row.get("tf_1m_dir") or row.get("trend_1m") or "UNKNOWN").upper()
+    rsi_1m = float(row.get("rsi_1m", 20.0))
     tf_5m = str(row.get("tf_5m_dir") or row.get("trend_5m") or "UNKNOWN").upper()
     tf_15m = str(row.get("tf_15m_dir") or row.get("trend_15m") or "UNKNOWN").upper()
+    rsi_15m = float(row.get("rsi_15m", 30.0))
+    tf_1h = str(row.get("tf_1h_dir") or row.get("trend_1h") or "UNKNOWN").upper()
     rsi_1h = float(row.get("rsi_1h", 50.0))
     symbol_clean = str(row.get("symbol") or row.get("coin") or "").upper().replace("/USD", "")
 
@@ -569,9 +572,9 @@ def _build_rich_council_context(ticker: str, alt_sym: str) -> dict:
                 t_ts = float(t.get("closed_ts") or 0.0)
                 if t_sym == symbol_clean and t_pnl < 0 and (now_ts - t_ts) < 7200:
                     mins_left = int((7200 - (now_ts - t_ts)) / 60)
-                    memory_block_reason = f"COOLDOWN_2H: {symbol_clean} vừa cắt lỗ ({t_pnl:.2f}%), khóa thêm {mins_left} phút."
-            if daily_pnl_pct <= -3.0:
-                memory_block_reason = f"DAILY_LOSS_HALT: Lỗ trong ngày đã chạm {daily_pnl_pct:.2f}% <= -3.0%."
+                    memory_block_reason = f"COOLDOWN_4H: {symbol_clean} vừa cắt lỗ ({t_pnl:.2f}%), khóa thêm {mins_left} phút."
+            if daily_pnl_pct <= -10.0:
+                memory_block_reason = f"DAILY_LOSS_HALT: Lỗ trong ngày đã chạm {daily_pnl_pct:.2f}% <= -10.0%."
     except Exception:
         pass
 
@@ -583,8 +586,9 @@ def _build_rich_council_context(ticker: str, alt_sym: str) -> dict:
     surge_long = (vol_ratio >= 1.50 and tf_5m == "UP" and tf_15m == "UP" and ob_imb >= 0.05 and rsi_1h <= 72.0)
     surge_short = (vol_ratio >= 1.50 and tf_5m == "DOWN" and tf_15m == "DOWN" and ob_imb <= -0.05 and rsi_1h >= 28.0)
 
-    long_ok = (std_long or surge_long) and (memory_block_reason is None)
-    short_ok = (std_short or surge_short) and (memory_block_reason is None)
+    #chỉ chặn thanh khoản chết (<0.85) và đánh ngược xu hướng lớn 15m+1h
+    long_ok = (vol_ratio >= 0.85 and tf_15m == "UP" and tf_1h != "DOWN" and ob_imb >= -0.05)
+    short_ok = (vol_ratio >= 0.85 and tf_15m == "DOWN" and tf_1h != "UP" and ob_imb <= 0.05)
 
     trap_warnings = []
     if memory_block_reason:
@@ -604,6 +608,7 @@ def _build_rich_council_context(ticker: str, alt_sym: str) -> dict:
         "tf_1m": tf_1m,
         "tf_5m": tf_5m,
         "tf_15m": tf_15m,
+        "tf_1h": tf_1h,
         "orderbook_imbalance": round(ob_imb, 4),
         "volume_ratio_confirmation": round(vol_ratio, 4),
         "rsi_1h": round(rsi_1h, 2),
@@ -846,54 +851,6 @@ def main() -> int:
         
     # Chờ 3 phút (180s) để cây nến thực tế đóng cửa và dòng tiền xác nhận trước khi chốt quyết định
     wait_for_pending_candles(decisions)
-
-    # --- LỚP KHÓA CỨNG CUỐI CÙNG: KIỂM DUYỆT ĐA KHUNG & THANH KHOẢN THỰC TẾ ---
-    for item in decisions:
-        sym_norm = item.symbol.replace("-", "/").upper()
-        alt_key = sym_norm.split("/")[0]
-        row = SCAN_ROWS.get(alt_key) or SCAN_ROWS.get(sym_norm) or {}
-
-        ob_imb = float(row.get("orderbook_imbalance", 0.0))
-        vol_ratio = float(row.get("volume_ratio_confirmation", 0.0))
-        tf_1m = str(row.get("tf_1m_dir") or row.get("trend_1m") or "").upper()
-        tf_5m = str(row.get("tf_5m_dir") or row.get("trend_5m") or "").upper()
-        tf_15m = str(row.get("tf_15m_dir") or row.get("trend_15m") or "").upper()
-        tf_1h = str(row.get("tf_1h_dir") or row.get("trend_1h") or "").upper()
-
-        block_reasons = []
-
-        # Chốt chặn sàn thanh khoản: dưới 0.85x là thị trường ngủ đông -> cấm vào lệnh tránh bẫy thanh khoản mỏng
-        if item.decision in {"BUY", "OVERWEIGHT", "SELL", "UNDERWEIGHT"} and vol_ratio < 0.85:
-            block_reasons.append(f"THIN_LIQ(vol={vol_ratio:.2f}<0.85)")
-
-        elif item.decision in {"BUY", "OVERWEIGHT"}:
-            # Kèo bùng nổ sớm (vol >= 1.50x + 5m & 15m UP): bỏ qua nhiễu 1m, chỉ cần book không chống mạnh
-            is_surge = (vol_ratio >= 1.50 and tf_5m == "UP" and tf_15m == "UP" and ob_imb >= +0.05)
-            # Kèo theo xu hướng chuẩn (vol >= 0.95x + 15m & 1h UP + 5m không giảm + book nghiêng mua >= 0.05)
-            is_trend = (vol_ratio >= 0.95 and tf_15m == "UP" and tf_1h != "DOWN" and tf_5m != "DOWN" and ob_imb >= 0.05)
-            if not (is_surge or is_trend):
-                block_reasons.append(
-                    f"LONG_GATE(1m={tf_1m},5m={tf_5m},15m={tf_15m},1h={tf_1h},ob={ob_imb:.2f},vol={vol_ratio:.2f})"
-                )
-
-        elif item.decision in {"SELL", "UNDERWEIGHT"}:
-            is_surge = (vol_ratio >= 1.50 and tf_5m == "DOWN" and tf_15m == "DOWN" and ob_imb <= -0.05)
-            is_trend = (vol_ratio >= 0.95 and tf_15m == "DOWN" and tf_1h != "UP" and tf_5m != "UP" and ob_imb <= -0.05)
-            if not (is_surge or is_trend):
-                block_reasons.append(
-                    f"SHORT_GATE(1m={tf_1m},5m={tf_5m},15m={tf_15m},1h={tf_1h},ob={ob_imb:.2f},vol={vol_ratio:.2f})"
-                )
-
-        # Nếu vi phạm -> Ép về HOLD ngay lập tức để không vào lệnh bừa
-
-        if block_reasons:
-            orig_dec = item.decision
-            item.decision = "HOLD"
-            item.return_pct = None
-            item.status = "BLOCKED_BY_ABC_GATE"
-            gate_note = f"[AUTO-HOLD từ {orig_dec} do vi phạm: {', '.join(block_reasons)}] "
-            item.reason = gate_note + (item.reason or "")
-            print(f"GATE BLOCKED {item.symbol}: {orig_dec} -> HOLD ({', '.join(block_reasons)})")
 
     payload = [asdict(item) for item in decisions]
     for p in payload:
