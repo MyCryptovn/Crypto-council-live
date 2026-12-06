@@ -111,24 +111,25 @@ SHORT_NOTE = (
     "TRADING HORIZON: short-term perp, max hold about 24 hours, hard stop about 3 percent. "
     "No fixed take-profit required; exit on reversal or horizon. "
     "BUY = LONG, SELL = SHORT, HOLD = no new position. "
-    "Prioritize capital preservation: only act when 1m, 5m, 15m and orderbook flow strictly align; "
-    "when in doubt or facing counter-trend bounce, choose HOLD."
+    "Prioritize capital preservation: act on standard alignment (1m/5m + L2 + volume >= 1.2x) "
+    "or confirmed high-volume structural surge (volume >= 2.0x with 5m/15m aligned and shallow 1m pullback); "
+    "when liquidity is thin or trend is unclear, choose HOLD."
 )
 SHORT_RULES = (
-    "LUẬT BẮT BUỘC CỦA HỘI ĐỒNG (CHỐNG ĐUỔI SÓNG & BÁN ĐÁY/MUA ĐỈNH):\n"
-    "Chỉ được phép ra quyết định BUY/LONG hoặc SELL/SHORT khi ĐỒNG THỜI thỏa mãn cả 3 điều kiện thực tế tại thời điểm quét; "
-    "nếu vi phạm BẤT KỲ điều kiện nào, BẮT BUỘC trả về HOLD:\n"
-    "1. Điều kiện A (Nến ngắn hạn chưa quay đầu): "
-    "Với SHORT, khung 1m và 5m phải cùng chiều giảm (1m = DOWN, 5m <= 0); hễ 1m đã quay đầu tăng (UP) là CẤM vào lệnh (HOLD). "
-    "Với LONG, khung 1m và 5m phải cùng chiều tăng (1m = UP, 5m >= 0); hễ 1m đã quay đầu giảm (DOWN) là CẤM vào lệnh (HOLD).\n"
-    "2. Điều kiện B (Dòng tiền sổ lệnh L2 ủng hộ thực tế): "
-    "Với SHORT, orderbook_imbalance <= -0.15. Với LONG, orderbook_imbalance >= +0.15.\n"
-    "3. Điều kiện C (Khối lượng xác nhận phá vỡ): "
-    "volume_ratio_confirmation >= 1.20 (có dòng tiền thật đẩy giá, loại bỏ nhiễu thanh khoản mỏng).\n"
-    "4. Vùng cực trị RSI (RSI 1h < 30 cho SHORT hoặc > 70 cho LONG): "
-    "Chỉ được phép vào tiếp sóng (như kịch bản phá đáy/đỉnh tiếp diễn) nếu cả 3 điều kiện A, B, C trên đều đạt chuẩn tuyệt đối; "
-    "nếu 1m đã chững lại hoặc bật hồi ngược thì bắt buộc HOLD chờ nhịp hồi kết thúc."
+    "LUẬT BẮT BUỘC CỦA HỘI ĐỒNG (CHỐNG BẪY THANH KHOẢN MỎNG & BẮT SÓNG BÙNG NỔ):\n"
+    "Chỉ được phép ra quyết định BUY/LONG hoặc SELL/SHORT khi `allow_long_abc=True` (cho LONG) hoặc `allow_short_abc=True` (cho SHORT) "
+    "và không vi phạm giới hạn rủi ro; nếu cả hai đều False, BẮT BUỘC trả về HOLD:\n"
+    "1. Điều kiện A (Cấu trúc nến ngắn hạn):\n"
+    "   - Chế độ Chuẩn: LONG cần 1m = UP và 5m >= 0; SHORT cần 1m = DOWN và 5m <= 0.\n"
+    "   - Chế độ Bùng Nổ Volume (volume_ratio >= 2.0): Cho phép 1m chỉnh/hồi nhẹ (pullback) nếu 5m và 15m đang đồng thuận xu hướng chính.\n"
+    "2. Điều kiện B (Dòng tiền sổ lệnh L2):\n"
+    "   - Chế độ Chuẩn: LONG cần orderbook_imbalance >= +0.15; SHORT cần orderbook_imbalance <= -0.15.\n"
+    "   - Chế độ Bùng Nổ Volume (volume_ratio >= 2.0): Cho phép sổ lệnh cân bằng nhẹ (LONG >= -0.05, SHORT <= +0.05).\n"
+    "3. Điều kiện C (Khối lượng xác nhận): volume_ratio_confirmation >= 1.20 (cấm vào kèo volume yếu < 1.20).\n"
+    "4. Vùng cực trị RSI (RSI 1h < 30 cho SHORT hoặc > 70 cho LONG): Chỉ vào tiếp sóng nếu đạt chuẩn tuyệt đối và không có dấu hiệu đảo chiều gãy cấu trúc.\n"
+    "5. Bộ nhớ & Kỷ luật vốn: Tuyệt đối tuân thủ trạng thái Cooldown 2h (cấm vào lại mã vừa cắt lỗ) và trần lỗ ngày 3%."
 )
+
 
 def run_scanner() -> list[str]:
     print(">>> STARTING SCANNER...")
@@ -540,31 +541,73 @@ def _build_rich_council_context(ticker: str, alt_sym: str) -> dict:
         except Exception:
             pass
 
-    # --- BỔ SUNG: BỘ LỌC NHẬN DIỆN BẪY SÀN & ĐIỀU KIỆN A, B, C ---
+    # --- BỔ SUNG: BỘ LỌC NHẬN DIỆN BẪY SÀN, ĐIỀU KIỆN A, B, C & TRÍ NHỚ LỆNH ---
     ob_imb = float(row.get("orderbook_imbalance", 0.0))
     vol_ratio = float(row.get("volume_ratio_confirmation", 0.0))
     tf_1m = str(row.get("tf_1m_dir") or row.get("trend_1m") or "UNKNOWN").upper()
     tf_5m = str(row.get("tf_5m_dir") or row.get("trend_5m") or "UNKNOWN").upper()
+    tf_15m = str(row.get("tf_15m_dir") or row.get("trend_15m") or "UNKNOWN").upper()
     rsi_1h = float(row.get("rsi_1h", 50.0))
+    symbol_clean = str(row.get("symbol") or row.get("coin") or "").upper().replace("/USD", "")
 
-    # Kiểm tra điều kiện cho phe LONG và SHORT
-    long_ok = (tf_1m == "UP" and tf_5m != "DOWN" and ob_imb >= 0.15 and vol_ratio >= 1.2)
-    short_ok = (tf_1m == "DOWN" and tf_5m != "UP" and ob_imb <= -0.15 and vol_ratio >= 1.2)
+    # Kiểm tra trí nhớ giao dịch (Cooldown 2h sau cắt lỗ & trần lỗ ngày 3%)
+    memory_block_reason = None
+    daily_pnl_pct = 0.0
+    try:
+        mem_path = Path("paper-ledger-hl/trade_memory.json")
+        if mem_path.exists():
+            mem_data = json.loads(mem_path.read_text(encoding="utf-8"))
+            now_ts = time.time()
+            today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+            recent_trades = mem_data.get("closed_trades") or []
+            for t in recent_trades:
+                t_pnl = float(t.get("pnl_pct") or 0.0)
+                t_date = str(t.get("closed_at") or "")[:10]
+                if t_date == today_str:
+                    daily_pnl_pct += t_pnl
+                t_sym = str(t.get("symbol") or "").upper().replace("/USD", "")
+                t_ts = float(t.get("closed_ts") or 0.0)
+                if t_sym == symbol_clean and t_pnl < 0 and (now_ts - t_ts) < 7200:
+                    mins_left = int((7200 - (now_ts - t_ts)) / 60)
+                    memory_block_reason = f"COOLDOWN_2H: {symbol_clean} vừa cắt lỗ ({t_pnl:.2f}%), khóa thêm {mins_left} phút."
+            if daily_pnl_pct <= -3.0:
+                memory_block_reason = f"DAILY_LOSS_HALT: Lỗ trong ngày đã chạm {daily_pnl_pct:.2f}% <= -3.0%."
+    except Exception:
+        pass
+
+    # 1. Chế độ Chuẩn (Standard Alignment: 1m & 5m đồng pha ngay lập tức)
+    std_long = (tf_1m == "UP" and tf_5m != "DOWN" and ob_imb >= 0.15 and vol_ratio >= 1.2)
+    std_short = (tf_1m == "DOWN" and tf_5m != "UP" and ob_imb <= -0.15 and vol_ratio >= 1.2)
+
+    # 2. Chế độ Bùng Nổ Sớm (Early Surge >= 1.60x: bắt chân sóng khi 5m+15m đồng thuận, cho phép 1m chỉnh nhẹ)
+    surge_long = (vol_ratio >= 1.60 and tf_5m == "UP" and tf_15m == "UP" and ob_imb >= 0.05 and rsi_1h <= 72.0)
+    surge_short = (vol_ratio >= 1.60 and tf_5m == "DOWN" and tf_15m == "DOWN" and ob_imb <= -0.05 and rsi_1h >= 28.0)
+
+    long_ok = (std_long or surge_long) and (memory_block_reason is None)
+    short_ok = (std_short or surge_short) and (memory_block_reason is None)
 
     trap_warnings = []
+    if memory_block_reason:
+        trap_warnings.append(memory_block_reason)
     if rsi_1h < 30 and tf_1m == "UP":
         trap_warnings.append("CẢNH BÁO BẪY SHORT ĐÁY: RSI 1h quá bán (<30) nhưng 1m đã bật UP -> Nghi vấn bot sàn hồi quét Short.")
     if rsi_1h > 70 and tf_1m == "DOWN":
         trap_warnings.append("CẢNH BÁO BẪY LONG ĐỈNH: RSI 1h quá mua (>70) nhưng 1m đã gãy DOWN -> Nghi vấn bot sàn xả quét Long.")
     if vol_ratio < 1.2:
         trap_warnings.append(f"THANH KHOẢN YẾU: volume_ratio={vol_ratio:.2f} < 1.20 -> Dễ bị trượt giá hoặc kéo râu giả.")
+    if surge_long and not std_long:
+        trap_warnings.append(f"KÍCH HOẠT CHẾ ĐỘ SURGE LONG: Volume nổ {vol_ratio:.2f}x kèm 5m+15m UP, bỏ qua nhiễu pullback 1m.")
+    if surge_short and not std_short:
+        trap_warnings.append(f"KÍCH HOẠT CHẾ ĐỘ SURGE SHORT: Volume nổ {vol_ratio:.2f}x kèm 5m+15m DOWN, bỏ qua nhiễu hồi 1m.")
 
     context["anti_trap_gate"] = {
         "tf_1m": tf_1m,
         "tf_5m": tf_5m,
+        "tf_15m": tf_15m,
         "orderbook_imbalance": round(ob_imb, 4),
         "volume_ratio_confirmation": round(vol_ratio, 4),
         "rsi_1h": round(rsi_1h, 2),
+        "daily_pnl_pct": round(daily_pnl_pct, 2),
         "allow_long_abc": long_ok,
         "allow_short_abc": short_ok,
         "warnings": trap_warnings or ["KHÔNG CÓ BẪY RÕ RÀNG"],
