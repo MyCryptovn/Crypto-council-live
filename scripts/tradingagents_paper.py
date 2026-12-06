@@ -101,6 +101,17 @@ def hyper_candles(coin: str, interval: str = "1h", count: int = 200):
         {"time": r["t"], "open": float(r["o"]), "high": float(r["h"]),
          "low": float(r["l"]), "close": float(r["c"]), "volume": float(r["v"])}
         for r in rows
+
+
+def hyper_live_price(symbol: str) -> float:
+    """Lấy giá trực tiếp (mid price) thời gian thực từ Hyperliquid API."""
+    coin = hl_coin_from_symbol(symbol)
+    mids = hyper_post({"type": "allMids"})
+    if isinstance(mids, dict) and mids.get(coin) is not None:
+        px = float(mids[coin])
+        if px > 0:
+            return px
+    return 0.0
     ]
 SCAN_INFO = {} 
 MAX_LLM_CANDIDATES = int(os.getenv("MAX_LLM_CANDIDATES", "5"))
@@ -484,26 +495,116 @@ def evaluate_decision(
     return entry_time, entry_price, outcome_time, outcome_price, "MEASURED", signed_return
 
 
-def wait_for_pending_candles(decisions: list[Decision]) -> None:
-    """Wait briefly so the first post-decision candle can close when practical."""
-    executable = [d for d in decisions if d.decision in {"BUY", "OVERWEIGHT", "SELL", "UNDERWEIGHT"}]
-    if not executable:
-        return
-    now = time.time()
-    waits = []
-    for d in executable:
+def _sync_trade_memory() -> dict:
+    """Đồng bộ các lệnh đã đóng từ ledger.json sang trade_memory.json để giữ trí nhớ Cooldown & trần lỗ ngày."""
+    mem_path = Path("paper-ledger-hl/trade_memory.json")
+    ledger_path = Path(os.getenv("LEDGER_FILE") or "paper-ledger-hl/ledger.json")
+    mem_data: dict = {"closed_trades": [], "updated_at": datetime.now(timezone.utc).isoformat()}
+    if mem_path.exists():
         try:
-            ts = datetime.fromisoformat(d.analyzed_at).timestamp()
+            loaded = json.loads(mem_path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                mem_data.update(loaded)
         except Exception:
-            continue
-        next_open = math.floor(ts / INTERVAL_SECONDS) * INTERVAL_SECONDS + INTERVAL_SECONDS
-        waits.append(max(0.0, next_open + INTERVAL_SECONDS - now))
-    if not waits:
-        return
-    wait_seconds = min(max(waits), 120.0)
-    if wait_seconds > 0:
-        print(f"WAITING FOR NEXT COMPLETED {INTERVAL_MINUTES}M CANDLE: {wait_seconds:.0f}s")
-        time.sleep(wait_seconds)
+            pass
+
+    if ledger_path.exists():
+        try:
+            led = json.loads(ledger_path.read_text(encoding="utf-8"))
+            trades = led.get("trades") if isinstance(led, dict) else []
+            known_ids = {str(t.get("id")) for t in mem_data.get("closed_trades", []) if isinstance(t, dict)}
+            changed = False
+            for t in (trades or []):
+                if not isinstance(t, dict) or str(t.get("status", "")).lower() != "closed":
+                    continue
+                tid = str(t.get("id") or f"{t.get('symbol')}-{t.get('t0')}")
+                if tid in known_ids:
+                    continue
+                t1 = float(t.get("t1") or time.time())
+                mem_data["closed_trades"].append({
+                    "id": tid,
+                    "symbol": str(t.get("symbol") or ""),
+                    "action": str(t.get("action") or ""),
+                    "pnl_pct": float(t.get("pnl_pct") or 0.0),
+                    "reason": str(t.get("reason") or ""),
+                    "closed_ts": t1,
+                    "closed_at": datetime.fromtimestamp(t1, tz=timezone.utc).isoformat(),
+                })
+                known_ids.add(tid)
+                changed = True
+            if changed or not mem_path.exists():
+                mem_path.parent.mkdir(parents=True, exist_ok=True)
+                mem_data["updated_at"] = datetime.now(timezone.utc).isoformat()
+                mem_path.write_text(json.dumps(mem_data, indent=2, ensure_ascii=False), encoding="utf-8")
+        except Exception as exc:
+            print(f"WARN sync trade_memory: {exc}")
+    return mem_data
+
+
+def confirm_3m_price_action(symbol: str, decision: str, initial_price: float) -> tuple[bool, float, str]:
+    """Theo dõi thực tế 3 phút (3 nến 1m) trên Hyperliquid trước khi chốt lệnh BUY/SELL."""
+    if decision not in {"BUY", "OVERWEIGHT", "SELL", "UNDERWEIGHT"}:
+        return True, initial_price, "NON_EXECUTABLE"
+
+    coin = hl_coin_from_symbol(symbol)
+    is_long = decision in {"BUY", "OVERWEIGHT"}
+    ref_px = initial_price
+
+    if ref_px <= 0:
+        try:
+            init_c = hyper_post({"type": "candleSnapshot", "req": {"coin": coin, "interval": "1m", "startTime": int((time.time() - 300) * 1000), "endTime": int(time.time() * 1000)}})
+            if init_c:
+                ref_px = float(init_c[-1]["c"])
+        except Exception:
+            pass
+
+    if ref_px <= 0:
+        return False, 0.0, "FAIL_CLOSED_NO_INITIAL_PRICE"
+
+    print(f"[3M CONFIRM] Bắt đầu theo dõi thực tế 3 phút cho {symbol} ({decision}) | Giá tham chiếu: {ref_px:.6g}")
+    valid_checks = 0
+    latest_px = ref_px
+
+    for step in range(1, 4):
+        time.sleep(60)
+        try:
+            end_ms = int(time.time() * 1000)
+            start_ms = end_ms - 10 * 60 * 1000
+            rows = hyper_post({"type": "candleSnapshot", "req": {"coin": coin, "interval": "1m", "startTime": start_ms, "endTime": end_ms}})
+            if not rows or len(rows) < 2:
+                print(f"[3M CONFIRM] {symbol} phút {step}/3: Thiếu dữ liệu nến 1m")
+                continue
+
+            latest_px = float(rows[-1]["c"])
+            cur_vol = float(rows[-1]["v"])
+            prev_vols = [float(r["v"]) for r in rows[:-1][-5:]]
+            avg_vol = (sum(prev_vols) / len(prev_vols)) if prev_vols else 0.0
+            vol_mult = (cur_vol / avg_vol) if avg_vol > 0 else 1.0
+            drift_pct = ((latest_px - ref_px) / ref_px) * 100.0
+
+            # Chặn ngay nếu đảo chiều ngược > 0.45% (bẫy bull/bear trap)
+            if (is_long and drift_pct < -0.45) or (not is_long and drift_pct > 0.45):
+                msg = f"REJECT_REVERSAL_3M: Giá đảo chiều {drift_pct:+.2f}% ở phút {step}/3"
+                print(f"[3M CONFIRM] {symbol} -> {msg}")
+                return False, latest_px, msg
+
+            # Xác nhận giữ cấu trúc giá và dòng tiền không tắt lịm
+            price_ok = (latest_px >= ref_px * 0.9985) if is_long else (latest_px <= ref_px * 1.0015)
+            if price_ok and vol_mult >= 0.65:
+                valid_checks += 1
+
+            print(f"[3M CONFIRM] {symbol} phút {step}/3: px={latest_px:.6g} ({drift_pct:+.2f}%), vol_1m={vol_mult:.2f}x, pass={valid_checks}/{step}")
+        except Exception as exc:
+            print(f"[3M CONFIRM] {symbol} phút {step}/3 lỗi API: {exc}")
+
+    if valid_checks >= 2:
+        return True, latest_px, f"CONFIRMED_3M ({valid_checks}/3 phút đạt chuẩn)"
+    return False, latest_px, f"REJECT_WEAK_FOLLOWTHROUGH ({valid_checks}/3 phút đạt chuẩn)"
+
+
+def wait_for_pending_candles(decisions: list[Decision]) -> None:
+    """Giữ tương thích giao diện cũ; việc chờ xác nhận 3m thực tế đã chạy trực tiếp trước Bridge."""
+    return
 
 
 def _build_rich_council_context(ticker: str, alt_sym: str) -> dict:
@@ -511,11 +612,14 @@ def _build_rich_council_context(ticker: str, alt_sym: str) -> dict:
     norm = alt_sym.upper()
     row = SCAN_ROWS.get(norm) or SCAN_ROWS.get(ticker.replace("-", "/").upper()) or {}
     scan_line = SCAN_INFO.get(norm) or SCAN_INFO.get(ticker.replace("-", "/").upper()) or ""
+    scores = row.get("scores") or {}
+    feats = row.get("features") or {}
+    tf = feats.get("timeframes") or {}
 
     context: dict = {
         "scanner_summary": scan_line,
         "tier": row.get("tier", "LARGE"),
-        "scores": row.get("scores", {}),
+        "scores": scores,
         "quality": row.get("quality", {}),
         "hl_perp_note": hl_perp_note(ticker),
         "trading_horizon_note": SHORT_NOTE,
@@ -532,7 +636,6 @@ def _build_rich_council_context(ticker: str, alt_sym: str) -> dict:
         ("scripts.candle_note", "candle_note"),
         ("scripts.hl_note", "hl_note"),
         ("scripts.hl_rich_note", "hl_rich_note"),
-        ("scripts.hl_feeder", "hl_feeder"),
     ):
         try:
             mod = __import__(mod_name, fromlist=[fn_name])
@@ -542,52 +645,58 @@ def _build_rich_council_context(ticker: str, alt_sym: str) -> dict:
         except Exception:
             pass
 
-    # --- BỔ SUNG: BỘ LỌC NHẬN DIỆN BẪY SÀN, ĐIỀU KIỆN THEO DIỄN BIẾN Ở SÀN & TRÍ NHỚ LỆNH ---
-    ob_imb = float(row.get("orderbook_imbalance", 0.0))
-    vol_ratio = float(row.get("volume_ratio_confirmation", 0.0))
-    tf_1m = str(row.get("tf_1m_dir") or row.get("trend_1m") or "UNKNOWN").upper()
-    tf_5m = str(row.get("tf_5m_dir") or row.get("trend_5m") or "UNKNOWN").upper()
-    tf_15m = str(row.get("tf_15m_dir") or row.get("trend_15m") or "UNKNOWN").upper()
-    tf_1h = str(row.get("tf_1h_dir") or row.get("trend_1h") or "UNKNOWN").upper()
-    rsi_1h = float(row.get("rsi_1h", 50.0))
-    symbol_clean = str(row.get("symbol") or row.get("coin") or "").upper().replace("/USD", "")
+    def _dir_from_trend(val) -> str:
+        try:
+            v = float(val)
+            if v > 0:
+                return "UP"
+            if v < 0:
+                return "DOWN"
+        except Exception:
+            pass
+        s = str(val or "UNKNOWN").upper()
+        return s if s in {"UP", "DOWN"} else "UNKNOWN"
 
-    # Kiểm tra trí nhớ giao dịch (Cooldown 2h sau cắt lỗ & trần lỗ ngày 3%)
+    # Đọc chính xác từ scores & features của Scanner (khắc phục lỗi đọc nhầm về 0.00)
+    ob_imb = float(scores.get("orderbook_imbalance", row.get("orderbook_imbalance", 0.0)))
+    vol_ratio = float(scores.get("volume_ratio_confirmation", row.get("volume_ratio_confirmation", 0.0)))
+    tf_1m = _dir_from_trend((tf.get("1m") or {}).get("trend") or row.get("tf_1m_dir"))
+    tf_5m = _dir_from_trend((tf.get("5m") or {}).get("trend") or row.get("tf_5m_dir"))
+    tf_15m = _dir_from_trend((tf.get("15m") or {}).get("trend") or row.get("tf_15m_dir"))
+    tf_1h = _dir_from_trend((tf.get("1h") or {}).get("trend") or row.get("tf_1h_dir"))
+    rsi_1h = float((tf.get("1h") or {}).get("rsi") or row.get("rsi_1h", 50.0))
+    symbol_clean = str(row.get("symbol") or row.get("coin") or alt_sym).upper().replace("/USD", "")
+
+    # Đồng bộ & kiểm tra trí nhớ giao dịch (Cooldown 2h sau cắt lỗ & trần lỗ ngày -10%)
     memory_block_reason = None
     daily_pnl_pct = 0.0
     try:
-        mem_path = Path("paper-ledger-hl/trade_memory.json")
-        if mem_path.exists():
-            mem_data = json.loads(mem_path.read_text(encoding="utf-8"))
-            now_ts = time.time()
-            today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-            recent_trades = mem_data.get("closed_trades") or []
-            for t in recent_trades:
-                t_pnl = float(t.get("pnl_pct") or 0.0)
-                t_date = str(t.get("closed_at") or "")[:10]
-                if t_date == today_str:
-                    daily_pnl_pct += t_pnl
-                t_sym = str(t.get("symbol") or "").upper().replace("/USD", "")
-                t_ts = float(t.get("closed_ts") or 0.0)
-                if t_sym == symbol_clean and t_pnl < 0 and (now_ts - t_ts) < 7200:
-                    mins_left = int((7200 - (now_ts - t_ts)) / 60)
-                    memory_block_reason = f"COOLDOWN_4H: {symbol_clean} vừa cắt lỗ ({t_pnl:.2f}%), khóa thêm {mins_left} phút."
-            if daily_pnl_pct <= -10.0:
-                memory_block_reason = f"DAILY_LOSS_HALT: Lỗ trong ngày đã chạm {daily_pnl_pct:.2f}% <= -10.0%."
+        mem_data = _sync_trade_memory()
+        now_ts = time.time()
+        today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        recent_trades = mem_data.get("closed_trades") or []
+        for t in recent_trades:
+            t_pnl = float(t.get("pnl_pct") or 0.0)
+            t_date = str(t.get("closed_at") or "")[:10]
+            if t_date == today_str:
+                daily_pnl_pct += t_pnl
+            t_sym = str(t.get("symbol") or "").upper().replace("/USD", "")
+            t_ts = float(t.get("closed_ts") or 0.0)
+            if t_sym == symbol_clean and t_pnl < 0 and (now_ts - t_ts) < 7200:
+                mins_left = int((7200 - (now_ts - t_ts)) / 60)
+                memory_block_reason = f"COOLDOWN_2H: {symbol_clean} vừa cắt lỗ ({t_pnl:.2f}%), khóa thêm {mins_left} phút."
+        if daily_pnl_pct <= -10.0:
+            memory_block_reason = f"DAILY_LOSS_HALT: Lỗ trong ngày đã chạm {daily_pnl_pct:.2f}% <= -10.0%."
     except Exception:
         pass
 
-    # 1. Chế độ Chuẩn (Standard Alignment: 1m & 5m đồng pha ngay lập tức)
     std_long = (tf_1m == "UP" and tf_5m != "DOWN" and ob_imb >= 0.15 and vol_ratio >= 0.95)
     std_short = (tf_1m == "DOWN" and tf_5m != "UP" and ob_imb <= -0.15 and vol_ratio >= 0.95)
-
-    # 2. Chế độ Bùng Nổ Sớm (Early Surge >= 1.60x: bắt chân sóng khi 5m+15m đồng thuận, cho phép 1m chỉnh nhẹ)
     surge_long = (vol_ratio >= 1.50 and tf_5m == "UP" and tf_15m == "UP" and ob_imb >= 0.05 and rsi_1h <= 72.0)
     surge_short = (vol_ratio >= 1.50 and tf_5m == "DOWN" and tf_15m == "DOWN" and ob_imb <= -0.05 and rsi_1h >= 28.0)
 
-    #chỉ chặn thanh khoản chết (<0.85) và đánh ngược xu hướng lớn 15m+1h
-    long_ok = (vol_ratio >= 0.85 and tf_15m == "UP" and tf_1h != "DOWN" and ob_imb >= -0.05)
-    short_ok = (vol_ratio >= 0.85 and tf_15m == "DOWN" and tf_1h != "UP" and ob_imb <= 0.05)
+    long_ok = (memory_block_reason is None) and (vol_ratio >= 0.85 and tf_15m == "UP" and tf_1h != "DOWN" and ob_imb >= -0.05)
+    short_ok = (memory_block_reason is None) and (vol_ratio >= 0.85 and tf_15m == "DOWN" and tf_1h != "UP" and ob_imb <= 0.05)
 
     trap_warnings = []
     if memory_block_reason:
@@ -802,33 +911,27 @@ def main() -> int:
     decisions: list[Decision] = []
     successes = 0
 
-    for idx, symbol in enumerate(pool):
-        if successes >= MAX_LLM_CANDIDATES:
-            break
-        rank = len(decisions) + 1
-        ticker = to_crypto_ticker(symbol)
-        item = Decision(rank, symbol, ticker, "REVIEW", datetime.now(timezone.utc).isoformat())
-        
-        # Khởi tạo confidence mặc định từ điểm thực tế của Scanner (thay vì 0.60 cứng)
+        # Lấy giá trực tiếp thời gian thực từ Hyperliquid (chỉ dùng scanner làm dự phòng)
         scan_row = SCAN_ROWS.get(symbol) or SCAN_ROWS.get(symbol.replace("-", "/")) or {}
-        sc = scan_row.get("scores") or {}
-        top_sc = max(float(sc.get("long_score", 0)), float(sc.get("short_score", 0)))
-        conf = round(min(0.92, max(0.55, top_sc / 100.0)), 4)
-        
         try:
-            item.decision, conf = run_with_retry(ticker, trade_date)
-            successes += 1
-            print(f"{rank:02d} {symbol:12} -> {item.decision} (conf={conf:.2f})")
-        except Exception as exc:
-            item.error = f"{type(exc).__name__}: {exc}"
-            item.outcome_status = "ERROR"
-            print(f"{rank:02d} {symbol:12} -> ERROR -> {item.error}")
+            mark_px = hyper_live_price(symbol) or float(scan_row.get("mark_price") or 0.0)
+        except Exception:
+            mark_px = float(scan_row.get("mark_price") or 0.0)
 
-        # Lấy giá hiện tại từ scanner để reflex & risk layer tính stop/size chính xác
-        scan_row = SCAN_ROWS.get(symbol) or SCAN_ROWS.get(symbol.replace("-", "/")) or {}
-        mark_px = float(scan_row.get("mark_price") or 0.0)
+        # Xác nhận thực tế 3 phút (3 nến 1m) trước khi duyệt lệnh BUY/SELL
+        if item.decision in {"BUY", "OVERWEIGHT", "SELL", "UNDERWEIGHT"}:
+            ok_3m, confirmed_px, note_3m = confirm_3m_price_action(symbol, item.decision, mark_px)
+            if not ok_3m:
+                print(f"{rank:02d} {symbol:12} -> DOWNGRADE TO HOLD ({note_3m})")
+                item.decision = "HOLD"
+                REASONS[ticker] = f"{REASONS.get(ticker, '')} | [3M_GATE: {note_3m}]".strip()
+            else:
+                print(f"{rank:02d} {symbol:12} -> CONFIRMED {item.decision} @ {confirmed_px:.6g} ({note_3m})")
+                mark_px = confirmed_px
+                item.entry_price = confirmed_px
+                item.entry_time = datetime.now(timezone.utc).isoformat()
 
-        # Đưa vào hệ thống mới với confidence thật & giá thật
+        # Đưa vào hệ thống mới với confidence thật & giá thật sau xác nhận 3 phút
         try:
             bridge_result = process_council_result(
                 symbol=symbol,
@@ -848,7 +951,6 @@ def main() -> int:
 
         decisions.append(item)
         
-    # Chờ 3 phút (180s) để cây nến thực tế đóng cửa và dòng tiền xác nhận trước khi chốt quyết định
     wait_for_pending_candles(decisions)
 
     payload = [asdict(item) for item in decisions]
