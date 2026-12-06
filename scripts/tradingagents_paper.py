@@ -912,7 +912,7 @@ def main() -> int:
     successes = 0
 
         # Lấy giá trực tiếp thời gian thực từ Hyperliquid (chỉ dùng scanner làm dự phòng)
-        scan_row = SCAN_ROWS.get(symbol) or SCAN_ROWS.get(symbol.replace("-", "/")) or {}
+        scan_row = SCAN_ROWS.get(symbol) or SCAN_ROWS.get(symbol.replace("-", "/"))
         try:
             mark_px = hyper_live_price(symbol) or float(scan_row.get("mark_price") or 0.0)
         except Exception:
