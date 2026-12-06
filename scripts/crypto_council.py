@@ -395,7 +395,7 @@ def run_crypto_council(
             "Hai dòng cuối cùng BẮT BUỘC ghi đúng định dạng:\n"
             "CONFIDENCE: 0.xx\n"
             "FINAL_DECISION: BUY (hoặc SELL hoặc HOLD)"
-        )
+        ),
         user_prompt=(
             f"Cặp: {symbol} | Ngày: {trade_date}\n"
             f"Dữ liệu gốc:\n{ctx_text}\n\n"
