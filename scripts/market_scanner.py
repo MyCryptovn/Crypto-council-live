@@ -414,7 +414,7 @@ def _calc_surge_bonus(row: dict) -> float:
 
 
 BLOCKED_SCAN_COINS = {"KPEPE"}
-MIN_SCAN_VOL_RATIO => 0.85  # Để Scanner lọc mã chất lượng và tránh các mã thanh khoản ngủ đông
+MIN_SCAN_VOL_RATIO = 0.85 
 
 
 def _extract_row_vol_ratio(row: dict) -> float:
