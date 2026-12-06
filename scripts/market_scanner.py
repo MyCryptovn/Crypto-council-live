@@ -375,6 +375,10 @@ def _calc_surge_bonus(row: dict) -> float:
     t5m = safe_float((tf.get("5m") or {}).get("trend"))
 
     # Lấy thẳng 2 chỉ số chuẩn đã được score_market tính sẵn trong dict scores
+    ob_imb = safe_float(scores.get("orderbook_imbalance"))
+    vol_ratio = safe_float(scores.get("volume_ratio_confirmation"))
+    one_min_label = str(scores.get("one_minute_label") or "TRUNG_TINH")
+
     vol_ratio = safe_float(
         feats.get("volume_ratio_confirmation")
         or row.get("volume_ratio_confirmation")
