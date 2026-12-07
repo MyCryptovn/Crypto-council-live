@@ -2410,7 +2410,8 @@
    "exit": 0.03837,
    "t1": 1796459087.0710564,
    "reason": "HL_FLOW_CUT",
-   "close_reason": "HL_FLOW_CUT pnl=-0.75% align=-0.63 big=0"
+   "close_reason": "HL_FLOW_CUT pnl=-0.75% align=-0.63 big=0",
+   "trail_pnl_pct": 1.529
   },
   {
    "id": "47498434257-XMR/USD",
@@ -2431,7 +2432,8 @@
    "exit": 268.86,
    "t1": 1796459353.3125339,
    "reason": "HL_FLOW_CUT",
-   "close_reason": "HL_FLOW_CUT pnl=-0.87% align=-0.60 big=0"
+   "close_reason": "HL_FLOW_CUT pnl=-0.87% align=-0.60 big=0",
+   "trail_pnl_pct": 1.613
   },
   {
    "id": "47498434257-DOGE/USD",
@@ -2452,7 +2454,8 @@
    "exit": 0.046141,
    "t1": 1796459355.3222616,
    "reason": "HL_FLOW_CUT",
-   "close_reason": "HL_FLOW_CUT pnl=-0.37% align=-0.51 big=0"
+   "close_reason": "HL_FLOW_CUT pnl=-0.37% align=-0.51 big=0",
+   "trail_pnl_pct": 1.543
   },
   {
    "id": "47498434257-BTC/USD",
@@ -2473,7 +2476,8 @@
    "exit": 44867.5,
    "t1": 1796459092.1633737,
    "reason": "HL_FLOW_CUT",
-   "close_reason": "HL_FLOW_CUT pnl=-0.76% align=-0.50 big=0"
+   "close_reason": "HL_FLOW_CUT pnl=-0.76% align=-0.50 big=0",
+   "trail_pnl_pct": -2.585
   },
   {
    "id": "47509044447-ZEC/USD",
@@ -3208,6 +3212,66 @@
    "status": "open",
    "spread": 0.0,
    "scan": "02 POPCAT/USD direction=SHORT score=56.22 long_score=43.79 short_score=56.22 mtf_score=0.5622 vr=1.00 ob=-0.42 taker_buy=57.2% whale=$+0 oi_chg=n/a vol24h=$182,765 spread=14.546 depth10bps=$7,149",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "47789061721-FARTCOIN/USD",
+   "symbol": "FARTCOIN/USD",
+   "pair": "FARTCOIN/USD",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796635537,
+   "entry": 0.0632,
+   "btc0": 48437.5,
+   "status": "open",
+   "spread": 0.0,
+   "scan": "01 FARTCOIN/USD direction=LONG score=85.00 long_score=85.00 short_score=15.25 mtf_score=0.8500 vr=2.07 ob=-0.25 taker_buy=80.8% whale=$+0 oi_chg=n/a vol24h=$6,240,928 spread=3.136 depth10bps=$14,483",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "47789061721-PNUT/USD",
+   "symbol": "PNUT/USD",
+   "pair": "PNUT/USD",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796635537,
+   "entry": 0.023995000000000002,
+   "btc0": 48437.5,
+   "status": "open",
+   "spread": 0.0,
+   "scan": "02 PNUT/USD direction=LONG score=73.51 long_score=73.51 short_score=26.85 mtf_score=0.7351 vr=1.10 ob=-0.11 taker_buy=66.0% whale=$+0 oi_chg=n/a vol24h=$196,440 spread=8.330 depth10bps=$6,346",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "47789061721-BTC/USD",
+   "symbol": "BTC/USD",
+   "pair": "BTC/USD",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796635537,
+   "entry": 48420.5,
+   "btc0": 48437.5,
+   "status": "open",
+   "spread": 0.0,
+   "scan": "03 BTC/USD direction=LONG score=70.56 long_score=70.56 short_score=34.69 mtf_score=0.7056 vr=1.36 ob=+0.41 taker_buy=0.9% whale=$-95,286 oi_chg=n/a vol24h=$4,713,025,688 spread=0.206 depth10bps=$6,890,296",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "47789061721-STX/USD",
+   "symbol": "STX/USD",
+   "pair": "STX/USD",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796635538,
+   "entry": 0.221565,
+   "btc0": 48437.5,
+   "status": "open",
+   "spread": 0.0,
+   "scan": "04 STX/USD direction=LONG score=65.08 long_score=65.08 short_score=28.39 mtf_score=0.6508 vr=1.42 ob=-0.09 taker_buy=15.3% whale=$+0 oi_chg=n/a vol24h=$411,791 spread=9.886 depth10bps=$12,957",
    "cfg": "hl-v11",
    "src": "hyperliquid"
   }
