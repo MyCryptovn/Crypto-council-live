@@ -2599,11 +2599,14 @@
    "t0": 1796483256,
    "entry": 0.04435,
    "btc0": 42846.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.0009019165727169869,
    "scan": "01 STRK/USD direction=LONG score=74.93 long_score=74.93 short_score=25.07 mtf_score=0.7493 vol24h=$28,309,988 spread=6.620 depth10bps=$31,039",
    "cfg": "hl-v11",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 0.0498,
+   "t1": 1796656056.0,
+   "move_pct": 12.289
   },
   {
    "id": "47533645602-PUMP/USD",
@@ -2614,11 +2617,14 @@
    "t0": 1796483256,
    "entry": 0.0021135,
    "btc0": 42846.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.00047314880529932945,
    "scan": "02 PUMP/USD direction=SHORT score=70.46 long_score=29.54 short_score=70.46 mtf_score=0.7046 vol24h=$54,341,862 spread=4.711 depth10bps=$29,124",
    "cfg": "hl-v11",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 0.002332,
+   "t1": 1796656056.0,
+   "move_pct": 10.338
   },
   {
    "id": "47533645602-INJ/USD",
@@ -2629,11 +2635,14 @@
    "t0": 1796483257,
    "entry": 4.57615,
    "btc0": 42846.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.0002403767359024728,
    "scan": "03 INJ/USD direction=SHORT score=67.02 long_score=32.98 short_score=67.02 mtf_score=0.6702 vol24h=$6,861,198 spread=2.393 depth10bps=$13,451",
    "cfg": "hl-v11",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 5.2071,
+   "t1": 1796656057.0,
+   "move_pct": 13.788
   },
   {
    "id": "47533645602-DOGE/USD",
@@ -2644,11 +2653,14 @@
    "t0": 1796483257,
    "entry": 0.043072,
    "btc0": 42846.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.00023216939078742857,
    "scan": "04 DOGE/USD direction=SHORT score=66.46 long_score=33.54 short_score=66.46 mtf_score=0.6646 vol24h=$45,145,238 spread=2.549 depth10bps=$158,037",
    "cfg": "hl-v11",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 0.04888,
+   "t1": 1796656057.0,
+   "move_pct": 13.484
   },
   {
    "id": "47533645602-WIF/USD",
@@ -2659,11 +2671,14 @@
    "t0": 1796483257,
    "entry": 0.109335,
    "btc0": 42846.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.00045731010198010237,
    "scan": "01 WIF/USD direction=SHORT score=61.67 long_score=38.33 short_score=61.67 mtf_score=0.6167 vol24h=$2,501,238 spread=0.913 depth10bps=$31,589",
    "cfg": "hl-v11",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 0.1238,
+   "t1": 1796656057.0,
+   "move_pct": 13.23
   },
   {
    "id": "47567005657-STRK/USD",
@@ -3322,6 +3337,51 @@
    "status": "open",
    "spread": 0.0,
    "scan": "01 FARTCOIN/USD direction=SHORT score=73.11 long_score=33.89 short_score=73.11 mtf_score=0.7311 vr=3.51 ob=-0.22 taker_buy=17.8% whale=$-1,913 oi_chg=n/a vol24h=$5,932,395 spread=4.890 depth10bps=$17,228",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "47858415088-PUMP/USD",
+   "symbol": "PUMP/USD",
+   "pair": "PUMP/USD",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796658680,
+   "entry": 0.0023665,
+   "btc0": 47708.5,
+   "status": "open",
+   "spread": 0.0,
+   "scan": "01 PUMP/USD direction=LONG score=71.78 long_score=71.78 short_score=35.22 mtf_score=0.7178 vr=3.02 ob=+0.09 taker_buy=95.5% whale=$+1,333 oi_chg=n/a vol24h=$9,057,929 spread=8.467 depth10bps=$65,098",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "47858415088-WIF/USD",
+   "symbol": "WIF/USD",
+   "pair": "WIF/USD",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796658680,
+   "entry": 0.12592,
+   "btc0": 47708.5,
+   "status": "open",
+   "spread": 0.0,
+   "scan": "02 WIF/USD direction=LONG score=68.91 long_score=68.91 short_score=38.09 mtf_score=0.6891 vr=5.78 ob=-0.08 taker_buy=86.8% whale=$+0 oi_chg=n/a vol24h=$852,569 spread=7.139 depth10bps=$24,952",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "47858415088-FARTCOIN/USD",
+   "symbol": "FARTCOIN/USD",
+   "pair": "FARTCOIN/USD",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796658680,
+   "entry": 0.06372,
+   "btc0": 47708.5,
+   "status": "open",
+   "spread": 0.0,
+   "scan": "03 FARTCOIN/USD direction=LONG score=65.00 long_score=65.00 short_score=37.41 mtf_score=0.6500 vr=1.69 ob=+0.10 taker_buy=30.1% whale=$+0 oi_chg=n/a vol24h=$5,658,041 spread=3.150 depth10bps=$26,109",
    "cfg": "hl-v11",
    "src": "hyperliquid"
   }
