@@ -1038,7 +1038,6 @@ def calculate_direction_scores(
         "taker_buy_pct": round(taker_buy_pct, 4),
         "net_taker_delta_usd": safe_float(micro.get("net_delta_usd")),
         "whale_net_usd": safe_float(micro.get("whale_net_usd")),
-        "taker_buy_pct", "net_taker_delta_usd", "whale_net_usd",
         "volume_ratio_confirmation": round(volume_ratio, 4),
         "rsi_reference": round(rsi_reference, 2),
         "funding": funding,
