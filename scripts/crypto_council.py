@@ -313,8 +313,8 @@ def run_crypto_council(
 ) -> dict[str, Any]:
     """
     Hội đồng thuần Gemini cho Hyperliquid Perps:
-    - Bước 1: Tổ Phân tích định lượng tổng hợp số liệu đa khung & dòng tiền.
-    - Bước 2: Thẩm phán (model mạnh) chấm điểm xác suất thực tế và ra quyết định BUY / SELL / HOLD.
+    - Bước 1: Tổ Phân tích định lượng tổng hợp đa khung + Taker Flow + Whale + OI.
+    - Bước 2: Thẩm phán đối chiếu 4 điều kiện A/B/C/D chống bẫy thao túng và chốt BUY / SELL / HOLD.
     """
     if isinstance(market_context, Mapping):
         ctx_text = json.dumps(dict(market_context), ensure_ascii=False, indent=2)
@@ -328,15 +328,15 @@ def run_crypto_council(
             system_prompt=(
                 "Bạn là Tổ Phân tích Định lượng Phái sinh Crypto trên Hyperliquid. "
                 "Chỉ dùng số liệu thực tế có trong đầu vào; thiếu số liệu thì ghi 'Không có dữ liệu'. "
-                "Không tự suy diễn bi quan khi đã có số liệu scanner."
+                "Không tự suy diễn bi quan khi đã có số liệu scanner và dòng tiền live."
             ),
             user_prompt=(
                 f"Ngày: {trade_date} | Cặp: {symbol}\n"
                 f"Dữ liệu thị trường:\n{ctx_text}\n\n"
                 "Trình bày đúng 3 phần ngắn gọn:\n"
-                "[ĐỊNH LƯỢNG]: Điểm long_score/short_score, xu hướng 15m/1h, RSI, OI & funding.\n"
-                "[LỢI THẾ VÀO LỆNH]: Các yếu tố ủng hộ hướng mạnh hơn (Long hoặc Short).\n"
-                "[RỦI RO CẦN LƯU Ý]: Nguy cơ quét SL / spread / quá mua quá bán."
+                "[ĐỊNH LƯỢNG]: Điểm long_score/short_score, xu hướng 15m/1h, RSI, volume_ratio, OI & funding.\n"
+                "[DÒNG TIỀN VI CẤU TRÚC]: Tỷ lệ mua chủ động (taker_buy), dòng tiền cá mập (whale), mất cân đối sổ lệnh (ob) và trạng thái 1m.\n"
+                "[RỦI RO & BẪY THAO TÚNG]: Kiểm tra xem có phân kỳ giá vs. Taker/Whale/OI hoặc spread giãn rộng không."
             ),
             temperature=0.1,
             thinking_level="medium",
@@ -352,7 +352,7 @@ def run_crypto_council(
             user_prompt=(
                 f"Ngày: {trade_date} | Cặp: {symbol}\n"
                 f"Dữ liệu thị trường:\n{ctx_text}\n\n"
-                "Nêu ngắn gọn: (1) Xu hướng đa khung, (2) Thanh khoản/spread/OI/funding, (3) Rủi ro quét SL."
+                "Nêu ngắn gọn: (1) Xu hướng đa khung, (2) Taker Buy/Whale Flow/OB/OI/Funding, (3) Rủi ro bẫy thanh khoản & quét SL."
             ),
             temperature=0.1,
             thinking_level="medium",
@@ -361,7 +361,7 @@ def run_crypto_council(
         debate_report = call_gemini_with_fallback(
             system_prompt=(
                 "Bạn điều phối tranh biện ngắn gọn giữa Phe Bò và Phe Gấu cho giao dịch phái sinh ngắn hạn. "
-                "Bám sát số liệu scanner và dòng tiền trên Hyperliquid."
+                "Bám sát số liệu scanner, dòng tiền khớp lệnh thật (taker_buy, whale) và sổ lệnh L2 trên Hyperliquid."
             ),
             user_prompt=(
                 f"Cặp: {symbol} ({trade_date})\n"
@@ -373,25 +373,33 @@ def run_crypto_council(
             thinking_level="medium",
         )
 
-    # Bước chốt: Thẩm phán ra quyết định dựa trên bằng chứng định lượng (không mặc định HOLD)
+    # Bước chốt: Thẩm phán đối chiếu 4 lớp xác nhận cấu trúc & vi cấu trúc dòng tiền
     judge_verdict = _call_judge_model(
         system_prompt=(
             "Bạn là Trưởng Hội đồng Giao dịch Phái sinh Hyperliquid (tầm nhìn 1h-24h, SL 3%, phí khứ hồi 0.62%). "
-            "Nhiệm vụ của bạn là chủ động chớp các kèo có xác suất thắng cao khi cấu trúc đa khung và dòng tiền đồng thuận, "
-            "không chọn HOLD rụt rè nếu đã đạt chuẩn `allow_long_abc=True` hoặc `allow_short_abc=True`, nhưng BẮT BUỘC trả về HOLD nếu vi phạm giới hạn an toàn dưới đây.\n"
-            "LUẬT XÁC NHẬN CẤU TRÚC & DÒNG TIỀN (BẮT BUỘC TUÂN THỦ):\n"
-            "Chỉ được phép ra quyết định BUY/LONG hoặc SELL/SHORT khi `allow_long_abc=True` (cho LONG) hoặc `allow_short_abc=True` (cho SHORT); "
-            "nếu vi phạm BẤT KỲ điều kiện nào dưới đây, bắt buộc trả về HOLD:\n"
+            "Nhiệm vụ của bạn là chủ động chớp các kèo có xác suất thắng cao khi cấu trúc đa khung và dòng tiền thật đồng thuận, "
+            "không chọn HOLD rụt rè nếu đã đạt chuẩn `allow_long_abc=True` hoặc `allow_short_abc=True` và dòng tiền Taker ủng hộ, "
+            "nhưng BẮT BUỘC trả về HOLD nếu vi phạm BẤT KỲ giới hạn an toàn nào dưới đây.\n\n"
+            "LUẬT XÁC NHẬN 4 LỚP (BẮT BUỘC TUÂN THỦ):\n"
+            "Chỉ được phép ra quyết định BUY/LONG hoặc SELL/SHORT khi `allow_long_abc=True` (cho LONG) hoặc `allow_short_abc=True` (cho SHORT) VÀ thỏa mãn cả 4 điều kiện:\n"
             "1. Cấu trúc đa khung thời gian (Điều kiện A):\n"
-            "- Với LONG: xu hướng khung 15m phải tăng (15m = UP) và khung 1h không giảm (1h != DOWN). Cho phép khung 1m/5m chỉnh/hồi kỹ thuật nhẹ nếu cấu trúc 15m vẫn giữ vững.\n"
-            "- Với SHORT: xu hướng khung 15m phải giảm (15m = DOWN) và khung 1h không tăng (1h != UP). Cho phép khung 1m/5m hồi kỹ thuật nhẹ nếu cấu trúc 15m vẫn giữ vững.\n"
+            "- Chế độ Thuận xu hướng (Trend-Following): Khung 15m cùng hướng và khung 1h không ngược chiều (15m = UP & 1h != DOWN cho LONG; 15m = DOWN & 1h != UP cho SHORT).\n"
+            "- Chế độ Bắt chân sóng sớm (Early Reversal Override — khi 1h vẫn ngược chiều): VẪN ĐƯỢC PHÉP vào lệnh nếu đồng thời thỏa mãn 3 yếu tố: "
+            "(i) Cả 3 khung ngắn 1m, 5m và 15m đã đồng thuận cùng chiều (cùng UP cho LONG hoặc cùng DOWN cho SHORT), "
+            "(ii) Dòng tiền thật bùng nổ mạnh: volume_ratio_confirmation >= 1.35 và taker_buy >= 60% (cho LONG) hoặc <= 40% (cho SHORT), "
+            "(iii) Cá mập & sổ lệnh đồng thuận: whale cùng chiều (hoặc không ngược chiều) và orderbook_imbalance >= +0.10 (LONG) / <= -0.10 (SHORT).\n"
+            "- Với LONG: khung 15m phải tăng (15m = UP) và khung 1h không giảm (1h != DOWN). Cho phép 1m/5m chỉnh nhẹ nếu 15m giữ vững.\n"
+            "- Với SHORT: khung 15m phải giảm (15m = DOWN) và khung 1h không tăng (1h != UP). Cho phép 1m/5m hồi nhẹ nếu 15m giữ vững.\n"
             "2. Sổ lệnh L2 ủng hộ thực tế (Điều kiện B):\n"
-            "- Với LONG: orderbook_imbalance >= -0.05 (phe bán không đè ngược đầu; ưu tiên cao khi >= +0.05).\n"
-            "- Với SHORT: orderbook_imbalance <= +0.05 (phe mua không đỡ ngược đầu; ưu tiên cao khi <= -0.05).\n"
+            "- Với LONG: orderbook_imbalance >= -0.05 (ưu tiên cao khi >= +0.05).\n"
+            "- Với SHORT: orderbook_imbalance <= +0.05 (ưu tiên cao khi <= -0.05).\n"
             "3. Khối lượng xác nhận thanh khoản (Điều kiện C):\n"
-            "- volume_ratio_confirmation >= 0.85 (loại bỏ thị trường ngủ đông; ưu tiên cao khi >= 1.20x bùng nổ).\n"
-            "* Ngoại lệ vùng cực trị: Khi RSI 1h < 30 (với SHORT) hoặc RSI 1h > 70 (với LONG), chỉ vào tiếp sóng nếu lực xu hướng 5m/15m và dòng tiền vẫn đang tiếp diễn mạnh, tránh bắt đáy/đỉnh khi giá đã gãy cấu trúc 15m.\n"
-            "4. Tự chấm mức độ tự tin CONFIDENCE từ 0.50 đến 0.92 phản ánh đúng độ mạnh của tín hiệu.\n"
+            "- volume_ratio_confirmation >= 0.85 (ưu tiên cao khi >= 1.20x).\n"
+            "4. Dòng tiền khớp lệnh thật & Chống bẫy cá mập (Điều kiện D — Taker & Whale Flow):\n"
+            "- Nếu có dữ liệu `taker_buy` / `whale`: Với LONG, không được vào lệnh nếu `taker_buy < 48%` hoặc `whale <= -$15,000` (bẫy bull-trap / tường giả). Với SHORT, không được vào lệnh nếu `taker_buy > 52%` hoặc `whale >= +$15,000` (bẫy bear-trap / cá mập đỡ hàng).\n"
+            "- Nếu `oi_chg` giảm sâu dưới -2.0% trong khi giá giật mạnh, giảm mức tự tin vì dễ là nhịp thanh lý ngắn hạn (squeeze).\n"
+            "* Ngoại lệ vùng cực trị: Khi RSI 1h < 30 (SHORT) hoặc RSI 1h > 70 (LONG), chỉ vào tiếp sóng nếu Taker Flow và cấu trúc 5m/15m đang tiếp diễn cực mạnh.\n"
+            "5. Chấm điểm CONFIDENCE từ 0.50 đến 0.92 phản ánh trung thực mức độ đồng thuận của cả 4 lớp.\n\n"
             "Hai dòng cuối cùng BẮT BUỘC ghi đúng định dạng:\n"
             "CONFIDENCE: 0.xx\n"
             "FINAL_DECISION: BUY (hoặc SELL hoặc HOLD)"
@@ -400,7 +408,8 @@ def run_crypto_council(
             f"Cặp: {symbol} | Ngày: {trade_date}\n"
             f"Dữ liệu gốc:\n{ctx_text}\n\n"
             f"Báo cáo Phân tích:\n{debate_report}\n\n"
-            "Viết tối đa 4 câu lập luận ngắn gọn, sau đó kết thúc bằng 2 dòng CONFIDENCE và FINAL_DECISION."
+            "Viết tối đa 4 câu lập luận sắc bén (nêu rõ cả cấu trúc khung, sổ lệnh L2 và dòng tiền Taker/Whale nếu có), "
+            "sau đó kết thúc bằng 2 dòng CONFIDENCE và FINAL_DECISION."
         ),
         temperature=0.1,
     )
@@ -417,3 +426,4 @@ def run_crypto_council(
         "debate_report": debate_report,
         "judge_verdict": judge_verdict,
     }
+
