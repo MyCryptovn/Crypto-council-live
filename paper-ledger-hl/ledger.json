@@ -3045,6 +3045,51 @@
    "scan": "03 FARTCOIN/USD direction=LONG score=61.90 long_score=61.90 short_score=38.47 mtf_score=0.6190 vol24h=$6,406,462 spread=1.669 depth10bps=$8,618",
    "cfg": "hl-v11",
    "src": "hyperliquid"
+  },
+  {
+   "id": "47723827987-AAVE/USD",
+   "symbol": "AAVE/USD",
+   "pair": "AAVE/USD",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796604207,
+   "entry": 85.7135,
+   "btc0": 46620.5,
+   "status": "open",
+   "spread": 0.0,
+   "scan": "01 AAVE/USD direction=LONG score=73.13 long_score=73.13 short_score=33.87 mtf_score=0.7313 vol24h=$9,143,573 spread=0.819 depth10bps=$33,821",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "47723827987-RUNE/USD",
+   "symbol": "RUNE/USD",
+   "pair": "RUNE/USD",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796604207,
+   "entry": 0.45232,
+   "btc0": 46620.5,
+   "status": "open",
+   "spread": 0.0,
+   "scan": "02 RUNE/USD direction=LONG score=70.85 long_score=70.85 short_score=31.09 mtf_score=0.7085 vol24h=$382,797 spread=9.972 depth10bps=$5,597",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "47723827987-XMR/USD",
+   "symbol": "XMR/USD",
+   "pair": "XMR/USD",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796604207,
+   "entry": 301.87,
+   "btc0": 46620.5,
+   "status": "open",
+   "spread": 0.0,
+   "scan": "03 XMR/USD direction=LONG score=64.64 long_score=64.64 short_score=37.77 mtf_score=0.6464 vol24h=$35,435,839 spread=3.683 depth10bps=$14,852",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
   }
  ]
 }
