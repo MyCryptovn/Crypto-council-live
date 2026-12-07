@@ -2498,7 +2498,8 @@
    "exit": 783.175,
    "t1": 1796466731.2529922,
    "reason": "HL_FLOW_CUT",
-   "close_reason": "HL_FLOW_CUT pnl=-0.00% align=-0.89 big=0"
+   "close_reason": "HL_FLOW_CUT pnl=-0.00% align=-0.89 big=0",
+   "trail_pnl_pct": -3.677
   },
   {
    "id": "47509044447-XMR/USD",
@@ -2519,7 +2520,8 @@
    "exit": 240.985,
    "t1": 1796484134.9054854,
    "reason": "HL_LOCK_PROFIT_EXIT",
-   "close_reason": "HL_LOCK_PROFIT_EXIT pnl=+6.09% give=1.04% align=-0.81 big=0"
+   "close_reason": "HL_LOCK_PROFIT_EXIT pnl=+6.09% give=1.04% align=-0.81 big=0",
+   "trail_pnl_pct": -2.136
   },
   {
    "id": "47509044447-NEAR/USD",
@@ -2540,7 +2542,8 @@
    "exit": 2.8021665000000002,
    "t1": 1796466600,
    "reason": "SL",
-   "mfe_pct": 1.972
+   "mfe_pct": 1.972,
+   "trail_pnl_pct": -3.653
   },
   {
    "id": "47509044447-STRK/USD",
@@ -2561,7 +2564,8 @@
    "exit": 0.03883,
    "t1": 1796468712.5270483,
    "reason": "HL_FLOW_CUT",
-   "close_reason": "HL_FLOW_CUT pnl=-0.48% align=-0.76 big=0"
+   "close_reason": "HL_FLOW_CUT pnl=-0.48% align=-0.76 big=0",
+   "trail_pnl_pct": -1.058
   },
   {
    "id": "47509044447-INJ/USD",
@@ -2583,7 +2587,8 @@
    "exit": 4.75945,
    "t1": 1796469095.0128763,
    "reason": "HL_FLOW_CUT",
-   "close_reason": "HL_FLOW_CUT pnl=-0.98% align=-0.75 big=0"
+   "close_reason": "HL_FLOW_CUT pnl=-0.98% align=-0.75 big=0",
+   "trail_pnl_pct": -1.603
   },
   {
    "id": "47533645602-STRK/USD",
@@ -3272,6 +3277,21 @@
    "status": "open",
    "spread": 0.0,
    "scan": "04 STX/USD direction=LONG score=65.08 long_score=65.08 short_score=28.39 mtf_score=0.6508 vr=1.42 ob=-0.09 taker_buy=15.3% whale=$+0 oi_chg=n/a vol24h=$411,791 spread=9.886 depth10bps=$12,957",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "47802848048-XMR/USD",
+   "symbol": "XMR/USD",
+   "pair": "XMR/USD",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796640266,
+   "entry": 314.92999999999995,
+   "btc0": 47597.5,
+   "status": "open",
+   "spread": 0.0,
+   "scan": "01 XMR/USD direction=LONG score=69.93 long_score=69.93 short_score=32.06 mtf_score=0.6993 vr=1.57 ob=-0.18 taker_buy=50.0% whale=$+0 oi_chg=n/a vol24h=$32,992,801 spread=4.122 depth10bps=$6,588",
    "cfg": "hl-v11",
    "src": "hyperliquid"
   }
