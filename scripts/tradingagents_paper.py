@@ -127,18 +127,12 @@ SHORT_NOTE = (
     "when liquidity is thin (< 0.85x) or trend is unclear, choose HOLD."
 )
 SHORT_RULES = (
-    "LUẬT BẮT BUỘC CỦA HỘI ĐỒNG (CHỐNG BẪY THANH KHOẢN MỎNG & BẮT SÓNG BÙNG NỔ):\n"
-    "Chỉ được phép ra quyết định BUY/LONG hoặc SELL/SHORT khi `allow_long_abc=True` (cho LONG) hoặc `allow_short_abc=True` (cho SHORT) "
-    "và không vi phạm giới hạn rủi ro; nếu cả hai đều False, BẮT BUỘC trả về HOLD:\n"
-    "1. Điều kiện A (Cấu trúc đa khung thời gian):\n"
-    "   - Chế độ Chuẩn (Trend): LONG cần 15m = UP và 1h != DOWN; SHORT cần 15m = DOWN và 1h != UP (cho phép 1m/5m chỉnh/hồi kỹ thuật nhẹ nếu cấu trúc 15m giữ vững).\n"
-    "   - Chế độ Bùng Nổ (Surge, volume_ratio >= 1.50): LONG cần 5m = UP và 15m = UP; SHORT cần 5m = DOWN và 15m = DOWN.\n"
-    "2. Điều kiện B (Dòng tiền sổ lệnh L2):\n"
-    "   - Với LONG, orderbook_imbalance >= -0.05 (phe bán không đè ngược đầu; ưu tiên cao khi >= +0.05).\n"
-    "   - Với SHORT, orderbook_imbalance <= +0.05 (phe mua không đỡ ngược đầu; ưu tiên cao khi <= -0.05).\n"
-    "3. Điều kiện C (Khối lượng xác nhận): volume_ratio_confirmation >= 0.85 cho chế độ Chuẩn và >= 1.50 cho chế độ Bùng Nổ (cấm tuyệt đối kèo thanh khoản ngủ đông < 0.85).\n"
-    "4. Vùng cực trị RSI (RSI 1h < 30 cho SHORT hoặc > 70 cho LONG): Chỉ vào tiếp sóng nếu lực xu hướng 5m/15m và dòng tiền vẫn đang tiếp diễn mạnh, không có dấu hiệu đảo chiều gãy cấu trúc.\n"
-    "5. Bộ nhớ & Kỷ luật vốn: Tuyệt đối tuân thủ trạng thái Cooldown 2h (cấm vào lại mã vừa cắt lỗ) và trần lỗ ngày < 10%."
+    "LUẬT BẮT BUỘC CỦA HỘI ĐỒNG:\n"
+    "1. Hệ thống Python đã kiểm tra sẵn cấu trúc đa khung (bao gồm cả chế độ Bắt chân sóng sớm 1m+5m+15m và Surge) vào 2 cờ `allow_long_abc` và `allow_short_abc` trong `anti_trap_gate`. "
+    "Chỉ được ra quyết định BUY khi `allow_long_abc=True` và SELL khi `allow_short_abc=True`; nếu cả hai đều False, BẮT BUỘC trả về HOLD.\n"
+    "2. Khi cờ cho phép đã mở (`True`), hãy đối chiếu thêm dòng tiền thực tế trong `scan_line` (`taker_buy`, `whale`, `oi_chg`): "
+    "nếu cá mập xả ngược chiều mạnh (`whale <= -$15,000` khi LONG hoặc `>= +$15,000` khi SHORT) hoặc `taker_buy` phân kỳ ngược hẳn hướng vào lệnh, hãy chặn lại trả về HOLD; ngược lại, mạnh dạn chốt lệnh và chấm CONFIDENCE."
+    "3. Bộ nhớ & Kỷ luật vốn: Tuyệt đối tuân thủ trạng thái Cooldown 2h (cấm vào lại mã vừa cắt lỗ) và trần lỗ ngày < 10%."
 )
 
 
