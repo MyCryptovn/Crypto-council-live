@@ -3294,6 +3294,36 @@
    "scan": "01 XMR/USD direction=LONG score=69.93 long_score=69.93 short_score=32.06 mtf_score=0.6993 vr=1.57 ob=-0.18 taker_buy=50.0% whale=$+0 oi_chg=n/a vol24h=$32,992,801 spread=4.122 depth10bps=$6,588",
    "cfg": "hl-v11",
    "src": "hyperliquid"
+  },
+  {
+   "id": "47838400913-ZEC/USD",
+   "symbol": "ZEC/USD",
+   "pair": "ZEC/USD",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796652865,
+   "entry": 779.575,
+   "btc0": 46613.5,
+   "status": "open",
+   "spread": 0.0,
+   "scan": "02 ZEC/USD direction=SHORT score=74.84 long_score=24.68 short_score=74.84 mtf_score=0.7484 vr=1.86 ob=-0.52 taker_buy=73.6% whale=$+1,616 oi_chg=n/a vol24h=$305,569,259 spread=1.673 depth10bps=$175,533",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "47838400913-FARTCOIN/USD",
+   "symbol": "FARTCOIN/USD",
+   "pair": "FARTCOIN/USD",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796652865,
+   "entry": 0.061375,
+   "btc0": 46613.5,
+   "status": "open",
+   "spread": 0.0,
+   "scan": "01 FARTCOIN/USD direction=SHORT score=73.11 long_score=33.89 short_score=73.11 mtf_score=0.7311 vr=3.51 ob=-0.22 taker_buy=17.8% whale=$-1,913 oi_chg=n/a vol24h=$5,932,395 spread=4.890 depth10bps=$17,228",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
   }
  ]
 }
