@@ -3090,6 +3090,51 @@
    "scan": "03 XMR/USD direction=LONG score=64.64 long_score=64.64 short_score=37.77 mtf_score=0.6464 vol24h=$35,435,839 spread=3.683 depth10bps=$14,852",
    "cfg": "hl-v11",
    "src": "hyperliquid"
+  },
+  {
+   "id": "47743743242-PNUT/USD",
+   "symbol": "PNUT/USD",
+   "pair": "PNUT/USD",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796614955,
+   "entry": 0.02364,
+   "btc0": 46983.5,
+   "status": "open",
+   "spread": 0.0,
+   "scan": "01 PNUT/USD direction=LONG score=80.62 long_score=80.62 short_score=23.06 mtf_score=0.8062 vol24h=$195,259 spread=8.475 depth10bps=$5,582",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "47743743242-STRK/USD",
+   "symbol": "STRK/USD",
+   "pair": "STRK/USD",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796614955,
+   "entry": 0.054185,
+   "btc0": 46983.5,
+   "status": "open",
+   "spread": 0.0,
+   "scan": "01 STRK/USD direction=SHORT score=77.38 long_score=25.81 short_score=77.38 mtf_score=0.7738 vol24h=$59,958,173 spread=1.881 depth10bps=$15,386",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "47743743242-MET/USD",
+   "symbol": "MET/USD",
+   "pair": "MET/USD",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796614955,
+   "entry": 0.157855,
+   "btc0": 46983.5,
+   "status": "open",
+   "spread": 0.0,
+   "scan": "02 MET/USD direction=LONG score=72.56 long_score=72.56 short_score=27.44 mtf_score=0.7256 vol24h=$2,543,698 spread=5.083 depth10bps=$14,318",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
   }
  ]
 }
