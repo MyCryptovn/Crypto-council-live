@@ -858,13 +858,18 @@ def directional_composite(features: dict) -> tuple[float, dict]:
 
 def fetch_live_taker_flow(coin: str, lookback_ms: int = 300_000) -> dict:
     """Kéo trực tiếp giao dịch khớp lệnh thật (recentTrades) từ Hyperliquid để đo Taker Buy/Sell Delta."""
+    import urllib.request
+    
+    clean_coin = str(coin or "").split(":")[-1].strip()
     try:
-        resp = requests.post(
+        req = urllib.request.Request(
             "https://api.hyperliquid.xyz/info",
-            json={"type": "recentTrades", "coin": coin},
-            timeout=6,
+            data=json.dumps({"type": "recentTrades", "coin": clean_coin}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
         )
-        trades = resp.json() if resp.status_code == 200 else []
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            trades = json.loads(resp.read().decode("utf-8"))
     except Exception:
         trades = []
 
