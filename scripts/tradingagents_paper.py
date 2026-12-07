@@ -699,10 +699,28 @@ def _build_rich_council_context(ticker: str, alt_sym: str) -> dict:
     except Exception:
         pass
 
+    taker_buy_pct = 50.0
+    if scan_line:
+        m_tb = re.search(r"\btaker_buy=([0-9.]+)%", scan_line)
+        if m_tb:
+            taker_buy_pct = float
+
     std_long = (tf_1m == "UP" and tf_5m != "DOWN" and ob_imb >= 0.15 and vol_ratio >= 0.95)
     std_short = (tf_1m == "DOWN" and tf_5m != "UP" and ob_imb <= -0.15 and vol_ratio >= 0.95)
-    surge_long = (vol_ratio >= 1.50 and tf_5m == "UP" and tf_15m == "UP" and ob_imb >= 0.05 and rsi_1h <= 72.0)
-    surge_short = (vol_ratio >= 1.50 and tf_5m == "DOWN" and tf_15m == "DOWN" and ob_imb <= -0.05 and rsi_1h >= 28.0)
+    surge_long = (
+        vol_ratio >= 1.45
+        and tf_5m == "UP"
+        and tf_15m == "UP"
+        and rsi_1h <= 72.0
+        and (ob_imb >= 0.05 or taker_buy_pct >= 65.0)
+    )
+    surge_short = (
+        vol_ratio >= 1.45
+        and tf_5m == "DOWN"
+        and tf_15m == "DOWN"
+        and rsi_1h >= 28.0
+        and (ob_imb <= -0.05 or taker_buy_pct <= 35.0)
+    )
 
     # Bắt chân sóng sớm (Early Reversal): 1m + 5m + 15m đồng thuận + volume >= 1.35x + sổ lệnh ủng hộ (không cần chờ 1h đổi màu)
     early_long = (
