@@ -35,23 +35,46 @@ jobs:
         id: check_open
         run: |
           python3 - << 'EOF'
-          import json, os
+          import json, os, re
 
           ledger_path = "paper-ledger-hl/ledger.json"
           open_count = 0
+
           if os.path.exists(ledger_path):
               try:
                   with open(ledger_path, "r", encoding="utf-8") as f:
                       data = json.load(f)
-                  rows = data if isinstance(data, list) else (data.get("trades") or data.get("positions") or data.get("open_positions") or [])
-                  if isinstance(rows, dict):
-                      open_count = sum(1 for v in rows.values() if str((v or {}).get("status", "OPEN")).upper() == "OPEN")
-                  elif isinstance(rows, list):
-                      open_count = sum(1 for r in rows if str((r or {}).get("status", "OPEN")).upper() == "OPEN")
+
+                  # Tìm danh sách lệnh ở mọi cấu trúc dict/list có thể có
+                  if isinstance(data, list):
+                      rows = data
+                  elif isinstance(data, dict):
+                      rows = (
+                          data.get("open_positions")
+                          or data.get("positions")
+                          or data.get("trades")
+                          or data.get("entries")
+                          or []
+                      )
+                      if isinstance(rows, dict):
+                          rows = list(rows.values())
+                  else:
+                      rows = []
+
+                  for r in rows:
+                      if not isinstance(r, dict):
+                          continue
+                      side = str(r.get("side") or r.get("direction") or r.get("decision") or "").upper()
+                      if side not in {"BUY", "SELL", "LONG", "SHORT"}:
+                          continue
+                      status = str(r.get("status") or r.get("state") or "").upper()
+                      closed_at = r.get("closed_at") or r.get("exit_time") or r.get("exit_price")
+                      if status in {"OPEN", "ACTIVE", "PENDING"} or (not status and not closed_at):
+                          open_count += 1
               except Exception as e:
                   print(f"Warning reading ledger: {e}")
 
-          print(f"Open positions count: {open_count}")
+          print(f"Open BUY/SELL positions detected: {open_count}")
           with open(os.environ["GITHUB_OUTPUT"], "a") as out:
               out.write(f"has_open={'true' if open_count > 0 else 'false'}\n")
           EOF
