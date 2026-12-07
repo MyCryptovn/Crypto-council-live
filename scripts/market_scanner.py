@@ -895,7 +895,7 @@ def fetch_live_taker_flow(coin: str, lookback_ms: int = 300_000) -> dict:
             continue
         side = str(t.get("side") or "").upper()
         # Hyperliquid recentTrades: "B" = Taker Buy (mua chủ động), "A" = Taker Sell (bán chủ động)
-        if notional >= 2500.0:
+        if notional >= 1000.0:
             if side == "B":
                 whale_buy_usd += notional
             elif side == "A":
