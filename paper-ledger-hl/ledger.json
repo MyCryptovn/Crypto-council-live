@@ -3135,6 +3135,36 @@
    "scan": "02 MET/USD direction=LONG score=72.56 long_score=72.56 short_score=27.44 mtf_score=0.7256 vol24h=$2,543,698 spread=5.083 depth10bps=$14,318",
    "cfg": "hl-v11",
    "src": "hyperliquid"
+  },
+  {
+   "id": "47765596963-MET/USD",
+   "symbol": "MET/USD",
+   "pair": "MET/USD",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796625904,
+   "entry": 0.16064,
+   "btc0": 48260.5,
+   "status": "open",
+   "spread": 0.0,
+   "scan": "01 MET/USD direction=LONG score=80.19 long_score=80.19 short_score=21.14 mtf_score=0.8019 vr=1.38 ob=+0.01 taker_buy=50.0% whale=$+0 oi_chg=n/a vol24h=$2,611,062 spread=7.493 depth10bps=$13,375",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "47765596963-FARTCOIN/USD",
+   "symbol": "FARTCOIN/USD",
+   "pair": "FARTCOIN/USD",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796625904,
+   "entry": 0.061495,
+   "btc0": 48260.5,
+   "status": "open",
+   "spread": 0.0,
+   "scan": "02 FARTCOIN/USD direction=LONG score=69.64 long_score=69.64 short_score=31.24 mtf_score=0.6964 vr=1.25 ob=+0.16 taker_buy=50.0% whale=$+0 oi_chg=n/a vol24h=$6,276,056 spread=3.259 depth10bps=$26,592",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
   }
  ]
 }
