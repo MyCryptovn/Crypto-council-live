@@ -660,6 +660,15 @@ def _build_rich_council_context(ticker: str, alt_sym: str) -> dict:
     # Đọc chính xác từ scores & features của Scanner (khắc phục lỗi đọc nhầm về 0.00)
     ob_imb = float(scores.get("orderbook_imbalance", row.get("orderbook_imbalance", 0.0)))
     vol_ratio = float(scores.get("volume_ratio_confirmation", row.get("volume_ratio_confirmation", 0.0)))
+    if vol_ratio <= 0.05 and scan_line:
+        m_vr = re.search(r"\bvr=([0-9.]+)", scan_line)
+        if m_vr:
+            vol_ratio = float(m_vr.group(1))
+    if ob_imb == 0.0 and scan_line:
+        m_ob = re.search(r"\bob=([+-]?[0-9.]+)", scan_line)
+        if m_ob:
+            ob_imb = float(m_ob.group(1))
+
     tf_1m = _dir_from_trend((tf.get("1m") or {}).get("trend") or row.get("tf_1m_dir"))
     tf_5m = _dir_from_trend((tf.get("5m") or {}).get("trend") or row.get("tf_5m_dir"))
     tf_15m = _dir_from_trend((tf.get("15m") or {}).get("trend") or row.get("tf_15m_dir"))
