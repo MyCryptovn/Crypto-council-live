@@ -565,15 +565,21 @@ def confirm_3m_price_action(symbol: str, decision: str, initial_price: float) ->
             end_ms = int(time.time() * 1000)
             start_ms = end_ms - 10 * 60 * 1000
             rows = hyper_post({"type": "candleSnapshot", "req": {"coin": coin, "interval": "1m", "startTime": start_ms, "endTime": end_ms}})
-            if not rows or len(rows) < 2:
+            if not rows or len(rows) < 3:
                 print(f"[3M CONFIRM] {symbol} phút {step}/3: Thiếu dữ liệu nến 1m")
                 continue
 
             latest_px = float(rows[-1]["c"])
-            cur_vol = float(rows[-1]["v"])
-            prev_vols = [float(r["v"]) for r in rows[:-1][-5:]]
+            # Chuẩn hóa volume nến đang mở theo thời gian trôi qua & kết hợp nến vừa đóng (rows[-2]) để tránh lỗi 0.01x đầu phút
+            open_ms = int(rows[-1].get("t") or (end_ms - 60000))
+            elapsed_s = max(12.0, min(60.0, (end_ms - open_ms) / 1000.0))
+            projected_cur_vol = float(rows[-1]["v"]) * (60.0 / elapsed_s)
+            closed_last_vol = float(rows[-2]["v"])
+            effective_vol = max(projected_cur_vol, closed_last_vol)
+
+            prev_vols = [float(r["v"]) for r in rows[:-2][-5:]]
             avg_vol = (sum(prev_vols) / len(prev_vols)) if prev_vols else 0.0
-            vol_mult = (cur_vol / avg_vol) if avg_vol > 0 else 1.0
+            vol_mult = (effective_vol / avg_vol) if avg_vol > 0 else 1.0
             drift_pct = ((latest_px - ref_px) / ref_px) * 100.0
 
             # Chặn ngay nếu đảo chiều ngược > 0.45% (bẫy bull/bear trap)
@@ -689,8 +695,29 @@ def _build_rich_council_context(ticker: str, alt_sym: str) -> dict:
     surge_long = (vol_ratio >= 1.50 and tf_5m == "UP" and tf_15m == "UP" and ob_imb >= 0.05 and rsi_1h <= 72.0)
     surge_short = (vol_ratio >= 1.50 and tf_5m == "DOWN" and tf_15m == "DOWN" and ob_imb <= -0.05 and rsi_1h >= 28.0)
 
-    long_ok = (memory_block_reason is None) and (vol_ratio >= 0.85 and tf_15m == "UP" and tf_1h != "DOWN" and ob_imb >= -0.05)
-    short_ok = (memory_block_reason is None) and (vol_ratio >= 0.85 and tf_15m == "DOWN" and tf_1h != "UP" and ob_imb <= 0.05)
+    # Bắt chân sóng sớm (Early Reversal): 1m + 5m + 15m đồng thuận + volume >= 1.35x + sổ lệnh ủng hộ (không cần chờ 1h đổi màu)
+    early_long = (
+        tf_1m == "UP"
+        and tf_5m == "UP"
+        and tf_15m == "UP"
+        and vol_ratio >= 1.35
+        and ob_imb >= 0.08
+        and rsi_1h <= 72.0
+    )
+    early_short = (
+        tf_1m == "DOWN"
+        and tf_5m == "DOWN"
+        and tf_15m == "DOWN"
+        and vol_ratio >= 1.35
+        and ob_imb <= -0.08
+        and rsi_1h >= 28.0
+    )
+
+    trend_long = (vol_ratio >= 0.85 and tf_15m == "UP" and tf_1h != "DOWN" and ob_imb >= -0.05)
+    trend_short = (vol_ratio >= 0.85 and tf_15m == "DOWN" and tf_1h != "UP" and ob_imb <= 0.05)
+
+    long_ok = (memory_block_reason is None) and (trend_long or surge_long or early_long)
+    short_ok = (memory_block_reason is None) and (trend_short or surge_short or early_short)
 
     trap_warnings = []
     if memory_block_reason:
@@ -699,12 +726,16 @@ def _build_rich_council_context(ticker: str, alt_sym: str) -> dict:
         trap_warnings.append("CẢNH BÁO BẪY SHORT ĐÁY: RSI 1h quá bán (<30) nhưng 1m đã bật UP -> Nghi vấn bot sàn hồi quét Short.")
     if rsi_1h > 70 and tf_1m == "DOWN":
         trap_warnings.append("CẢNH BÁO BẪY LONG ĐỈNH: RSI 1h quá mua (>70) nhưng 1m đã gãy DOWN -> Nghi vấn bot sàn xả quét Long.")
-    if vol_ratio < 1.0:
-        trap_warnings.append(f"THANH KHOẢN YẾU: volume_ratio={vol_ratio:.2f} < 1.0 -> Dễ bị trượt giá hoặc kéo râu giả.")
-    if surge_long and not std_long:
-        trap_warnings.append(f"KÍCH HOẠT CHẾ ĐỘ SURGE LONG: Volume nổ {vol_ratio:.2f}x kèm 5m+15m UP, bỏ qua nhiễu pullback 1m.")
-    if surge_short and not std_short:
-        trap_warnings.append(f"KÍCH HOẠT CHẾ ĐỘ SURGE SHORT: Volume nổ {vol_ratio:.2f}x kèm 5m+15m DOWN, bỏ qua nhiễu hồi 1m.")
+    if vol_ratio < 0.85:
+        trap_warnings.append(f"THANH KHOẢN YẾU: volume_ratio={vol_ratio:.2f} < 0.85 -> Dễ bị trượt giá hoặc kéo râu giả.")
+    if early_long and not trend_long:
+        trap_warnings.append(f"KÍCH HOẠT CHÂN SÓNG SỚM LONG: 1m+5m+15m đồng thuận UP kèm vol {vol_ratio:.2f}x và OB {ob_imb:+.2f}, bỏ qua độ trễ khung 1h.")
+    elif surge_long and not trend_long:
+        trap_warnings.append(f"KÍCH HOẠT CHẾ ĐỘ SURGE LONG: Volume nổ {vol_ratio:.2f}x kèm 5m+15m UP, bỏ qua độ trễ khung 1h.")
+    if early_short and not trend_short:
+        trap_warnings.append(f"KÍCH HOẠT CHÂN SÓNG SỚM SHORT: 1m+5m+15m đồng thuận DOWN kèm vol {vol_ratio:.2f}x và OB {ob_imb:+.2f}, bỏ qua độ trễ khung 1h.")
+    elif surge_short and not trend_short:
+        trap_warnings.append(f"KÍCH HOẠT CHẾ ĐỘ SURGE SHORT: Volume nổ {vol_ratio:.2f}x kèm 5m+15m DOWN, bỏ qua độ trễ khung 1h.")
 
     context["anti_trap_gate"] = {
         "tf_1m": tf_1m,
@@ -719,9 +750,9 @@ def _build_rich_council_context(ticker: str, alt_sym: str) -> dict:
         "allow_short_abc": short_ok,
         "warnings": trap_warnings or ["KHÔNG CÓ BẪY RÕ RÀNG"],
         "mandatory_instruction": (
-            "Nếu allow_long_abc=False thì CẤM ra quyết định BUY/LONG. "
-            "Nếu allow_short_abc=False thì CẤM ra quyết định SELL/SHORT. "
-            "Khi cả hai đều False, BẮT BUỘC trả về HOLD."
+        "Nếu allow_long_abc=False thì CẤM ra quyết định BUY/LONG. "
+        "Nếu allow_short_abc=False thì CẤM ra quyết định SELL/SHORT. "
+        "Khi cả hai đều False, BẮT BUỘC trả về HOLD."
         ),
     }
 
