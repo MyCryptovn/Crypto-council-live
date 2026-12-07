@@ -361,31 +361,29 @@ MEME_MIN_VOLUME_USD = float(os.getenv("SCANNER_MEME_MIN_VOLUME_USD", "150000"))
 MEME_SLOTS = int(os.getenv("SCANNER_MEME_SLOTS", "6"))
 
 def _calc_surge_bonus(row: dict) -> float:
-    """Tính điểm thưởng gia tốc dòng tiền thực tế khớp cấu trúc features của Scanner."""
+    """Tính điểm thưởng gia tốc dòng tiền thực tế + phạt bẫy bơm xả/thanh khoản ảo."""
     scores = row.get("scores") or {}
     feats = row.get("features") or {}
     tf = feats.get("timeframes") or {}
-    book = feats.get("book") or {}
+    micro = row.get("microstructure") or feats.get("microstructure") or {}
 
     direction = str(scores.get("direction") or "").upper()
     tier = str(row.get("tier") or "LARGE").upper()
 
-    # Lấy xu hướng 1m, 5m thực tế từ features -> timeframes (số > 0 là UP, < 0 là DOWN)
     t1m = safe_float((tf.get("1m") or {}).get("trend"))
     t5m = safe_float((tf.get("5m") or {}).get("trend"))
 
-    # Lấy thẳng 2 chỉ số chuẩn đã được score_market tính sẵn trong dict scores
     ob_imb = safe_float(scores.get("orderbook_imbalance"))
-    vol_ratio = safe_float(scores.get("volume_ratio_confirmation"))
-    one_min_label = str(scores.get("one_minute_label") or "TRUNG_TINH")
-
     vol_ratio = safe_float(
-        feats.get("volume_ratio_confirmation")
-        or row.get("volume_ratio_confirmation")
+        scores.get("volume_ratio_confirmation")
+        or feats.get("volume_ratio_confirmation")
         or (tf.get("15m") or {}).get("volume_ratio")
     )
+    oi_chg = safe_float(row.get("oi_change"))  # tỷ lệ thay đổi OI (vd: +0.03 = +3%)
+    taker_buy_pct = safe_float(micro.get("taker_buy_pct"), 0.5)  # 0.0 -> 1.0 (0.5 là cân bằng)
 
     bonus = 0.0
+
     # 1. Thưởng mạnh khi volume tức thời bùng nổ
     if vol_ratio >= 2.2:
         bonus += 12.0
@@ -394,7 +392,7 @@ def _calc_surge_bonus(row: dict) -> float:
     elif vol_ratio >= 1.2:
         bonus += 3.0
 
-    # 2. Thưởng khi đạt chuẩn điều kiện A & B (đồng thuận 1m/5m + sổ lệnh đè mạnh)
+    # 2. Thưởng khi đạt chuẩn đồng thuận 1m/5m + sổ lệnh L2
     if direction == "LONG":
         if t1m > 0 and t5m >= 0:
             bonus += 5.0
@@ -402,6 +400,18 @@ def _calc_surge_bonus(row: dict) -> float:
             bonus += 8.0
         elif ob_imb >= 0.15:
             bonus += 4.0
+
+        # 3. Xác nhận dòng tiền chủ động (Taker Buy) & Tiền mới đổ vào (OI tăng)
+        if taker_buy_pct >= 0.62:
+            bonus += 7.0
+        elif taker_buy_pct <= 0.42:
+            bonus -= 10.0  # Cảnh báo bẫy bull-trap: giá nhích lên nhưng phe bán đang xả chủ động
+
+        if oi_chg >= 0.02:
+            bonus += 6.0   # Tiền mới mở vị thế Long thật
+        elif oi_chg <= -0.02:
+            bonus -= 6.0   # Chỉ là short-squeeze đóng lệnh cũ, dễ đảo chiều
+
     elif direction == "SHORT":
         if t1m < 0 and t5m <= 0:
             bonus += 5.0
@@ -410,11 +420,22 @@ def _calc_surge_bonus(row: dict) -> float:
         elif ob_imb <= -0.15:
             bonus += 4.0
 
-    # 3. Ưu tiên thêm cho MEME và MID_ALT khi có dòng tiền thực sự
-    if tier in ("MEME", "MID_ALT") and (vol_ratio >= 1.5 or abs(ob_imb) >= 0.20):
+        # 3. Xác nhận phe bán chủ động (Taker Sell) & OI tăng
+        if taker_buy_pct <= 0.38:
+            bonus += 7.0
+        elif taker_buy_pct >= 0.58:
+            bonus -= 10.0  # Cảnh báo bear-trap: phe mua đang hấp thụ mạnh
+
+        if oi_chg >= 0.02:
+            bonus += 6.0   # Tiền mới mở vị thế Short thật
+        elif oi_chg <= -0.02:
+            bonus -= 6.0   # Chỉ là long-liquidation ngắn hạn
+
+    # 4. Ưu tiên thêm cho MEME và MID_ALT khi có dòng tiền thực sự (không bị bẫy Taker)
+    if tier in ("MEME", "MID_ALT") and (vol_ratio >= 1.5 or abs(ob_imb) >= 0.20) and bonus > 0:
         bonus += 4.0
 
-    return bonus
+    return round(bonus, 2)
 
 
 BLOCKED_SCAN_COINS = {"KPEPE"}
@@ -835,6 +856,65 @@ def directional_composite(features: dict) -> tuple[float, dict]:
 # LONG AND SHORT SCORING
 # ============================================================
 
+def fetch_live_taker_flow(coin: str, lookback_ms: int = 300_000) -> dict:
+    """Kéo trực tiếp giao dịch khớp lệnh thật (recentTrades) từ Hyperliquid để đo Taker Buy/Sell Delta."""
+    try:
+        resp = requests.post(
+            "https://api.hyperliquid.xyz/info",
+            json={"type": "recentTrades", "coin": coin},
+            timeout=6,
+        )
+        trades = resp.json() if resp.status_code == 200 else []
+    except Exception:
+        trades = []
+
+    if not isinstance(trades, list) or not trades:
+        return {"valid": False, "taker_buy_pct": 0.5, "net_delta_usd": 0.0, "trade_count": 0}
+
+    now_ms = int(time.time() * 1000)
+    cutoff = now_ms - lookback_ms
+    whale_buy_usd = 0.0
+    whale_sell_usd = 0.0
+    buy_usd = 0.0
+    sell_usd = 0.0
+    count = 0
+
+    for t in trades:
+        ts = int(t.get("time") or 0)
+        if ts < cutoff:
+            continue
+        px = safe_float(t.get("px"))
+        sz = safe_float(t.get("sz"))
+        notional = px * sz
+        if notional <= 0:
+            continue
+        side = str(t.get("side") or "").upper()
+        # Hyperliquid recentTrades: "B" = Taker Buy (mua chủ động), "A" = Taker Sell (bán chủ động)
+        if notional >= 2500.0:
+            if side == "B":
+                whale_buy_usd += notional
+            elif side == "A":
+                whale_sell_usd += notional
+        if side == "B":
+            buy_usd += notional
+        elif side == "A":
+            sell_usd += notional
+        count += 1
+
+    total_usd = buy_usd + sell_usd
+    if total_usd <= 0:
+        return {"valid": False, "taker_buy_pct": 0.5, "net_delta_usd": 0.0, "whale_net_usd": 0.0, "trade_count": count}
+
+    return {
+        "valid": True,
+        "taker_buy_pct": round(buy_usd / total_usd, 4),
+        "net_delta_usd": round(buy_usd - sell_usd, 2),
+        "whale_net_usd": round(whale_buy_usd - whale_sell_usd, 2),
+        "buy_usd": round(buy_usd, 2),
+        "sell_usd": round(sell_usd, 2),
+        "trade_count": count,
+    }
+
 
 def calculate_direction_scores(
     market: dict,
@@ -845,6 +925,7 @@ def calculate_direction_scores(
 
     timeframes = features.get("timeframes", {})
     book = features.get("book", {})
+    micro = features.get("microstructure") or {}
 
     imbalance = clamp(safe_float(book.get("imbalance_usd")))
     funding = safe_float(market.get("funding"))
@@ -877,6 +958,23 @@ def calculate_direction_scores(
     elif composite < -0.05:
         short_score += volume_bonus
 
+    # Taker Flow thực tế từ recentTrades (cộng SAU khi đã khởi tạo long_score/short_score)
+    taker_valid = bool(micro.get("valid"))
+    taker_buy_pct = safe_float(micro.get("taker_buy_pct"), 0.5)
+    if taker_valid:
+        taker_skew = clamp((taker_buy_pct - 0.5) / 0.25)
+        long_score += 8.0 * taker_skew
+        short_score -= 8.0 * taker_skew
+
+    # Dòng tiền cá mập khớp lệnh lẻ >= $2,500
+    whale_net = safe_float(micro.get("whale_net_usd"))
+    if taker_valid and abs(whale_net) >= 15000.0:
+        whale_bonus = min(4.0, (abs(whale_net) / 50000.0) * 4.0)
+        if whale_net > 0:
+            long_score += whale_bonus
+        else:
+            short_score += whale_bonus
+
     # RSI extreme (tính trước để kết hợp với tín hiệu bơm/xả 1m)
     rsi_5m = safe_float(timeframes.get("5m", {}).get("rsi14"), 50.0)
     rsi_15m = safe_float(timeframes.get("15m", {}).get("rsi14"), 50.0)
@@ -897,11 +995,17 @@ def calculate_direction_scores(
     one_minute_label = one_min.get("bom_xa_label") or "TRUNG_TINH"
 
     if one_minute_label == "BOM_MANH" and rsi_reference <= 72:
-        long_score += 6.0
-        short_score -= 2.0
+        if not taker_valid or taker_buy_pct >= 0.56:
+            long_score += 6.0
+            short_score -= 2.0
+        else:
+            long_score -= 4.0  # Bơm giá 1m nhưng Taker Buy yếu -> bẫy dụ Long
     elif one_minute_label == "XA_MANH" and rsi_reference >= 28:
-        short_score += 6.0
-        long_score -= 2.0
+        if not taker_valid or taker_buy_pct <= 0.44:
+            short_score += 6.0
+            long_score -= 2.0
+        else:
+            short_score -= 4.0  # Xả giá 1m nhưng lực mua hấp thụ mạnh -> bẫy quét Short
 
     # OI confirmation (thưởng mạnh hơn khi giá đi kèm dòng tiền OI mới)
     oi_confirmation = 0.0
@@ -931,6 +1035,10 @@ def calculate_direction_scores(
         "direction_gap": round(abs(long_score - short_score), 2),
         "directional_composite": round(composite, 4),
         "timeframe_signals": timeframe_signals,
+        "taker_buy_pct": round(taker_buy_pct, 4),
+        "net_taker_delta_usd": safe_float(micro.get("net_delta_usd")),
+        "whale_net_usd": safe_float(micro.get("whale_net_usd")),
+        "taker_buy_pct", "net_taker_delta_usd", "whale_net_usd",
         "volume_ratio_confirmation": round(volume_ratio, 4),
         "rsi_reference": round(rsi_reference, 2),
         "funding": funding,
@@ -954,6 +1062,7 @@ def analyze_market(
     coin = str(market["coin"])
 
     features = compute_market_features(coin)
+    features["microstructure"] = fetch_live_taker_flow(coin)
 
     oi_change = calculate_oi_change(
         market,
@@ -989,6 +1098,8 @@ def analyze_market(
         ),
         "funding": safe_float(market.get("funding")),
         "tier": market.get("tier", "LARGE"),
+        "oi_change": oi_change,
+        "microstructure": features["microstructure"],
         "quality": quality,
         "scores": scores,
         "features": features,
@@ -1029,7 +1140,6 @@ def analyze_market(
 # CANDIDATE & REPORTING
 # ============================================================
 
-
 def format_candidate_line(rank: int, row: dict, direction: str) -> str:
     scores = row["scores"]
     quality = row["quality"]
@@ -1039,6 +1149,7 @@ def format_candidate_line(rank: int, row: dict, direction: str) -> str:
         if direction == "LONG"
         else scores["short_score"]
     )
+    oi_str = f"{scores['oi_change_pct']:+.2f}%" if scores.get("oi_change_pct") is not None else "n/a"
 
     return (
         f"{rank:02d} {row['symbol']}/USD "
@@ -1047,6 +1158,11 @@ def format_candidate_line(rank: int, row: dict, direction: str) -> str:
         f"long_score={scores['long_score']:.2f} "
         f"short_score={scores['short_score']:.2f} "
         f"mtf_score={score / 100:.4f} "
+        f"vr={scores['volume_ratio_confirmation']:.2f} "
+        f"ob={scores['orderbook_imbalance']:+.2f} "
+        f"taker_buy={scores['taker_buy_pct']*100:.1f}% "
+        f"whale=${scores.get('whale_net_usd', 0.0):+,.0f} "
+        f"oi_chg={oi_str} "
         f"vol24h=${row['day_volume_usd']:,.0f} "
         f"spread={quality['spread_bps']:.3f} "
         f"depth10bps=${quality['depth_10bps_usd']:,.0f}"
