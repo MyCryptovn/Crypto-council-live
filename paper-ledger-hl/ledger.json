@@ -3165,6 +3165,51 @@
    "scan": "02 FARTCOIN/USD direction=LONG score=69.64 long_score=69.64 short_score=31.24 mtf_score=0.6964 vr=1.25 ob=+0.16 taker_buy=50.0% whale=$+0 oi_chg=n/a vol24h=$6,276,056 spread=3.259 depth10bps=$26,592",
    "cfg": "hl-v11",
    "src": "hyperliquid"
+  },
+  {
+   "id": "47774941205-STX/USD",
+   "symbol": "STX/USD",
+   "pair": "STX/USD",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796629945,
+   "entry": 0.21398499999999998,
+   "btc0": 47898.5,
+   "status": "open",
+   "spread": 0.0,
+   "scan": "01 STX/USD direction=LONG score=80.06 long_score=80.06 short_score=19.94 mtf_score=0.8006 vr=0.95 ob=+0.05 taker_buy=73.2% whale=$+0 oi_chg=n/a vol24h=$390,934 spread=6.083 depth10bps=$11,282",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "47774941205-WIF/USD",
+   "symbol": "WIF/USD",
+   "pair": "WIF/USD",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796629945,
+   "entry": 0.12573499999999999,
+   "btc0": 47898.5,
+   "status": "open",
+   "spread": 0.0,
+   "scan": "01 WIF/USD direction=SHORT score=68.34 long_score=31.66 short_score=68.34 mtf_score=0.6834 vr=0.62 ob=-0.05 taker_buy=6.9% whale=$+0 oi_chg=n/a vol24h=$879,124 spread=0.797 depth10bps=$7,031",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "47774941205-POPCAT/USD",
+   "symbol": "POPCAT/USD",
+   "pair": "POPCAT/USD",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796629945,
+   "entry": 0.024079,
+   "btc0": 47898.5,
+   "status": "open",
+   "spread": 0.0,
+   "scan": "02 POPCAT/USD direction=SHORT score=56.22 long_score=43.79 short_score=56.22 mtf_score=0.5622 vr=1.00 ob=-0.42 taker_buy=57.2% whale=$+0 oi_chg=n/a vol24h=$182,765 spread=14.546 depth10bps=$7,149",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
   }
  ]
 }
