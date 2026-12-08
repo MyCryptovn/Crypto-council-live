@@ -2851,11 +2851,14 @@
    "t0": 1796527456,
    "entry": 0.063845,
    "btc0": 44372.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.0017229227034223351,
    "scan": "03 STRK/USD direction=LONG score=71.15 long_score=71.15 short_score=28.85 mtf_score=0.7115 vol24h=$89,388,013 spread=4.716 depth10bps=$9,973",
    "cfg": "hl-v11",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 0.06176,
+   "t1": 1796700256.0,
+   "move_pct": -3.266
   },
   {
    "id": "47602756231-VVV/USD",
@@ -2866,11 +2869,14 @@
    "t0": 1796527456,
    "entry": 24.118000000000002,
    "btc0": 44372.5,
-   "status": "open",
+   "status": "closed",
    "spread": 8.292561572265077e-05,
    "scan": "01 VVV/USD direction=LONG score=69.24 long_score=69.24 short_score=37.76 mtf_score=0.6924 vol24h=$18,022,560 spread=0.418 depth10bps=$8,859",
    "cfg": "hl-v11",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 23.536,
+   "t1": 1796700256.0,
+   "move_pct": -2.413
   },
   {
    "id": "47602756231-ASTER/USD",
@@ -2881,11 +2887,14 @@
    "t0": 1796527456,
    "entry": 0.39126,
    "btc0": 44372.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.0002555845218013316,
    "scan": "05 ASTER/USD direction=LONG score=67.52 long_score=67.52 short_score=32.48 mtf_score=0.6752 vol24h=$2,924,653 spread=2.812 depth10bps=$33,800",
    "cfg": "hl-v11",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 0.38987,
+   "t1": 1796700256.0,
+   "move_pct": -0.355
   },
   {
    "id": "47602756231-PUMP/USD",
@@ -2896,11 +2905,14 @@
    "t0": 1796527456,
    "entry": 0.002235,
    "btc0": 44372.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.0008948545861298727,
    "scan": "04 PUMP/USD direction=LONG score=64.53 long_score=64.53 short_score=35.47 mtf_score=0.6453 vol24h=$26,920,655 spread=4.475 depth10bps=$38,125",
    "cfg": "hl-v11",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 0.00233,
+   "t1": 1796700256.0,
+   "move_pct": 4.251
   },
   {
    "id": "47613023622-TRUMP/USD",
@@ -3470,7 +3482,8 @@
    "spread": 0.0,
    "scan": "02 FARTCOIN/USD direction=SHORT score=73.81 long_score=26.19 short_score=73.81 mtf_score=0.7381 vr=0.90 ob=-0.05 taker_buy=32.1% whale=$+0 oi_chg=n/a vol24h=$4,611,707 spread=6.624 depth10bps=$23,599",
    "cfg": "hl-v11",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "council_checked_at": 1796706882
   },
   {
    "id": "47976219911-PUMP/USD",
