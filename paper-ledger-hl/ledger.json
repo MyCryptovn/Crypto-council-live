@@ -3603,6 +3603,21 @@
    "scan": "04 ZETA/USD direction=LONG score=65.35 long_score=65.35 short_score=34.65 mtf_score=0.6535 vr=0.47 ob=-0.13 taker_buy=45.8% whale=$+0 oi_chg=n/a vol24h=$10,713,578 spread=1.156 depth10bps=$6,117",
    "cfg": "hl-v11",
    "src": "hyperliquid"
+  },
+  {
+   "id": "48072443387-PUMP/USD",
+   "symbol": "PUMP/USD",
+   "pair": "PUMP/USD",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796737422,
+   "entry": 0.0024415,
+   "btc0": 47642.5,
+   "status": "open",
+   "spread": 0.0,
+   "scan": "01 PUMP/USD direction=LONG score=73.63 long_score=73.63 short_score=26.37 mtf_score=0.7363 vr=0.89 ob=+0.09 taker_buy=100.0% whale=$+0 oi_chg=n/a vol24h=$11,555,868 spread=4.099 depth10bps=$39,879",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
   }
  ]
 }
