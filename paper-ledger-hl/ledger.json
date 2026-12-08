@@ -3543,6 +3543,66 @@
    "scan": "03 WIF/USD direction=SHORT score=65.58 long_score=34.54 short_score=65.58 mtf_score=0.6558 vr=1.03 ob=-0.11 taker_buy=87.0% whale=$+0 oi_chg=n/a vol24h=$712,609 spread=1.638 depth10bps=$7,904",
    "cfg": "hl-v11",
    "src": "hyperliquid"
+  },
+  {
+   "id": "48044732710-PNUT/USD",
+   "symbol": "PNUT/USD",
+   "pair": "PNUT/USD",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796727656,
+   "entry": 0.02464,
+   "btc0": 47660.5,
+   "status": "open",
+   "spread": 0.0,
+   "scan": "02 PNUT/USD direction=LONG score=72.57 long_score=72.57 short_score=27.43 mtf_score=0.7257 vr=0.46 ob=-0.12 taker_buy=77.5% whale=$+0 oi_chg=n/a vol24h=$209,637 spread=8.120 depth10bps=$6,007",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "48044732710-TRUMP/USD",
+   "symbol": "TRUMP/USD",
+   "pair": "TRUMP/USD",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796727656,
+   "entry": 0.769035,
+   "btc0": 47660.5,
+   "status": "open",
+   "spread": 0.0,
+   "scan": "01 TRUMP/USD direction=LONG score=72.04 long_score=72.04 short_score=33.03 mtf_score=0.7204 vr=2.45 ob=+0.30 taker_buy=0.0% whale=$+0 oi_chg=n/a vol24h=$4,374,962 spread=3.000 depth10bps=$35,323",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "48044732710-PUMP/USD",
+   "symbol": "PUMP/USD",
+   "pair": "PUMP/USD",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796727657,
+   "entry": 0.0024265,
+   "btc0": 47660.5,
+   "status": "open",
+   "spread": 0.0,
+   "scan": "03 PUMP/USD direction=LONG score=66.71 long_score=66.71 short_score=36.79 mtf_score=0.6671 vr=3.60 ob=+0.13 taker_buy=22.2% whale=$+0 oi_chg=n/a vol24h=$10,518,810 spread=4.149 depth10bps=$54,405",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "48044732710-ZETA/USD",
+   "symbol": "ZETA/USD",
+   "pair": "ZETA/USD",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796727657,
+   "entry": 0.08705,
+   "btc0": 47660.5,
+   "status": "open",
+   "spread": 0.0,
+   "scan": "04 ZETA/USD direction=LONG score=65.35 long_score=65.35 short_score=34.65 mtf_score=0.6535 vr=0.47 ob=-0.13 taker_buy=45.8% whale=$+0 oi_chg=n/a vol24h=$10,713,578 spread=1.156 depth10bps=$6,117",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
   }
  ]
 }
