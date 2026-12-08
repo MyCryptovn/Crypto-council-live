@@ -39,58 +39,63 @@ jobs:
 
           ledger_path = "paper-ledger-hl/ledger.json"
           report_path = "paper-ledger-hl/report.md"
-          open_count = 0
+          open_symbols = []
+
+          CLOSED_STATES = {
+              "CLOSED", "CLOSE", "CANCELLED", "CANCELED", "EXPIRED",
+              "REJECTED", "STOPPED", "TP", "SL", "WIN", "LOSS", "DONE"
+          }
+
+          def scan_node(node, parent_key=""):
+              if isinstance(node, list):
+                  for item in node:
+                      scan_node(item, parent_key)
+              elif isinstance(node, dict):
+                  # Kiểm tra xem dict hiện tại có phải là 1 bản ghi lệnh không
+                  side = str(
+                      node.get("side") or node.get("direction") or node.get("decision")
+                      or node.get("signal_side") or node.get("action") or node.get("position_side") or ""
+                  ).upper()
+                  symbol = str(node.get("symbol") or node.get("coin") or node.get("pair") or parent_key or "")
+
+                  if side in {"BUY", "SELL", "LONG", "SHORT"}:
+                      status = str(node.get("status") or node.get("state") or node.get("outcome") or node.get("result") or "").upper()
+                      is_closed_flag = node.get("closed") is True or node.get("is_open") is False
+                      closed_at = node.get("closed_at") or node.get("exit_time") or node.get("close_time")
+                      exit_px = node.get("exit_price") or node.get("close_price")
+                      has_exit_px = exit_px not in (None, "", 0, 0.0, "0")
+
+                      if not is_closed_flag and not closed_at and not has_exit_px and status not in CLOSED_STATES:
+                          open_symbols.append(f"{symbol}:{side}")
+                          return
+
+                  for k, v in node.items():
+                      scan_node(v, str(k))
 
           if os.path.exists(ledger_path):
               try:
                   with open(ledger_path, "r", encoding="utf-8") as f:
                       data = json.load(f)
-
-                  rows = []
-                  if isinstance(data, list):
-                      rows.extend(data)
-                  elif isinstance(data, dict):
-                      for key in ("open_positions", "positions", "trades", "entries", "orders", "open"):
-                          val = data.get(key)
-                          if isinstance(val, list):
-                              rows.extend(val)
-                          elif isinstance(val, dict):
-                              rows.extend(val.values())
-
-                  seen_ids = set()
-                  for idx, r in enumerate(rows):
-                      if not isinstance(r, dict):
-                          continue
-                      rec_id = r.get("id") or r.get("trade_id") or r.get("order_id") or f"{r.get('symbol')}_{r.get('opened_at')}_{idx}"
-                      if rec_id in seen_ids:
-                          continue
-                      seen_ids.add(rec_id)
-
-                      side = str(r.get("side") or r.get("direction") or r.get("decision") or r.get("signal_side") or "").upper()
-                      if side not in {"BUY", "SELL", "LONG", "SHORT"}:
-                          continue
-
-                      status = str(r.get("status") or r.get("state") or "").upper()
-                      closed_at = r.get("closed_at") or r.get("exit_time") or r.get("exit_price") or r.get("close_price")
-
-                      if status in {"CLOSED", "CANCELLED", "CANCELED", "EXPIRED", "REJECTED", "STOPPED", "TP", "SL"}:
-                          continue
-                      if status in {"OPEN", "ACTIVE", "PENDING", "HOLDING", "FILLED", "EXECUTED", "RUNNING"} or not closed_at:
-                          open_count += 1
+                  if isinstance(data, dict):
+                      print("Ledger top keys:", list(data.keys()))
+                  scan_node(data)
               except Exception as e:
                   print(f"Warning reading ledger.json: {e}")
 
-          # Dự phòng: nếu ledger.json trả 0 nhưng report.md vẫn ghi đang có lệnh OPEN
-          if open_count == 0 and os.path.exists(report_path):
+          # Dự phòng quét từng dòng trong report.md nếu ledger.json chưa đồng bộ
+          if not open_symbols and os.path.exists(report_path):
               try:
                   with open(report_path, "r", encoding="utf-8") as f:
-                      txt = f.read()
-                  if re.search(r"\b(OPEN|HOLDING)\b", txt) and re.search(r"\b(BUY|SELL|LONG|SHORT)\b", txt):
-                      open_count = 1
+                      for line in f:
+                          up = line.upper()
+                          if any(w in up for w in ("OPEN", "PENDING", "HOLDING")) and not any(c in up for c in ("CLOSED", "WIN", "LOSS")):
+                              if re.search(r"\b(BUY|SELL|LONG|SHORT)\b", up):
+                                  open_symbols.append(line.strip()[:60])
               except Exception as e:
                   print(f"Warning reading report.md: {e}")
 
-          print(f"Open BUY/SELL positions detected: {open_count}")
+          open_count = len(open_symbols)
+          print(f"Open BUY/SELL positions detected: {open_count} -> {open_symbols}")
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
               out.write(f"has_open={'true' if open_count > 0 else 'false'}\n")
           EOF
