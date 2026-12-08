@@ -1,546 +1,6 @@
 {
   "closed_trades": [
     {
-      "trade_id": "46649666115-ZEC/USD",
-      "symbol": "ZEC/USD",
-      "side": "",
-      "pnl_pct": 0.0,
-      "closed_at": "2026-12-07T08:07:41.011511+00:00",
-      "closed_ts": 1796630861.0115132,
-      "exit_reason": "CLOSED"
-    },
-    {
-      "trade_id": "46649666115-ZRO/USD",
-      "symbol": "ZRO/USD",
-      "side": "",
-      "pnl_pct": 0.0,
-      "closed_at": "2026-12-07T08:07:41.011518+00:00",
-      "closed_ts": 1796630861.0115206,
-      "exit_reason": "CLOSED"
-    },
-    {
-      "trade_id": "46649666115-PUMP/USD",
-      "symbol": "PUMP/USD",
-      "side": "",
-      "pnl_pct": 0.0,
-      "closed_at": "2026-12-07T08:07:41.011522+00:00",
-      "closed_ts": 1796630861.0115244,
-      "exit_reason": "CLOSED"
-    },
-    {
-      "trade_id": "46663439748-TRUMP/USD",
-      "symbol": "TRUMP/USD",
-      "side": "",
-      "pnl_pct": 0.0,
-      "closed_at": "2026-12-07T08:07:41.011526+00:00",
-      "closed_ts": 1796630861.0115283,
-      "exit_reason": "CLOSED"
-    },
-    {
-      "trade_id": "46663439748-NEAR/USD",
-      "symbol": "NEAR/USD",
-      "side": "",
-      "pnl_pct": 0.0,
-      "closed_at": "2026-12-07T08:07:41.011529+00:00",
-      "closed_ts": 1796630861.011547,
-      "exit_reason": "CLOSED"
-    },
-    {
-      "trade_id": "46663439748-ENA/USD",
-      "symbol": "ENA/USD",
-      "side": "",
-      "pnl_pct": 0.0,
-      "closed_at": "2026-12-07T08:07:41.011549+00:00",
-      "closed_ts": 1796630861.0115523,
-      "exit_reason": "CLOSED"
-    },
-    {
-      "trade_id": "46674329240-TRUMP/USD",
-      "symbol": "TRUMP/USD",
-      "side": "",
-      "pnl_pct": 0.0,
-      "closed_at": "2026-12-07T08:07:41.011554+00:00",
-      "closed_ts": 1796630861.0115583,
-      "exit_reason": "CLOSED"
-    },
-    {
-      "trade_id": "46674329240-BTC/USD",
-      "symbol": "BTC/USD",
-      "side": "",
-      "pnl_pct": 0.0,
-      "closed_at": "2026-12-07T08:07:41.011560+00:00",
-      "closed_ts": 1796630861.0115619,
-      "exit_reason": "CLOSED"
-    },
-    {
-      "trade_id": "46674329240-NEAR/USD",
-      "symbol": "NEAR/USD",
-      "side": "",
-      "pnl_pct": 0.0,
-      "closed_at": "2026-12-07T08:07:41.011563+00:00",
-      "closed_ts": 1796630861.011566,
-      "exit_reason": "CLOSED"
-    },
-    {
-      "trade_id": "46710242029-NEAR/USD",
-      "symbol": "NEAR/USD",
-      "side": "",
-      "pnl_pct": 0.0,
-      "closed_at": "2026-12-07T08:07:41.011567+00:00",
-      "closed_ts": 1796630861.0115697,
-      "exit_reason": "CLOSED"
-    },
-    {
-      "trade_id": "46710242029-ZEC/USD",
-      "symbol": "ZEC/USD",
-      "side": "",
-      "pnl_pct": 0.0,
-      "closed_at": "2026-12-07T08:07:41.011571+00:00",
-      "closed_ts": 1796630861.0115733,
-      "exit_reason": "CLOSED"
-    },
-    {
-      "trade_id": "46710242029-BTC/USD",
-      "symbol": "BTC/USD",
-      "side": "",
-      "pnl_pct": 0.0,
-      "closed_at": "2026-12-07T08:07:41.011575+00:00",
-      "closed_ts": 1796630861.011577,
-      "exit_reason": "CLOSED"
-    },
-    {
-      "trade_id": "46771279479-BTC/USD",
-      "symbol": "BTC/USD",
-      "side": "",
-      "pnl_pct": 0.0,
-      "closed_at": "2026-12-07T08:07:41.011578+00:00",
-      "closed_ts": 1796630861.0115805,
-      "exit_reason": "CLOSED"
-    },
-    {
-      "trade_id": "46771279479-ETH/USD",
-      "symbol": "ETH/USD",
-      "side": "",
-      "pnl_pct": 0.0,
-      "closed_at": "2026-12-07T08:07:41.011582+00:00",
-      "closed_ts": 1796630861.011584,
-      "exit_reason": "CLOSED"
-    },
-    {
-      "trade_id": "46771279479-ZEC/USD",
-      "symbol": "ZEC/USD",
-      "side": "",
-      "pnl_pct": 0.0,
-      "closed_at": "2026-12-07T08:07:41.011585+00:00",
-      "closed_ts": 1796630861.0115879,
-      "exit_reason": "CLOSED"
-    },
-    {
-      "trade_id": "46818358364-STRK/USD",
-      "symbol": "STRK/USD",
-      "side": "",
-      "pnl_pct": 0.0,
-      "closed_at": "2026-12-07T08:07:41.011589+00:00",
-      "closed_ts": 1796630861.0115914,
-      "exit_reason": "CLOSED"
-    },
-    {
-      "trade_id": "46818358364-ZEC/USD",
-      "symbol": "ZEC/USD",
-      "side": "",
-      "pnl_pct": 0.0,
-      "closed_at": "2026-12-07T08:07:41.011593+00:00",
-      "closed_ts": 1796630861.011595,
-      "exit_reason": "CLOSED"
-    },
-    {
-      "trade_id": "46818358364-NEAR/USD",
-      "symbol": "NEAR/USD",
-      "side": "",
-      "pnl_pct": 0.0,
-      "closed_at": "2026-12-07T08:07:41.011597+00:00",
-      "closed_ts": 1796630861.0115993,
-      "exit_reason": "CLOSED"
-    },
-    {
-      "trade_id": "46838222329-TRUMP/USD",
-      "symbol": "TRUMP/USD",
-      "side": "",
-      "pnl_pct": 0.0,
-      "closed_at": "2026-12-07T08:07:41.011601+00:00",
-      "closed_ts": 1796630861.0116029,
-      "exit_reason": "CLOSED"
-    },
-    {
-      "trade_id": "46838222329-PUMP/USD",
-      "symbol": "PUMP/USD",
-      "side": "",
-      "pnl_pct": 0.0,
-      "closed_at": "2026-12-07T08:07:41.011604+00:00",
-      "closed_ts": 1796630861.0116067,
-      "exit_reason": "CLOSED"
-    },
-    {
-      "trade_id": "46838222329-BTC/USD",
-      "symbol": "BTC/USD",
-      "side": "",
-      "pnl_pct": 0.0,
-      "closed_at": "2026-12-07T08:07:41.011608+00:00",
-      "closed_ts": 1796630861.0116103,
-      "exit_reason": "CLOSED"
-    },
-    {
-      "trade_id": "46863525129-NEAR/USD",
-      "symbol": "NEAR/USD",
-      "side": "",
-      "pnl_pct": 0.0,
-      "closed_at": "2026-12-07T08:07:41.011614+00:00",
-      "closed_ts": 1796630861.0116162,
-      "exit_reason": "CLOSED"
-    },
-    {
-      "trade_id": "46863525129-HYPE/USD",
-      "symbol": "HYPE/USD",
-      "side": "",
-      "pnl_pct": 0.0,
-      "closed_at": "2026-12-07T08:07:41.011618+00:00",
-      "closed_ts": 1796630861.0116198,
-      "exit_reason": "CLOSED"
-    },
-    {
-      "trade_id": "46863525129-TRUMP/USD",
-      "symbol": "TRUMP/USD",
-      "side": "",
-      "pnl_pct": 0.0,
-      "closed_at": "2026-12-07T08:07:41.011621+00:00",
-      "closed_ts": 1796630861.0116234,
-      "exit_reason": "CLOSED"
-    },
-    {
-      "trade_id": "46866680161-NEAR/USD",
-      "symbol": "NEAR/USD",
-      "side": "",
-      "pnl_pct": 0.0,
-      "closed_at": "2026-12-07T08:07:41.011625+00:00",
-      "closed_ts": 1796630861.0116272,
-      "exit_reason": "CLOSED"
-    },
-    {
-      "trade_id": "46866680161-ZEC/USD",
-      "symbol": "ZEC/USD",
-      "side": "",
-      "pnl_pct": 0.0,
-      "closed_at": "2026-12-07T08:07:41.011629+00:00",
-      "closed_ts": 1796630861.0116308,
-      "exit_reason": "CLOSED"
-    },
-    {
-      "trade_id": "46866680161-HYPE/USD",
-      "symbol": "HYPE/USD",
-      "side": "",
-      "pnl_pct": 0.0,
-      "closed_at": "2026-12-07T08:07:41.011632+00:00",
-      "closed_ts": 1796630861.0116343,
-      "exit_reason": "CLOSED"
-    },
-    {
-      "trade_id": "46895478981-STRK/USD",
-      "symbol": "STRK/USD",
-      "side": "",
-      "pnl_pct": 0.0,
-      "closed_at": "2026-12-07T08:07:41.011636+00:00",
-      "closed_ts": 1796630861.0116382,
-      "exit_reason": "CLOSED"
-    },
-    {
-      "trade_id": "46895478981-PUMP/USD",
-      "symbol": "PUMP/USD",
-      "side": "",
-      "pnl_pct": 0.0,
-      "closed_at": "2026-12-07T08:07:41.011640+00:00",
-      "closed_ts": 1796630861.0116417,
-      "exit_reason": "CLOSED"
-    },
-    {
-      "trade_id": "46895478981-ZEC/USD",
-      "symbol": "ZEC/USD",
-      "side": "",
-      "pnl_pct": 0.0,
-      "closed_at": "2026-12-07T08:07:41.011643+00:00",
-      "closed_ts": 1796630861.0116458,
-      "exit_reason": "CLOSED"
-    },
-    {
-      "trade_id": "46994470234-STRK/USD",
-      "symbol": "STRK/USD",
-      "side": "",
-      "pnl_pct": 0.0,
-      "closed_at": "2026-12-07T08:07:41.011647+00:00",
-      "closed_ts": 1796630861.0116496,
-      "exit_reason": "CLOSED"
-    },
-    {
-      "trade_id": "46994470234-ZEC/USD",
-      "symbol": "ZEC/USD",
-      "side": "",
-      "pnl_pct": 0.0,
-      "closed_at": "2026-12-07T08:07:41.011651+00:00",
-      "closed_ts": 1796630861.0116532,
-      "exit_reason": "CLOSED"
-    },
-    {
-      "trade_id": "46994470234-HYPE/USD",
-      "symbol": "HYPE/USD",
-      "side": "",
-      "pnl_pct": 0.0,
-      "closed_at": "2026-12-07T08:07:41.011654+00:00",
-      "closed_ts": 1796630861.0116568,
-      "exit_reason": "CLOSED"
-    },
-    {
-      "trade_id": "47046666999-BTC/USD",
-      "symbol": "BTC/USD",
-      "side": "",
-      "pnl_pct": 8.871,
-      "closed_at": "2026-12-07T08:07:41.011658+00:00",
-      "closed_ts": 1796630861.0116606,
-      "exit_reason": "TIME"
-    },
-    {
-      "trade_id": "47046666999-HYPE/USD",
-      "symbol": "HYPE/USD",
-      "side": "",
-      "pnl_pct": 0.0,
-      "closed_at": "2026-12-07T08:07:41.011662+00:00",
-      "closed_ts": 1796630861.0116646,
-      "exit_reason": "CLOSED"
-    },
-    {
-      "trade_id": "47046666999-PUMP/USD",
-      "symbol": "PUMP/USD",
-      "side": "",
-      "pnl_pct": 0.0,
-      "closed_at": "2026-12-07T08:07:41.011666+00:00",
-      "closed_ts": 1796630861.0116682,
-      "exit_reason": "CLOSED"
-    },
-    {
-      "trade_id": "47096155658-PUMP/USD",
-      "symbol": "PUMP/USD",
-      "side": "",
-      "pnl_pct": 0.0,
-      "closed_at": "2026-12-07T08:07:41.011670+00:00",
-      "closed_ts": 1796630861.011674,
-      "exit_reason": "CLOSED"
-    },
-    {
-      "trade_id": "47096155658-TRUMP/USD",
-      "symbol": "TRUMP/USD",
-      "side": "",
-      "pnl_pct": 0.0,
-      "closed_at": "2026-12-07T08:07:41.011675+00:00",
-      "closed_ts": 1796630861.011678,
-      "exit_reason": "CLOSED"
-    },
-    {
-      "trade_id": "47115721469-PUMP/USD",
-      "symbol": "PUMP/USD",
-      "side": "",
-      "pnl_pct": 0.0,
-      "closed_at": "2026-12-07T08:07:41.011679+00:00",
-      "closed_ts": 1796630861.0116816,
-      "exit_reason": "CLOSED"
-    },
-    {
-      "trade_id": "47134958362-NEAR/USD",
-      "symbol": "NEAR/USD",
-      "side": "",
-      "pnl_pct": 0.0,
-      "closed_at": "2026-12-07T08:07:41.011683+00:00",
-      "closed_ts": 1796630861.0116851,
-      "exit_reason": "CLOSED"
-    },
-    {
-      "trade_id": "47134958362-TRUMP/USD",
-      "symbol": "TRUMP/USD",
-      "side": "",
-      "pnl_pct": 0.0,
-      "closed_at": "2026-12-07T08:07:41.011688+00:00",
-      "closed_ts": 1796630861.0116909,
-      "exit_reason": "CLOSED"
-    },
-    {
-      "trade_id": "47137678549-NEAR/USD",
-      "symbol": "NEAR/USD",
-      "side": "",
-      "pnl_pct": 0.0,
-      "closed_at": "2026-12-07T08:07:41.011692+00:00",
-      "closed_ts": 1796630861.0116944,
-      "exit_reason": "CLOSED"
-    },
-    {
-      "trade_id": "47137678549-TRUMP/USD",
-      "symbol": "TRUMP/USD",
-      "side": "",
-      "pnl_pct": 0.0,
-      "closed_at": "2026-12-07T08:07:41.011696+00:00",
-      "closed_ts": 1796630861.0116982,
-      "exit_reason": "CLOSED"
-    },
-    {
-      "trade_id": "47186063235-PUMP/USD",
-      "symbol": "PUMP/USD",
-      "side": "",
-      "pnl_pct": 0.0,
-      "closed_at": "2026-12-07T08:07:41.011699+00:00",
-      "closed_ts": 1796630861.0117018,
-      "exit_reason": "CLOSED"
-    },
-    {
-      "trade_id": "47186063235-ZEC/USD",
-      "symbol": "ZEC/USD",
-      "side": "",
-      "pnl_pct": 0.0,
-      "closed_at": "2026-12-07T08:07:41.011703+00:00",
-      "closed_ts": 1796630861.0117059,
-      "exit_reason": "CLOSED"
-    },
-    {
-      "trade_id": "47234986712-PUMP/USD",
-      "symbol": "PUMP/USD",
-      "side": "",
-      "pnl_pct": 0.0,
-      "closed_at": "2026-12-07T08:07:41.011707+00:00",
-      "closed_ts": 1796630861.0117097,
-      "exit_reason": "CLOSED"
-    },
-    {
-      "trade_id": "47234986712-ZEC/USD",
-      "symbol": "ZEC/USD",
-      "side": "",
-      "pnl_pct": 0.0,
-      "closed_at": "2026-12-07T08:07:41.011713+00:00",
-      "closed_ts": 1796630861.0117154,
-      "exit_reason": "CLOSED"
-    },
-    {
-      "trade_id": "47308902316-TRUMP/USD",
-      "symbol": "TRUMP/USD",
-      "side": "",
-      "pnl_pct": 0.0,
-      "closed_at": "2026-12-07T08:07:41.011717+00:00",
-      "closed_ts": 1796630861.0117192,
-      "exit_reason": "CLOSED"
-    },
-    {
-      "trade_id": "47367781003-WLFI/USD",
-      "symbol": "WLFI/USD",
-      "side": "",
-      "pnl_pct": -3.64,
-      "closed_at": "2026-12-07T08:07:41.011720+00:00",
-      "closed_ts": 1796630861.0117228,
-      "exit_reason": "SL"
-    },
-    {
-      "trade_id": "47367781003-XRP/USD",
-      "symbol": "XRP/USD",
-      "side": "",
-      "pnl_pct": 7.371,
-      "closed_at": "2026-12-07T08:07:41.011724+00:00",
-      "closed_ts": 1796630861.0117269,
-      "exit_reason": "HL_GIVEBACK_EXIT"
-    },
-    {
-      "trade_id": "47367781003-CRV/USD",
-      "symbol": "CRV/USD",
-      "side": "",
-      "pnl_pct": -3.689,
-      "closed_at": "2026-12-07T08:07:41.011728+00:00",
-      "closed_ts": 1796630861.0117307,
-      "exit_reason": "SL"
-    },
-    {
-      "trade_id": "47367781003-FARTCOIN/USD",
-      "symbol": "FARTCOIN/USD",
-      "side": "",
-      "pnl_pct": 27.796,
-      "closed_at": "2026-12-07T08:07:41.011732+00:00",
-      "closed_ts": 1796630861.0117345,
-      "exit_reason": "HL_GIVEBACK_EXIT"
-    },
-    {
-      "trade_id": "47367781003-UNI/USD",
-      "symbol": "UNI/USD",
-      "side": "",
-      "pnl_pct": 7.845,
-      "closed_at": "2026-12-07T08:07:41.011736+00:00",
-      "closed_ts": 1796630861.0117383,
-      "exit_reason": "HL_GIVEBACK_EXIT"
-    },
-    {
-      "trade_id": "47498434257-STRK/USD",
-      "symbol": "STRK/USD",
-      "side": "",
-      "pnl_pct": -0.75,
-      "closed_at": "2026-12-07T08:07:41.011740+00:00",
-      "closed_ts": 1796630861.0117424,
-      "exit_reason": "HL_FLOW_CUT"
-    },
-    {
-      "trade_id": "47498434257-XMR/USD",
-      "symbol": "XMR/USD",
-      "side": "",
-      "pnl_pct": -0.872,
-      "closed_at": "2026-12-07T08:07:41.011746+00:00",
-      "closed_ts": 1796630861.0117483,
-      "exit_reason": "HL_FLOW_CUT"
-    },
-    {
-      "trade_id": "47498434257-DOGE/USD",
-      "symbol": "DOGE/USD",
-      "side": "",
-      "pnl_pct": -0.368,
-      "closed_at": "2026-12-07T08:07:41.011750+00:00",
-      "closed_ts": 1796630861.0117521,
-      "exit_reason": "HL_FLOW_CUT"
-    },
-    {
-      "trade_id": "47498434257-BTC/USD",
-      "symbol": "BTC/USD",
-      "side": "",
-      "pnl_pct": -0.756,
-      "closed_at": "2026-12-07T08:07:41.011754+00:00",
-      "closed_ts": 1796630861.011756,
-      "exit_reason": "HL_FLOW_CUT"
-    },
-    {
-      "trade_id": "47509044447-ZEC/USD",
-      "symbol": "ZEC/USD",
-      "side": "",
-      "pnl_pct": -0.003,
-      "closed_at": "2026-12-07T08:07:41.011758+00:00",
-      "closed_ts": 1796630861.0117598,
-      "exit_reason": "HL_FLOW_CUT"
-    },
-    {
-      "trade_id": "47509044447-XMR/USD",
-      "symbol": "XMR/USD",
-      "side": "",
-      "pnl_pct": 6.087,
-      "closed_at": "2026-12-07T08:07:41.011761+00:00",
-      "closed_ts": 1796630861.0117638,
-      "exit_reason": "HL_LOCK_PROFIT_EXIT"
-    },
-    {
-      "trade_id": "47509044447-NEAR/USD",
-      "symbol": "NEAR/USD",
-      "side": "",
-      "pnl_pct": -3.653,
-      "closed_at": "2026-12-07T08:07:41.011765+00:00",
-      "closed_ts": 1796630861.0117676,
-      "exit_reason": "SL"
-    },
-    {
       "trade_id": "47509044447-STRK/USD",
       "symbol": "STRK/USD",
       "side": "",
@@ -899,7 +359,547 @@
       "closed_at": "2026-12-07T09:40:54.857213+00:00",
       "closed_ts": 1796636454.8572145,
       "exit_reason": "CLOSED"
+    },
+    {
+      "trade_id": "46046293448-ETH/USD",
+      "symbol": "ETH/USD",
+      "side": "",
+      "pnl_pct": 0.0,
+      "closed_at": "2026-12-08T08:22:34.203544+00:00",
+      "closed_ts": 1796718154.203548,
+      "exit_reason": "CLOSED"
+    },
+    {
+      "trade_id": "46046293448-HYPE/USD",
+      "symbol": "HYPE/USD",
+      "side": "",
+      "pnl_pct": 0.0,
+      "closed_at": "2026-12-08T08:22:34.203555+00:00",
+      "closed_ts": 1796718154.2035592,
+      "exit_reason": "CLOSED"
+    },
+    {
+      "trade_id": "46070410403-ETH/USD",
+      "symbol": "ETH/USD",
+      "side": "",
+      "pnl_pct": 0.0,
+      "closed_at": "2026-12-08T08:22:34.203579+00:00",
+      "closed_ts": 1796718154.203582,
+      "exit_reason": "CLOSED"
+    },
+    {
+      "trade_id": "46070410403-BTC/USD",
+      "symbol": "BTC/USD",
+      "side": "",
+      "pnl_pct": 0.0,
+      "closed_at": "2026-12-08T08:22:34.203584+00:00",
+      "closed_ts": 1796718154.2035866,
+      "exit_reason": "CLOSED"
+    },
+    {
+      "trade_id": "46070410403-TAO/USD",
+      "symbol": "TAO/USD",
+      "side": "",
+      "pnl_pct": 0.0,
+      "closed_at": "2026-12-08T08:22:34.203588+00:00",
+      "closed_ts": 1796718154.2035906,
+      "exit_reason": "CLOSED"
+    },
+    {
+      "trade_id": "46089389928-ETH/USD",
+      "symbol": "ETH/USD",
+      "side": "",
+      "pnl_pct": 0.0,
+      "closed_at": "2026-12-08T08:22:34.203592+00:00",
+      "closed_ts": 1796718154.2035975,
+      "exit_reason": "CLOSED"
+    },
+    {
+      "trade_id": "46089389928-HYPE/USD",
+      "symbol": "HYPE/USD",
+      "side": "",
+      "pnl_pct": 0.0,
+      "closed_at": "2026-12-08T08:22:34.203599+00:00",
+      "closed_ts": 1796718154.2036016,
+      "exit_reason": "CLOSED"
+    },
+    {
+      "trade_id": "46089389928-BTC/USD",
+      "symbol": "BTC/USD",
+      "side": "",
+      "pnl_pct": 0.0,
+      "closed_at": "2026-12-08T08:22:34.203603+00:00",
+      "closed_ts": 1796718154.2036073,
+      "exit_reason": "CLOSED"
+    },
+    {
+      "trade_id": "46124021125-ETH/USD",
+      "symbol": "ETH/USD",
+      "side": "",
+      "pnl_pct": 0.0,
+      "closed_at": "2026-12-08T08:22:34.203609+00:00",
+      "closed_ts": 1796718154.2036111,
+      "exit_reason": "CLOSED"
+    },
+    {
+      "trade_id": "46161388519-HYPE/USD",
+      "symbol": "HYPE/USD",
+      "side": "",
+      "pnl_pct": 0.0,
+      "closed_at": "2026-12-08T08:22:34.203613+00:00",
+      "closed_ts": 1796718154.2036154,
+      "exit_reason": "CLOSED"
+    },
+    {
+      "trade_id": "46161388519-ZEC/USD",
+      "symbol": "ZEC/USD",
+      "side": "",
+      "pnl_pct": 0.0,
+      "closed_at": "2026-12-08T08:22:34.203617+00:00",
+      "closed_ts": 1796718154.2036192,
+      "exit_reason": "CLOSED"
+    },
+    {
+      "trade_id": "46161388519-SOL/USD",
+      "symbol": "SOL/USD",
+      "side": "",
+      "pnl_pct": 0.0,
+      "closed_at": "2026-12-08T08:22:34.203621+00:00",
+      "closed_ts": 1796718154.203623,
+      "exit_reason": "CLOSED"
+    },
+    {
+      "trade_id": "46185759656-DOT/USD",
+      "symbol": "DOT/USD",
+      "side": "",
+      "pnl_pct": 0.0,
+      "closed_at": "2026-12-08T08:22:34.203625+00:00",
+      "closed_ts": 1796718154.203627,
+      "exit_reason": "CLOSED"
+    },
+    {
+      "trade_id": "46185759656-BTC/USD",
+      "symbol": "BTC/USD",
+      "side": "",
+      "pnl_pct": 0.0,
+      "closed_at": "2026-12-08T08:22:34.203630+00:00",
+      "closed_ts": 1796718154.2036328,
+      "exit_reason": "CLOSED"
+    },
+    {
+      "trade_id": "46239140237-HYPE/USD",
+      "symbol": "HYPE/USD",
+      "side": "",
+      "pnl_pct": 0.0,
+      "closed_at": "2026-12-08T08:22:34.203634+00:00",
+      "closed_ts": 1796718154.2036364,
+      "exit_reason": "CLOSED"
+    },
+    {
+      "trade_id": "46239140237-INJ/USD",
+      "symbol": "INJ/USD",
+      "side": "",
+      "pnl_pct": 0.0,
+      "closed_at": "2026-12-08T08:22:34.203638+00:00",
+      "closed_ts": 1796718154.2036402,
+      "exit_reason": "CLOSED"
+    },
+    {
+      "trade_id": "46239140237-ZEC/USD",
+      "symbol": "ZEC/USD",
+      "side": "",
+      "pnl_pct": 0.0,
+      "closed_at": "2026-12-08T08:22:34.203647+00:00",
+      "closed_ts": 1796718154.2036498,
+      "exit_reason": "CLOSED"
+    },
+    {
+      "trade_id": "46273816559-HYPE/USD",
+      "symbol": "HYPE/USD",
+      "side": "",
+      "pnl_pct": -0.007,
+      "closed_at": "2026-12-08T08:22:34.203651+00:00",
+      "closed_ts": 1796718154.2036538,
+      "exit_reason": "TIME"
+    },
+    {
+      "trade_id": "46273816559-BTC/USD",
+      "symbol": "BTC/USD",
+      "side": "",
+      "pnl_pct": 0.0,
+      "closed_at": "2026-12-08T08:22:34.203657+00:00",
+      "closed_ts": 1796718154.2036595,
+      "exit_reason": "CLOSED"
+    },
+    {
+      "trade_id": "46273816559-SOL/USD",
+      "symbol": "SOL/USD",
+      "side": "",
+      "pnl_pct": 0.0,
+      "closed_at": "2026-12-08T08:22:34.203661+00:00",
+      "closed_ts": 1796718154.2036638,
+      "exit_reason": "CLOSED"
+    },
+    {
+      "trade_id": "46286813050-ZEC/USD",
+      "symbol": "ZEC/USD",
+      "side": "",
+      "pnl_pct": 0.0,
+      "closed_at": "2026-12-08T08:22:34.203665+00:00",
+      "closed_ts": 1796718154.2036676,
+      "exit_reason": "CLOSED"
+    },
+    {
+      "trade_id": "46286813050-SOL/USD",
+      "symbol": "SOL/USD",
+      "side": "",
+      "pnl_pct": 0.0,
+      "closed_at": "2026-12-08T08:22:34.203669+00:00",
+      "closed_ts": 1796718154.2036712,
+      "exit_reason": "CLOSED"
+    },
+    {
+      "trade_id": "46307963602-SOL/USD",
+      "symbol": "SOL/USD",
+      "side": "",
+      "pnl_pct": 0.0,
+      "closed_at": "2026-12-08T08:22:34.203673+00:00",
+      "closed_ts": 1796718154.2036748,
+      "exit_reason": "CLOSED"
+    },
+    {
+      "trade_id": "46307963602-ETH/USD",
+      "symbol": "ETH/USD",
+      "side": "",
+      "pnl_pct": 0.0,
+      "closed_at": "2026-12-08T08:22:34.203676+00:00",
+      "closed_ts": 1796718154.2036784,
+      "exit_reason": "CLOSED"
+    },
+    {
+      "trade_id": "46307963602-BTC/USD",
+      "symbol": "BTC/USD",
+      "side": "",
+      "pnl_pct": 0.0,
+      "closed_at": "2026-12-08T08:22:34.203680+00:00",
+      "closed_ts": 1796718154.2036824,
+      "exit_reason": "CLOSED"
+    },
+    {
+      "trade_id": "46355547610-ETH/USD",
+      "symbol": "ETH/USD",
+      "side": "",
+      "pnl_pct": -3.626,
+      "closed_at": "2026-12-08T08:22:34.203683+00:00",
+      "closed_ts": 1796718154.203686,
+      "exit_reason": "SL"
+    },
+    {
+      "trade_id": "46355547610-ZEC/USD",
+      "symbol": "ZEC/USD",
+      "side": "",
+      "pnl_pct": 0.0,
+      "closed_at": "2026-12-08T08:22:34.203688+00:00",
+      "closed_ts": 1796718154.2036903,
+      "exit_reason": "CLOSED"
+    },
+    {
+      "trade_id": "46384011864-STRK/USD",
+      "symbol": "STRK/USD",
+      "side": "",
+      "pnl_pct": 0.0,
+      "closed_at": "2026-12-08T08:22:34.203692+00:00",
+      "closed_ts": 1796718154.2036943,
+      "exit_reason": "CLOSED"
+    },
+    {
+      "trade_id": "46474552376-ZEC/USD",
+      "symbol": "ZEC/USD",
+      "side": "",
+      "pnl_pct": 0.0,
+      "closed_at": "2026-12-08T08:22:34.203696+00:00",
+      "closed_ts": 1796718154.203698,
+      "exit_reason": "CLOSED"
+    },
+    {
+      "trade_id": "46474552376-BTC/USD",
+      "symbol": "BTC/USD",
+      "side": "",
+      "pnl_pct": 0.0,
+      "closed_at": "2026-12-08T08:22:34.203699+00:00",
+      "closed_ts": 1796718154.2037017,
+      "exit_reason": "CLOSED"
+    },
+    {
+      "trade_id": "46568736604-ZEC/USD",
+      "symbol": "ZEC/USD",
+      "side": "",
+      "pnl_pct": 0.0,
+      "closed_at": "2026-12-08T08:22:34.203703+00:00",
+      "closed_ts": 1796718154.2037053,
+      "exit_reason": "CLOSED"
+    },
+    {
+      "trade_id": "46568736604-FARTCOIN/USD",
+      "symbol": "FARTCOIN/USD",
+      "side": "",
+      "pnl_pct": 0.0,
+      "closed_at": "2026-12-08T08:22:34.203707+00:00",
+      "closed_ts": 1796718154.2037091,
+      "exit_reason": "CLOSED"
+    },
+    {
+      "trade_id": "46568736604-MET/USD",
+      "symbol": "MET/USD",
+      "side": "",
+      "pnl_pct": 0.0,
+      "closed_at": "2026-12-08T08:22:34.203710+00:00",
+      "closed_ts": 1796718154.2037127,
+      "exit_reason": "CLOSED"
+    },
+    {
+      "trade_id": "46592539569-ETH/USD",
+      "symbol": "ETH/USD",
+      "side": "",
+      "pnl_pct": 0.0,
+      "closed_at": "2026-12-08T08:22:34.203714+00:00",
+      "closed_ts": 1796718154.2037163,
+      "exit_reason": "CLOSED"
+    },
+    {
+      "trade_id": "46592539569-TRUMP/USD",
+      "symbol": "TRUMP/USD",
+      "side": "",
+      "pnl_pct": 0.0,
+      "closed_at": "2026-12-08T08:22:34.203718+00:00",
+      "closed_ts": 1796718154.2037199,
+      "exit_reason": "CLOSED"
+    },
+    {
+      "trade_id": "46628975107-BTC/USD",
+      "symbol": "BTC/USD",
+      "side": "",
+      "pnl_pct": 0.0,
+      "closed_at": "2026-12-08T08:22:34.203721+00:00",
+      "closed_ts": 1796718154.2037237,
+      "exit_reason": "CLOSED"
+    },
+    {
+      "trade_id": "46628975107-HYPE/USD",
+      "symbol": "HYPE/USD",
+      "side": "",
+      "pnl_pct": 0.0,
+      "closed_at": "2026-12-08T08:22:34.203727+00:00",
+      "closed_ts": 1796718154.2037299,
+      "exit_reason": "CLOSED"
+    },
+    {
+      "trade_id": "46628975107-NEAR/USD",
+      "symbol": "NEAR/USD",
+      "side": "",
+      "pnl_pct": 0.0,
+      "closed_at": "2026-12-08T08:22:34.203731+00:00",
+      "closed_ts": 1796718154.2037334,
+      "exit_reason": "CLOSED"
+    },
+    {
+      "trade_id": "47533645602-STRK/USD",
+      "symbol": "STRK/USD",
+      "side": "",
+      "pnl_pct": 0.0,
+      "closed_at": "2026-12-08T08:22:34.203881+00:00",
+      "closed_ts": 1796718154.2038841,
+      "exit_reason": "CLOSED"
+    },
+    {
+      "trade_id": "47533645602-PUMP/USD",
+      "symbol": "PUMP/USD",
+      "side": "",
+      "pnl_pct": 0.0,
+      "closed_at": "2026-12-08T08:22:34.203885+00:00",
+      "closed_ts": 1796718154.203888,
+      "exit_reason": "CLOSED"
+    },
+    {
+      "trade_id": "47533645602-INJ/USD",
+      "symbol": "INJ/USD",
+      "side": "",
+      "pnl_pct": 0.0,
+      "closed_at": "2026-12-08T08:22:34.203889+00:00",
+      "closed_ts": 1796718154.2038918,
+      "exit_reason": "CLOSED"
+    },
+    {
+      "trade_id": "47533645602-DOGE/USD",
+      "symbol": "DOGE/USD",
+      "side": "",
+      "pnl_pct": 0.0,
+      "closed_at": "2026-12-08T08:22:34.203893+00:00",
+      "closed_ts": 1796718154.2038956,
+      "exit_reason": "CLOSED"
+    },
+    {
+      "trade_id": "47533645602-WIF/USD",
+      "symbol": "WIF/USD",
+      "side": "",
+      "pnl_pct": 0.0,
+      "closed_at": "2026-12-08T08:22:34.203897+00:00",
+      "closed_ts": 1796718154.2038994,
+      "exit_reason": "CLOSED"
+    },
+    {
+      "trade_id": "47567005657-STRK/USD",
+      "symbol": "STRK/USD",
+      "side": "",
+      "pnl_pct": 0.0,
+      "closed_at": "2026-12-08T08:22:34.203901+00:00",
+      "closed_ts": 1796718154.2039032,
+      "exit_reason": "CLOSED"
+    },
+    {
+      "trade_id": "47567005657-ETH/USD",
+      "symbol": "ETH/USD",
+      "side": "",
+      "pnl_pct": 0.0,
+      "closed_at": "2026-12-08T08:22:34.203904+00:00",
+      "closed_ts": 1796718154.2039068,
+      "exit_reason": "CLOSED"
+    },
+    {
+      "trade_id": "47567005657-XMR/USD",
+      "symbol": "XMR/USD",
+      "side": "",
+      "pnl_pct": 0.0,
+      "closed_at": "2026-12-08T08:22:34.203908+00:00",
+      "closed_ts": 1796718154.2039106,
+      "exit_reason": "CLOSED"
+    },
+    {
+      "trade_id": "47567005657-BCH/USD",
+      "symbol": "BCH/USD",
+      "side": "",
+      "pnl_pct": 0.0,
+      "closed_at": "2026-12-08T08:22:34.203912+00:00",
+      "closed_ts": 1796718154.2039142,
+      "exit_reason": "CLOSED"
+    },
+    {
+      "trade_id": "47567005657-PUMP/USD",
+      "symbol": "PUMP/USD",
+      "side": "",
+      "pnl_pct": 0.0,
+      "closed_at": "2026-12-08T08:22:34.203916+00:00",
+      "closed_ts": 1796718154.203918,
+      "exit_reason": "CLOSED"
+    },
+    {
+      "trade_id": "47590723264-SPX/USD",
+      "symbol": "SPX/USD",
+      "side": "",
+      "pnl_pct": 0.0,
+      "closed_at": "2026-12-08T08:22:34.203919+00:00",
+      "closed_ts": 1796718154.2039216,
+      "exit_reason": "CLOSED"
+    },
+    {
+      "trade_id": "47590723264-HBAR/USD",
+      "symbol": "HBAR/USD",
+      "side": "",
+      "pnl_pct": 0.0,
+      "closed_at": "2026-12-08T08:22:34.203923+00:00",
+      "closed_ts": 1796718154.2039256,
+      "exit_reason": "CLOSED"
+    },
+    {
+      "trade_id": "47590723264-ASTER/USD",
+      "symbol": "ASTER/USD",
+      "side": "",
+      "pnl_pct": 0.0,
+      "closed_at": "2026-12-08T08:22:34.203927+00:00",
+      "closed_ts": 1796718154.2039313,
+      "exit_reason": "CLOSED"
+    },
+    {
+      "trade_id": "47590723264-TRUMP/USD",
+      "symbol": "TRUMP/USD",
+      "side": "",
+      "pnl_pct": 0.0,
+      "closed_at": "2026-12-08T08:22:34.203933+00:00",
+      "closed_ts": 1796718154.2039351,
+      "exit_reason": "CLOSED"
+    },
+    {
+      "trade_id": "47602756231-STRK/USD",
+      "symbol": "STRK/USD",
+      "side": "",
+      "pnl_pct": 0.0,
+      "closed_at": "2026-12-08T08:22:34.203937+00:00",
+      "closed_ts": 1796718154.203939,
+      "exit_reason": "CLOSED"
+    },
+    {
+      "trade_id": "47602756231-VVV/USD",
+      "symbol": "VVV/USD",
+      "side": "",
+      "pnl_pct": 0.0,
+      "closed_at": "2026-12-08T08:22:34.203940+00:00",
+      "closed_ts": 1796718154.2039425,
+      "exit_reason": "CLOSED"
+    },
+    {
+      "trade_id": "47602756231-ASTER/USD",
+      "symbol": "ASTER/USD",
+      "side": "",
+      "pnl_pct": 0.0,
+      "closed_at": "2026-12-08T08:22:34.203944+00:00",
+      "closed_ts": 1796718154.2039464,
+      "exit_reason": "CLOSED"
+    },
+    {
+      "trade_id": "47602756231-PUMP/USD",
+      "symbol": "PUMP/USD",
+      "side": "",
+      "pnl_pct": 0.0,
+      "closed_at": "2026-12-08T08:22:34.203950+00:00",
+      "closed_ts": 1796718154.203952,
+      "exit_reason": "CLOSED"
+    },
+    {
+      "trade_id": "47613023622-TRUMP/USD",
+      "symbol": "TRUMP/USD",
+      "side": "",
+      "pnl_pct": 0.0,
+      "closed_at": "2026-12-08T08:22:34.203954+00:00",
+      "closed_ts": 1796718154.203958,
+      "exit_reason": "CLOSED"
+    },
+    {
+      "trade_id": "47613023622-PUMP/USD",
+      "symbol": "PUMP/USD",
+      "side": "",
+      "pnl_pct": 0.0,
+      "closed_at": "2026-12-08T08:22:34.203959+00:00",
+      "closed_ts": 1796718154.2039618,
+      "exit_reason": "CLOSED"
+    },
+    {
+      "trade_id": "47613023622-WLFI/USD",
+      "symbol": "WLFI/USD",
+      "side": "",
+      "pnl_pct": 0.0,
+      "closed_at": "2026-12-08T08:22:34.203963+00:00",
+      "closed_ts": 1796718154.2039654,
+      "exit_reason": "CLOSED"
+    },
+    {
+      "trade_id": "47613023622-ASTER/USD",
+      "symbol": "ASTER/USD",
+      "side": "",
+      "pnl_pct": 0.0,
+      "closed_at": "2026-12-08T08:22:34.203967+00:00",
+      "closed_ts": 1796718154.2039692,
+      "exit_reason": "CLOSED"
     }
   ],
-  "updated_at": "2026-12-07T09:40:54.857427+00:00"
+  "updated_at": "2026-12-08T08:22:34.204001+00:00"
 }
