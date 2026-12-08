@@ -3504,7 +3504,7 @@
    "scan": "02 FARTCOIN/USD direction=SHORT score=73.81 long_score=26.19 short_score=73.81 mtf_score=0.7381 vr=0.90 ob=-0.05 taker_buy=32.1% whale=$+0 oi_chg=n/a vol24h=$4,611,707 spread=6.624 depth10bps=$23,599",
    "cfg": "hl-v11",
    "src": "hyperliquid",
-   "council_checked_at": 1796706882,
+   "council_checked_at": 1796744318,
    "pnl_pct": 1.661,
    "peak_pnl_pct": 1.777
   },
@@ -3625,6 +3625,21 @@
    "status": "open",
    "spread": 0.0,
    "scan": "01 PUMP/USD direction=LONG score=73.63 long_score=73.63 short_score=26.37 mtf_score=0.7363 vr=0.89 ob=+0.09 taker_buy=100.0% whale=$+0 oi_chg=n/a vol24h=$11,555,868 spread=4.099 depth10bps=$39,879",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "48095494404-WIF/USD",
+   "symbol": "WIF/USD",
+   "pair": "WIF/USD",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796744318,
+   "entry": 0.12074499999999999,
+   "btc0": 46590.5,
+   "status": "open",
+   "spread": 0.0,
+   "scan": "03 WIF/USD direction=SHORT score=56.02 long_score=40.48 short_score=56.02 mtf_score=0.5602 vr=0.88 ob=+0.12 taker_buy=82.2% whale=$+0 oi_chg=n/a vol24h=$1,223,373 spread=1.659 depth10bps=$7,192",
    "cfg": "hl-v11",
    "src": "hyperliquid"
   }
