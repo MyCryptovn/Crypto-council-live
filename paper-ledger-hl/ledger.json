@@ -2995,11 +2995,14 @@
    "t0": 1796564861,
    "entry": 0.15659,
    "btc0": 45945.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.0,
    "scan": "02 MET/USD direction=LONG score=73.29 long_score=73.29 short_score=26.71 mtf_score=0.7329 vol24h=$2,312,890 spread=7.635 depth10bps=$6,730",
    "cfg": "hl-v11",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 0.16432,
+   "t1": 1796737661.0,
+   "move_pct": 4.936
   },
   {
    "id": "47656698994-ARB/USD",
@@ -3010,11 +3013,14 @@
    "t0": 1796564862,
    "entry": 0.11599000000000001,
    "btc0": 45945.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.0,
    "scan": "03 ARB/USD direction=LONG score=71.80 long_score=71.80 short_score=28.67 mtf_score=0.7180 vol24h=$4,550,519 spread=3.430 depth10bps=$29,451",
    "cfg": "hl-v11",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 0.10554,
+   "t1": 1796737662.0,
+   "move_pct": -9.009
   },
   {
    "id": "47656698994-KAS/USD",
@@ -3025,11 +3031,14 @@
    "t0": 1796564862,
    "entry": 0.024294999999999997,
    "btc0": 45945.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.0,
    "scan": "01 KAS/USD direction=LONG score=71.28 long_score=71.28 short_score=28.72 mtf_score=0.7128 vol24h=$700,911 spread=11.878 depth10bps=$12,759",
    "cfg": "hl-v11",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 0.028551,
+   "t1": 1796737662.0,
+   "move_pct": 17.518
   },
   {
    "id": "47676073945-PUMP/USD",
@@ -3496,8 +3505,8 @@
    "cfg": "hl-v11",
    "src": "hyperliquid",
    "council_checked_at": 1796706882,
-   "pnl_pct": 0.256,
-   "peak_pnl_pct": 0.471
+   "pnl_pct": 0.752,
+   "peak_pnl_pct": 0.768
   },
   {
    "id": "47976219911-PUMP/USD",
