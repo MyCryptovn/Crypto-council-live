@@ -38,6 +38,7 @@ jobs:
           import json, os, re
 
           ledger_path = "paper-ledger-hl/ledger.json"
+          report_path = "paper-ledger-hl/report.md"
           open_count = 0
 
           if os.path.exists(ledger_path):
@@ -45,37 +46,52 @@ jobs:
                   with open(ledger_path, "r", encoding="utf-8") as f:
                       data = json.load(f)
 
-                  # Tìm danh sách lệnh ở mọi cấu trúc dict/list có thể có
+                  rows = []
                   if isinstance(data, list):
-                      rows = data
+                      rows.extend(data)
                   elif isinstance(data, dict):
-                      rows = (
-                          data.get("open_positions")
-                          or data.get("positions")
-                          or data.get("trades")
-                          or data.get("entries")
-                          or []
-                      )
-                      if isinstance(rows, dict):
-                          rows = list(rows.values())
-                  else:
-                      rows = []
+                      for key in ("open_positions", "positions", "trades", "entries", "orders", "open"):
+                          val = data.get(key)
+                          if isinstance(val, list):
+                              rows.extend(val)
+                          elif isinstance(val, dict):
+                              rows.extend(val.values())
 
-                  for r in rows:
+                  seen_ids = set()
+                  for idx, r in enumerate(rows):
                       if not isinstance(r, dict):
                           continue
-                      side = str(r.get("side") or r.get("direction") or r.get("decision") or "").upper()
+                      rec_id = r.get("id") or r.get("trade_id") or r.get("order_id") or f"{r.get('symbol')}_{r.get('opened_at')}_{idx}"
+                      if rec_id in seen_ids:
+                          continue
+                      seen_ids.add(rec_id)
+
+                      side = str(r.get("side") or r.get("direction") or r.get("decision") or r.get("signal_side") or "").upper()
                       if side not in {"BUY", "SELL", "LONG", "SHORT"}:
                           continue
+
                       status = str(r.get("status") or r.get("state") or "").upper()
-                      closed_at = r.get("closed_at") or r.get("exit_time") or r.get("exit_price")
-                      if status in {"OPEN", "ACTIVE", "PENDING"} or (not status and not closed_at):
+                      closed_at = r.get("closed_at") or r.get("exit_time") or r.get("exit_price") or r.get("close_price")
+
+                      if status in {"CLOSED", "CANCELLED", "CANCELED", "EXPIRED", "REJECTED", "STOPPED", "TP", "SL"}:
+                          continue
+                      if status in {"OPEN", "ACTIVE", "PENDING", "HOLDING", "FILLED", "EXECUTED", "RUNNING"} or not closed_at:
                           open_count += 1
               except Exception as e:
-                  print(f"Warning reading ledger: {e}")
+                  print(f"Warning reading ledger.json: {e}")
+
+          # Dự phòng: nếu ledger.json trả 0 nhưng report.md vẫn ghi đang có lệnh OPEN
+          if open_count == 0 and os.path.exists(report_path):
+              try:
+                  with open(report_path, "r", encoding="utf-8") as f:
+                      txt = f.read()
+                  if re.search(r"\b(OPEN|HOLDING)\b", txt) and re.search(r"\b(BUY|SELL|LONG|SHORT)\b", txt):
+                      open_count = 1
+              except Exception as e:
+                  print(f"Warning reading report.md: {e}")
 
           print(f"Open BUY/SELL positions detected: {open_count}")
-          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
               out.write(f"has_open={'true' if open_count > 0 else 'false'}\n")
           EOF
 
