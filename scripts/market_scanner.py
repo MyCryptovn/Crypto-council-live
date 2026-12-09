@@ -489,6 +489,10 @@ def _passes_trend_and_flow_gate(row: dict) -> tuple[bool, str]:
     if vol_ratio < MIN_SCAN_VOL_RATIO:
         return False, f"WEAK_SUSTAINED_VOL({vol_ratio:.2f}<{MIN_SCAN_VOL_RATIO})"
 
+    vol_5m = safe_float((tf.get("5m") or {}).get("volume_ratio"), 1.0)
+    if vol_5m < 0.75:
+        return False, f"DEAD_RECENT_5M_VOL({vol_5m:.2f}<0.75)"
+
     # Chống mua đuổi khi giá đã chạy quá xa nền 15m (> 4.5%)
     if trend_15m > 0.045:
         return False, f"OVEREXTENDED_15M({trend_15m*100:.2f}%)"
