@@ -3427,11 +3427,14 @@
    "t0": 1796640266,
    "entry": 314.92999999999995,
    "btc0": 47597.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.0,
    "scan": "01 XMR/USD direction=LONG score=69.93 long_score=69.93 short_score=32.06 mtf_score=0.6993 vr=1.57 ob=-0.18 taker_buy=50.0% whale=$+0 oi_chg=n/a vol24h=$32,992,801 spread=4.122 depth10bps=$6,588",
    "cfg": "hl-v11",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 355.03,
+   "t1": 1796813066.0,
+   "move_pct": 12.733
   },
   {
    "id": "47838400913-ZEC/USD",
@@ -3797,6 +3800,51 @@
    "status": "open",
    "spread": 0.0,
    "scan": "01 ARB/USD direction=SHORT score=81.82 long_score=18.52 short_score=81.82 mtf_score=0.8182 vr=1.08 ob=-0.08 taker_buy=9.8% whale=$+0 oi_chg=n/a vol24h=$2,085,627 spread=0.992 depth10bps=$56,699",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "48294646842-ARB/USD",
+   "symbol": "ARB/USD",
+   "pair": "ARB/USD",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796817005,
+   "entry": 0.10008500000000001,
+   "btc0": 48516.5,
+   "status": "open",
+   "spread": 0.0,
+   "scan": "01 ARB/USD direction=SHORT score=81.00 long_score=15.12 short_score=81.00 mtf_score=0.8100 vr=1.03 ob=-0.08 taker_buy=19.8% whale=$+0 oi_chg=n/a vol24h=$2,191,248 spread=0.999 depth10bps=$60,535",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "48294646842-BTC/USD",
+   "symbol": "BTC/USD",
+   "pair": "BTC/USD",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796817006,
+   "entry": 48521.5,
+   "btc0": 48516.5,
+   "status": "open",
+   "spread": 0.0,
+   "scan": "01 BTC/USD direction=LONG score=74.31 long_score=74.31 short_score=26.80 mtf_score=0.7431 vr=1.28 ob=-0.05 taker_buy=99.2% whale=$+7,968 oi_chg=n/a vol24h=$2,753,867,943 spread=0.206 depth10bps=$5,646,437",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
+  },
+  {
+   "id": "48294646842-ETH/USD",
+   "symbol": "ETH/USD",
+   "pair": "ETH/USD",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796817006,
+   "entry": 1442.65,
+   "btc0": 48516.5,
+   "status": "open",
+   "spread": 0.0,
+   "scan": "02 ETH/USD direction=LONG score=59.76 long_score=59.76 short_score=40.24 mtf_score=0.5976 vr=0.94 ob=+0.21 taker_buy=51.7% whale=$-1,371 oi_chg=n/a vol24h=$805,830,589 spread=1.385 depth10bps=$12,157,627",
    "cfg": "hl-v11",
    "src": "hyperliquid"
   }
