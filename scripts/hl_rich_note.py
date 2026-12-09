@@ -22,9 +22,9 @@ def _safe(value: Any, default: float = 0.0) -> float:
 def hl_rich_note(ticker: str) -> str:
     """
     Tạo ghi chú giàu thông tin từ Hyperliquid cho agent.
-    ticker ví dụ: "BTC-USD" hoặc "ETH-USD"
+    ticker ví dụ: "BTC-USD" hoặc "BTC/USD" 
     """
-    symbol = ticker.replace("-USD", "").replace("-", "").upper()
+    symbol = ticker.replace("-USD", "").replace("/USD", "").replace("-", "/")strip().upper()
     if symbol == "XBT":
         symbol = "BTC"
 
@@ -40,7 +40,8 @@ def hl_rich_note(ticker: str) -> str:
             )
 
             for row in all_rows:
-                if str(row.get("symbol", "")).upper() == symbol:
+                row_sym = str(row.get("symbol") or row.get("coin") or "").upper().split("/")[0].split("-")[0].strip()
+                if row_sym == symbol:
                     return _format_from_scanner(row)
         except Exception:
             pass
