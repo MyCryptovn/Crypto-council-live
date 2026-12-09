@@ -636,6 +636,7 @@ def _build_rich_council_context(ticker: str, alt_sym: str) -> dict:
         ("scripts.candle_note", "candle_note"),
         ("scripts.hl_note", "hl_note"),
         ("scripts.hl_rich_note", "hl_rich_note"),
+        ("scripts.hl_feeder, "hl_feeder")
     ):
         try:
             mod = __import__(mod_name, fromlist=[fn_name])
