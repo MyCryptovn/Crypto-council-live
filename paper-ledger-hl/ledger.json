@@ -3847,6 +3847,21 @@
    "scan": "02 ETH/USD direction=LONG score=59.76 long_score=59.76 short_score=40.24 mtf_score=0.5976 vr=0.94 ob=+0.21 taker_buy=51.7% whale=$-1,371 oi_chg=n/a vol24h=$805,830,589 spread=1.385 depth10bps=$12,157,627",
    "cfg": "hl-v11",
    "src": "hyperliquid"
+  },
+  {
+   "id": "48308764857-XMR/USD",
+   "symbol": "XMR/USD",
+   "pair": "XMR/USD",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796821740,
+   "entry": 353.78499999999997,
+   "btc0": 49822.5,
+   "status": "open",
+   "spread": 0.0,
+   "scan": "01 XMR/USD direction=LONG score=73.42 long_score=73.42 short_score=26.80 mtf_score=0.7342 vr=1.05 ob=-0.51 taker_buy=100.0% whale=$+0 oi_chg=n/a vol24h=$18,226,349 spread=0.566 depth10bps=$14,899",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
   }
  ]
 }
