@@ -86,7 +86,7 @@ WATCHLIST_MIN_SCORE = float(
 
 # Ngưỡng lọc xu hướng bền vững trước khi đẩy sang Hội đồng AI
 MIN_SCAN_VOL_RATIO = float(
-    os.getenv("SCANNER_MIN_VOL_RATIO", "1.10")
+    os.getenv("SCANNER_MIN_VOL_RATIO", "0.92")
 )
 MIN_HTF_ALIGNMENT = float(
     os.getenv("SCANNER_MIN_HTF_ALIGNMENT", "0.08")
@@ -344,20 +344,20 @@ def update_oi_state(
 # ============================================================
 
 # Ưu tiên nhóm thanh khoản tốt & mid-alt có sóng bền, hạn chế meme thanh khoản ảo
-MID_ALT_MIN_VOLUME_USD = float(os.getenv("SCANNER_MID_ALT_MIN_VOLUME_USD", "2500000"))
+MID_ALT_MIN_VOLUME_USD = float(os.getenv("SCANNER_MID_ALT_MIN_VOLUME_USD", "1500000"))
 MID_ALT_MAX_VOLUME_USD = float(os.getenv("SCANNER_MID_ALT_MAX_VOLUME_USD", "100000000"))
-MID_ALT_SLOTS = int(os.getenv("SCANNER_MID_ALT_SLOTS", "11"))
+MID_ALT_SLOTS = int(os.getenv("SCANNER_MID_ALT_SLOTS", "12"))
 
 MEME_COINS = {
     c.strip().upper()
     for c in os.getenv(
         "SCANNER_MEME_COINS",
-        "PEPE,WIF,BONK,FARTCOIN,PUMP,MYRO,POPCAT,TRUMP,MEW,BRETT,GOAT,PNUT,MOODENG,BANANA,SHIA,SPX,FLOKI",
+        "PEPE,DOGE,AI,WIF,BONK,FARTCOIN,TRUMP,PUMP,MYRO,POPCAT,MEW,BRETT,FLOKI,PNUT,BANANA,SPX,PENGU,BOME,NEIRO,",
     ).split(",")
     if c.strip()
 }
-MEME_MIN_VOLUME_USD = float(os.getenv("SCANNER_MEME_MIN_VOLUME_USD", "5000000"))
-MEME_SLOTS = int(os.getenv("SCANNER_MEME_SLOTS", "3"))
+MEME_MIN_VOLUME_USD = float(os.getenv("SCANNER_MEME_MIN_VOLUME_USD", "3500000"))
+MEME_SLOTS = int(os.getenv("SCANNER_MEME_SLOTS", "5"))
 
 
 def _calc_surge_bonus(row: dict) -> float:
@@ -489,8 +489,8 @@ def _passes_trend_and_flow_gate(row: dict) -> tuple[bool, str]:
     if vol_ratio < MIN_SCAN_VOL_RATIO:
         return False, f"WEAK_SUSTAINED_VOL({vol_ratio:.2f}<{MIN_SCAN_VOL_RATIO})"
 
-    # Chống mua đuổi khi giá đã chạy quá xa nền 15m (> 3.2%)
-    if trend_15m > 0.032:
+    # Chống mua đuổi khi giá đã chạy quá xa nền 15m (> 4.5%)
+    if trend_15m > 0.045:
         return False, f"OVEREXTENDED_15M({trend_15m*100:.2f}%)"
 
     if direction == "LONG":
@@ -638,11 +638,12 @@ def select_deep_scan_markets(
 
         # Cân bằng giữa thanh khoản sâu và biến động có xu hướng (tránh coin giật ảo thanh khoản mỏng)
         ratio_score = math.log10(max(volume, 1.0)) - math.log10(max(MIN_DAY_VOLUME_USD, 1.0))
-        move_score = min(abs(ret_24h), 0.25) * 20.0
-        turnover_bonus = min(volume / max(oi_usd, 1.0), 4.0) * 0.5 if oi_usd > 0 else 0.0
-        funding_bonus = min(funding * 10000.0, 2.0) * 0.25
+        move_score = min(abs(ret_24h), 0.35) * 24.0
+        # Sóng bơm/xả từ cá mập/KOL luôn đẩy tỷ lệ xoay vòng Volume/OI tăng đột biến
+        turnover_bonus = min(volume / max(oi_usd, 1.0), 8.0) * 0.85 if oi_usd > 0 else 0.0
+        funding_bonus = min(funding * 10000.0, 3.0) * 0.35
 
-        priority = ratio_score * 0.45 + move_score + turnover_bonus + funding_bonus
+        priority = ratio_score * 0.35 + move_score + turnover_bonus + funding_bonus
 
         eligible.append({
             "market": market,
