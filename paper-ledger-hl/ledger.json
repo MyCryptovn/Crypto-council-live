@@ -3535,14 +3535,18 @@
    "t0": 1796699626,
    "entry": 0.0605,
    "btc0": 46706.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.0,
    "scan": "02 FARTCOIN/USD direction=SHORT score=73.81 long_score=26.19 short_score=73.81 mtf_score=0.7381 vr=0.90 ob=-0.05 taker_buy=32.1% whale=$+0 oi_chg=n/a vol24h=$4,611,707 spread=6.624 depth10bps=$23,599",
    "cfg": "hl-v11",
    "src": "hyperliquid",
    "council_checked_at": 1796744318,
-   "pnl_pct": 5.099,
-   "peak_pnl_pct": 5.116
+   "pnl_pct": 3.992,
+   "peak_pnl_pct": 5.116,
+   "exit": 0.05771,
+   "t1": 1796797317.5024898,
+   "reason": "HL_LOCK_PROFIT_EXIT",
+   "close_reason": "HL_LOCK_PROFIT_EXIT pnl=+3.99% give=1.12% align=-0.43 big=0"
   },
   {
    "id": "47976219911-PUMP/USD",

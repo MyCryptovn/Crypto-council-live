@@ -1,20 +1,21 @@
 # Báo cáo paper trading
-Cập nhật: 2026-12-09 05:12 UTC
+Cập nhật: 2026-12-09 06:28 UTC
 
-- Lệnh đã chốt: **25** | đang mở: 1 | HOLD đã chấm: 150
+- Lệnh đã chốt: **26** | đang mở: 0 | HOLD đã chấm: 150
 - Thiết lập: giữ tối đa 48h, SL 2.5%, TP tắt (reversal ưu tiên), chi phí khứ hồi 0.62%
 
 ## Kết quả lệnh BUY/SELL
-- Win rate: **24.0%** (6/25)
-- PnL trung bình/lệnh: +0.570%
-- Tổng PnL (cộng dồn): **+14.24%**
-- Profit factor: 1.32
+- Win rate: **26.9%** (7/26)
+- PnL trung bình/lệnh: +0.701%
+- Tổng PnL (cộng dồn): **+18.23%**
+- Profit factor: 1.41
 - Max drawdown: 28.55%
 - Benchmark (cùng hướng, cùng kỳ, theo BTC): +0.00%  -> bot THẮNG benchmark
 
 ## 10 lệnh gần nhất
 | Coin | Hướng | Vào | Ra | Lý do | PnL % |
 |---|---|---|---|---|---|
+| FARTCOIN/USD | SELL | 0.0605 | 0.05771 | HL_LOCK_PROFIT_EXIT | +3.99 |
 | XMR/USD | SELL | 258.31 | 240.985 | HL_LOCK_PROFIT_EXIT | +6.09 |
 | INJ/USD | SELL | 4.7425 | 4.75945 | HL_FLOW_CUT | -0.98 |
 | STRK/USD | BUY | 0.038775 | 0.03883 | HL_FLOW_CUT | -0.48 |
@@ -24,7 +25,6 @@ Cập nhật: 2026-12-09 05:12 UTC
 | DOGE/USD | SELL | 0.0462575 | 0.046141 | HL_FLOW_CUT | -0.37 |
 | XMR/USD | SELL | 268.185 | 268.86 | HL_FLOW_CUT | -0.87 |
 | BTC/USD | BUY | 44928.5 | 44867.5 | HL_FLOW_CUT | -0.76 |
-| STRK/USD | BUY | 0.03842 | 0.03837 | HL_FLOW_CUT | -0.75 |
 - Lãi tối đa từng đạt (trung bình): 2.09% (14 lệnh)
 
 ## Quyết định HOLD
