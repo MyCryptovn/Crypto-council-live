@@ -24,7 +24,7 @@ def hl_rich_note(ticker: str) -> str:
     Tạo ghi chú giàu thông tin từ Hyperliquid cho agent.
     ticker ví dụ: "BTC-USD" hoặc "BTC/USD" 
     """
-    symbol = ticker.replace("-USD", "").replace("/USD", "").replace("-", "/")strip().upper()
+    symbol = ticker.replace("-USD", "").replace("/USD", "").replace("-", "/").strip().upper()
     if symbol == "XBT":
         symbol = "BTC"
 
