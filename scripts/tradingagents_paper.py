@@ -981,15 +981,18 @@ def main() -> int:
                 coin = hl_coin_from_symbol(symbol)
                 c1m = hyper_candles(coin, "1m", 15)
                 c5m = hyper_candles(coin, "5m", 15)
-                if len(c1m) >= 5 and len(c5m) >= 3:
-                    feats = scan_row.setdefault("features", {}).setdefault("timeframes", {})
-                    feats["1m"] = {**(feats.get("1m") or {}), "trend": 1 if c1m[-1]["close"] > c1m[-3]["close"] else -1}
-                    feats["5m"] = {**(feats.get("5m") or {}), "trend": 1 if c5m[-1]["close"] > c5m[-3]["close"] else -1}
-                    vols = [x["volume"] for x in c5m[:-1][-6:]]
-                    avg_v = (sum(vols) / len(vols)) if vols else 0.0
-                    if avg_v > 0:
-                        live_vr = round(c5m[-1]["volume"] / avg_v, 4)
-                        scan_row.setdefault("scores", {})["volume_ratio_confirmation"] = live_vr
+        if len(c1m) >= 5 and len(c5m) >= 12:
+            feats = scan_row.setdefault("features", {}).setdefault("timeframes", {})
+            feats["1m"] = {**(feats.get("1m") or {}), "trend": 1 if c1m[-1]["close"] > c1m[-3]["close"] else -1}
+            feats["5m"] = {**(feats.get("5m") or {}), "trend": 1 if c5m[-1]["close"] > c5m[-3]["close"] else -1}
+            vols = [x["volume"] for x in c5m[-12:-2]]
+            avg_v = (sum(vols) / len(vols)) if vols else 0.0
+            if avg_v > 0:
+                closed_5m_vr = c5m[-3]["volume"] / avg_v
+                # Kết hợp thêm xung lực 2 cây nến 1m gần nhất đã đóng (quy đổi tương đương 5 phút)
+                recent_1m_pace = ((c1m[-2]["volume"] + c1m[-3]["volume"]) * 2.5) / avg_v
+                live_vr = round(max(closed_5m_vr, recent_1m_pace), 4)
+                scan_row.setdefault("scores", {})["volume_ratio_confirmation"] = live_vr
             mark_px = live_px or float(scan_row.get("mark_price") or 0.0)
         except Exception:
             mark_px = float(scan_row.get("mark_price") or 0.0)
@@ -1010,6 +1013,7 @@ def main() -> int:
             if not ok_3m:
                 print(f"{rank:02d} {symbol:12} -> DOWNGRADE TO HOLD ({note_3m})")
                 item.decision = "HOLD"
+                item.confidece = 0.0
                 REASONS[ticker] = f"{REASONS.get(ticker, '')} | [3M_GATE: {note_3m}]".strip()
             else:
                 print(f"{rank:02d} {symbol:12} -> CONFIRMED {item.decision} @ {confirmed_px:.6g} ({note_3m})")
