@@ -1,6 +1,6 @@
 {
-  "updated_at": "2026-12-09 04:57:21 UTC",
-  "total_closed": 25,
+  "updated_at": "2026-12-09 09:48:33 UTC",
+  "total_closed": 26,
   "closed_trades": [
     {
       "id": "45098973774-XRP/USD",
@@ -301,6 +301,18 @@
       "reason": "HL_LOCK_PROFIT_EXIT",
       "closed_ts": 1796484134,
       "closed_at": "2026-12-05 15:22:14"
+    },
+    {
+      "id": "47976219911-FARTCOIN/USD",
+      "symbol": "FARTCOIN/USD",
+      "pair": "FARTCOIN/USD",
+      "action": "SELL",
+      "entry": 0.0605,
+      "exit": 0.05771,
+      "pnl_pct": 3.992,
+      "reason": "HL_LOCK_PROFIT_EXIT",
+      "closed_ts": 1796797317,
+      "closed_at": "2026-12-09 06:21:57"
     }
   ]
 }
