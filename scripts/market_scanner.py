@@ -493,6 +493,16 @@ def _passes_trend_and_flow_gate(row: dict) -> tuple[bool, str]:
     if vol_5m < 0.75:
         return False, f"DEAD_RECENT_5M_VOL({vol_5m:.2f}<0.75)"
 
+    vol_1m = safe_float((tf.get("1m") or {}).get("volume_ratio"), 1.0)
+    if vol_1m < 0.65:
+        return False, f"DEAD_RECENT_1M_VOL({vol_1m:.2f}<0.65)"
+
+    ob_imb = safe_float(scores.get("orderbook_imbalance"), 0.0)
+    if direction == "LONG" and ob_imb < -0.15:
+        return False, f"HEAVY_SELL_WALL_OB({ob_imb:+.2f}<-0.15)"
+    if direction == "SHORT" and ob_imb > 0.15:
+        return False, f"HEAVY_BUY_WALL_OB({ob_imb:+.2f}>+0.15)"
+    
     # Chống mua đuổi khi giá đã chạy quá xa nền 15m (> 4.5%)
     if trend_15m > 0.045:
         return False, f"OVEREXTENDED_15M({trend_15m*100:.2f}%)"
@@ -643,6 +653,7 @@ def select_deep_scan_markets(
         # Cân bằng giữa thanh khoản sâu và biến động có xu hướng (tránh coin giật ảo thanh khoản mỏng)
         ratio_score = math.log10(max(volume, 1.0)) - math.log10(max(MIN_DAY_VOLUME_USD, 1.0))
         move_score = min(abs(ret_24h), 0.35) * 24.0
+        
         # Sóng bơm/xả từ cá mập/KOL luôn đẩy tỷ lệ xoay vòng Volume/OI tăng đột biến
         turnover_bonus = min(volume / max(oi_usd, 1.0), 8.0) * 0.85 if oi_usd > 0 else 0.0
         funding_bonus = min(funding * 10000.0, 3.0) * 0.35
