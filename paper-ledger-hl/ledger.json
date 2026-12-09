@@ -3067,11 +3067,14 @@
    "t0": 1796584341,
    "entry": 303.45500000000004,
    "btc0": 46110.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.0,
    "scan": "01 XMR/USD direction=LONG score=70.93 long_score=70.93 short_score=29.44 mtf_score=0.7093 vol24h=$41,755,241 spread=0.330 depth10bps=$48,482",
    "cfg": "hl-v11",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 340.59,
+   "t1": 1796757141.0,
+   "move_pct": 12.237
   },
   {
    "id": "47689721066-FARTCOIN/USD",
@@ -3082,11 +3085,14 @@
    "t0": 1796584341,
    "entry": 0.059835,
    "btc0": 46110.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.0,
    "scan": "02 FARTCOIN/USD direction=LONG score=59.90 long_score=59.90 short_score=40.50 mtf_score=0.5990 vol24h=$7,261,569 spread=5.013 depth10bps=$15,212",
    "cfg": "hl-v11",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 0.05979,
+   "t1": 1796757141.0,
+   "move_pct": -0.075
   },
   {
    "id": "47707107537-WIF/USD",
@@ -3097,11 +3103,14 @@
    "t0": 1796594858,
    "entry": 0.127355,
    "btc0": 46329.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.0,
    "scan": "01 WIF/USD direction=LONG score=75.70 long_score=75.70 short_score=31.30 mtf_score=0.7570 vol24h=$841,818 spread=4.723 depth10bps=$6,792",
    "cfg": "hl-v11",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 0.12094,
+   "t1": 1796767658.0,
+   "move_pct": -5.037
   },
   {
    "id": "47707107537-JUP/USD",
@@ -3112,11 +3121,14 @@
    "t0": 1796594858,
    "entry": 0.21171,
    "btc0": 46329.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.0,
    "scan": "02 JUP/USD direction=LONG score=66.59 long_score=66.59 short_score=40.41 mtf_score=0.6659 vol24h=$2,550,209 spread=6.602 depth10bps=$26,083",
    "cfg": "hl-v11",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 0.19958,
+   "t1": 1796767658.0,
+   "move_pct": -5.73
   },
   {
    "id": "47707107537-FARTCOIN/USD",
@@ -3127,11 +3139,14 @@
    "t0": 1796594858,
    "entry": 0.060344999999999996,
    "btc0": 46329.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.0,
    "scan": "03 FARTCOIN/USD direction=LONG score=61.90 long_score=61.90 short_score=38.47 mtf_score=0.6190 vol24h=$6,406,462 spread=1.669 depth10bps=$8,618",
    "cfg": "hl-v11",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 0.05906,
+   "t1": 1796767658.0,
+   "move_pct": -2.129
   },
   {
    "id": "47723827987-AAVE/USD",
@@ -3142,11 +3157,14 @@
    "t0": 1796604207,
    "entry": 85.7135,
    "btc0": 46620.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.0,
    "scan": "01 AAVE/USD direction=LONG score=73.13 long_score=73.13 short_score=33.87 mtf_score=0.7313 vol24h=$9,143,573 spread=0.819 depth10bps=$33,821",
    "cfg": "hl-v11",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 88.689,
+   "t1": 1796777007.0,
+   "move_pct": 3.471
   },
   {
    "id": "47723827987-RUNE/USD",
@@ -3157,11 +3175,14 @@
    "t0": 1796604207,
    "entry": 0.45232,
    "btc0": 46620.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.0,
    "scan": "02 RUNE/USD direction=LONG score=70.85 long_score=70.85 short_score=31.09 mtf_score=0.7085 vol24h=$382,797 spread=9.972 depth10bps=$5,597",
    "cfg": "hl-v11",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 0.46044,
+   "t1": 1796777007.0,
+   "move_pct": 1.795
   },
   {
    "id": "47723827987-XMR/USD",
@@ -3172,11 +3193,14 @@
    "t0": 1796604207,
    "entry": 301.87,
    "btc0": 46620.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.0,
    "scan": "03 XMR/USD direction=LONG score=64.64 long_score=64.64 short_score=37.77 mtf_score=0.6464 vol24h=$35,435,839 spread=3.683 depth10bps=$14,852",
    "cfg": "hl-v11",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 347.76,
+   "t1": 1796777007.0,
+   "move_pct": 15.202
   },
   {
    "id": "47743743242-PNUT/USD",
@@ -3187,11 +3211,14 @@
    "t0": 1796614955,
    "entry": 0.02364,
    "btc0": 46983.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.0,
    "scan": "01 PNUT/USD direction=LONG score=80.62 long_score=80.62 short_score=23.06 mtf_score=0.8062 vol24h=$195,259 spread=8.475 depth10bps=$5,582",
    "cfg": "hl-v11",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 0.02346,
+   "t1": 1796787755.0,
+   "move_pct": -0.761
   },
   {
    "id": "47743743242-STRK/USD",
@@ -3202,11 +3229,14 @@
    "t0": 1796614955,
    "entry": 0.054185,
    "btc0": 46983.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.0,
    "scan": "01 STRK/USD direction=SHORT score=77.38 long_score=25.81 short_score=77.38 mtf_score=0.7738 vol24h=$59,958,173 spread=1.881 depth10bps=$15,386",
    "cfg": "hl-v11",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 0.04487,
+   "t1": 1796787755.0,
+   "move_pct": -17.191
   },
   {
    "id": "47743743242-MET/USD",
@@ -3217,11 +3247,14 @@
    "t0": 1796614955,
    "entry": 0.157855,
    "btc0": 46983.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.0,
    "scan": "02 MET/USD direction=LONG score=72.56 long_score=72.56 short_score=27.44 mtf_score=0.7256 vol24h=$2,543,698 spread=5.083 depth10bps=$14,318",
    "cfg": "hl-v11",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 0.15997,
+   "t1": 1796787755.0,
+   "move_pct": 1.34
   },
   {
    "id": "47765596963-MET/USD",
@@ -3508,8 +3541,8 @@
    "cfg": "hl-v11",
    "src": "hyperliquid",
    "council_checked_at": 1796744318,
-   "pnl_pct": 0.57,
-   "peak_pnl_pct": 2.339
+   "pnl_pct": 4.372,
+   "peak_pnl_pct": 4.504
   },
   {
    "id": "47976219911-PUMP/USD",
