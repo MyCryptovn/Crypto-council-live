@@ -703,7 +703,7 @@ def _build_rich_council_context(ticker: str, alt_sym: str) -> dict:
     if scan_line:
         m_tb = re.search(r"\btaker_buy=([0-9.]+)%", scan_line)
         if m_tb:
-            taker_buy_pct = float
+            taker_buy_pct = float(m_tb.group(1))
 
     std_long = (tf_1m == "UP" and tf_5m != "DOWN" and ob_imb >= 0.15 and vol_ratio >= 0.95)
     std_short = (tf_1m == "DOWN" and tf_5m != "UP" and ob_imb <= -0.15 and vol_ratio >= 0.95)
