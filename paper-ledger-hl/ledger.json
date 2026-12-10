@@ -3666,11 +3666,14 @@
    "t0": 1796727656,
    "entry": 0.02464,
    "btc0": 47660.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.0,
    "scan": "02 PNUT/USD direction=LONG score=72.57 long_score=72.57 short_score=27.43 mtf_score=0.7257 vr=0.46 ob=-0.12 taker_buy=77.5% whale=$+0 oi_chg=n/a vol24h=$209,637 spread=8.120 depth10bps=$6,007",
    "cfg": "hl-v11",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 0.02339,
+   "t1": 1796900456.0,
+   "move_pct": -5.073
   },
   {
    "id": "48044732710-TRUMP/USD",
@@ -3681,11 +3684,14 @@
    "t0": 1796727656,
    "entry": 0.769035,
    "btc0": 47660.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.0,
    "scan": "01 TRUMP/USD direction=LONG score=72.04 long_score=72.04 short_score=33.03 mtf_score=0.7204 vr=2.45 ob=+0.30 taker_buy=0.0% whale=$+0 oi_chg=n/a vol24h=$4,374,962 spread=3.000 depth10bps=$35,323",
    "cfg": "hl-v11",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 0.75482,
+   "t1": 1796900456.0,
+   "move_pct": -1.848
   },
   {
    "id": "48044732710-PUMP/USD",
@@ -3696,11 +3702,14 @@
    "t0": 1796727657,
    "entry": 0.0024265,
    "btc0": 47660.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.0,
    "scan": "03 PUMP/USD direction=LONG score=66.71 long_score=66.71 short_score=36.79 mtf_score=0.6671 vr=3.60 ob=+0.13 taker_buy=22.2% whale=$+0 oi_chg=n/a vol24h=$10,518,810 spread=4.149 depth10bps=$54,405",
    "cfg": "hl-v11",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 0.002466,
+   "t1": 1796900457.0,
+   "move_pct": 1.628
   },
   {
    "id": "48044732710-ZETA/USD",
@@ -3711,11 +3720,14 @@
    "t0": 1796727657,
    "entry": 0.08705,
    "btc0": 47660.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.0,
    "scan": "04 ZETA/USD direction=LONG score=65.35 long_score=65.35 short_score=34.65 mtf_score=0.6535 vr=0.47 ob=-0.13 taker_buy=45.8% whale=$+0 oi_chg=n/a vol24h=$10,713,578 spread=1.156 depth10bps=$6,117",
    "cfg": "hl-v11",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 0.03149,
+   "t1": 1796900457.0,
+   "move_pct": -63.825
   },
   {
    "id": "48072443387-PUMP/USD",
@@ -3726,11 +3738,14 @@
    "t0": 1796737422,
    "entry": 0.0024415,
    "btc0": 47642.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.0,
    "scan": "01 PUMP/USD direction=LONG score=73.63 long_score=73.63 short_score=26.37 mtf_score=0.7363 vr=0.89 ob=+0.09 taker_buy=100.0% whale=$+0 oi_chg=n/a vol24h=$11,555,868 spread=4.099 depth10bps=$39,879",
    "cfg": "hl-v11",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 0.002533,
+   "t1": 1796910222.0,
+   "move_pct": 3.748
   },
   {
    "id": "48095494404-WIF/USD",
