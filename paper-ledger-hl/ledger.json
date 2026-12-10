@@ -3896,6 +3896,21 @@
    "scan": "01 XMR/USD direction=LONG score=73.42 long_score=73.42 short_score=26.80 mtf_score=0.7342 vr=1.05 ob=-0.51 taker_buy=100.0% whale=$+0 oi_chg=n/a vol24h=$18,226,349 spread=0.566 depth10bps=$14,899",
    "cfg": "hl-v11",
    "src": "hyperliquid"
+  },
+  {
+   "id": "48501996950-AERO/USD",
+   "symbol": "AERO/USD",
+   "pair": "AERO/USD",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1796890293,
+   "entry": 0.33724,
+   "btc0": 48262.5,
+   "status": "open",
+   "spread": 0.0,
+   "scan": "01 AERO/USD direction=LONG score=79.53 long_score=79.53 short_score=18.01 mtf_score=0.7953 vr=1.39 ob=+0.14 taker_buy=72.8% whale=$+2,202 oi_chg=n/a vol24h=$4,239,176 spread=5.618 depth10bps=$21,256",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
   }
  ]
 }
