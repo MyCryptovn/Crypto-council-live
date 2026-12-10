@@ -3600,7 +3600,8 @@
    "exit": 0.05771,
    "t1": 1796797317.5024898,
    "reason": "HL_LOCK_PROFIT_EXIT",
-   "close_reason": "HL_LOCK_PROFIT_EXIT pnl=+3.99% give=1.12% align=-0.43 big=0"
+   "close_reason": "HL_LOCK_PROFIT_EXIT pnl=+3.99% give=1.12% align=-0.43 big=0",
+   "trail_pnl_pct": -0.419
   },
   {
    "id": "47976219911-PUMP/USD",
@@ -3611,11 +3612,14 @@
    "t0": 1796699626,
    "entry": 0.0023295,
    "btc0": 46706.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.0,
    "scan": "01 PUMP/USD direction=SHORT score=71.86 long_score=35.14 short_score=71.86 mtf_score=0.7186 vr=5.23 ob=+0.04 taker_buy=0.0% whale=$+0 oi_chg=n/a vol24h=$7,556,467 spread=4.300 depth10bps=$37,989",
    "cfg": "hl-v11",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 0.002484,
+   "t1": 1796872426.0,
+   "move_pct": 6.632
   },
   {
    "id": "47976219911-STRK/USD",
@@ -3626,11 +3630,14 @@
    "t0": 1796699626,
    "entry": 0.061425,
    "btc0": 46706.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.0,
    "scan": "01 STRK/USD direction=LONG score=69.38 long_score=69.38 short_score=25.25 mtf_score=0.6938 vr=1.75 ob=+0.06 taker_buy=100.0% whale=$+0 oi_chg=n/a vol24h=$43,226,039 spread=6.487 depth10bps=$24,383",
    "cfg": "hl-v11",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 0.04211,
+   "t1": 1796872426.0,
+   "move_pct": -31.445
   },
   {
    "id": "47976219911-WIF/USD",
@@ -3641,11 +3648,14 @@
    "t0": 1796699626,
    "entry": 0.12248,
    "btc0": 46706.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.0,
    "scan": "03 WIF/USD direction=SHORT score=65.58 long_score=34.54 short_score=65.58 mtf_score=0.6558 vr=1.03 ob=-0.11 taker_buy=87.0% whale=$+0 oi_chg=n/a vol24h=$712,609 spread=1.638 depth10bps=$7,904",
    "cfg": "hl-v11",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 0.11591,
+   "t1": 1796872426.0,
+   "move_pct": -5.364
   },
   {
    "id": "48044732710-PNUT/USD",
