@@ -3936,11 +3936,14 @@
    "t0": 1796821740,
    "entry": 353.78499999999997,
    "btc0": 49822.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.0,
    "scan": "01 XMR/USD direction=LONG score=73.42 long_score=73.42 short_score=26.80 mtf_score=0.7342 vr=1.05 ob=-0.51 taker_buy=100.0% whale=$+0 oi_chg=n/a vol24h=$18,226,349 spread=0.566 depth10bps=$14,899",
    "cfg": "hl-v11",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 326.94,
+   "t1": 1796994540.0,
+   "move_pct": -7.588
   },
   {
    "id": "48501996950-AERO/USD",
