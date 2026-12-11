@@ -16,7 +16,8 @@ pip install --upgrade pip
 if [ -f requirements.txt ]; then
   pip install -r requirements.txt
 fi
-pip install hyperliquid-python-sdk eth-account python-dotenv
+pip install hyperliquid-python-sdk eth-account python-dotenv numpy requests google-genai
+
 
 echo "=== 3. TẠO FILE .env NẾU CHƯA CÓ ==="
 if [ ! -f .env ]; then
