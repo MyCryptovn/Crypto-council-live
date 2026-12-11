@@ -3810,11 +3810,14 @@
    "t0": 1796792240,
    "entry": 0.0059915,
    "btc0": 47509.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.0,
    "scan": "02 ZK/USD direction=SHORT score=70.96 long_score=29.04 short_score=70.96 mtf_score=0.7096 vr=0.61 ob=-0.05 taker_buy=64.0% whale=$+0 oi_chg=n/a vol24h=$662,513 spread=3.336 depth10bps=$9,756",
    "cfg": "hl-v11",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 0.005732,
+   "t1": 1796965040.0,
+   "move_pct": -4.331
   },
   {
    "id": "48232005917-ALGO/USD",
@@ -3825,11 +3828,14 @@
    "t0": 1796792241,
    "entry": 0.0931015,
    "btc0": 47509.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.0,
    "scan": "01 ALGO/USD direction=SHORT score=69.77 long_score=31.17 short_score=69.77 mtf_score=0.6977 vr=1.27 ob=-0.01 taker_buy=95.6% whale=$+0 oi_chg=n/a vol24h=$3,813,117 spread=6.122 depth10bps=$7,522",
    "cfg": "hl-v11",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 0.099953,
+   "t1": 1796965041.0,
+   "move_pct": 7.359
   },
   {
    "id": "48232005917-STRK/USD",
@@ -3840,11 +3846,14 @@
    "t0": 1796792241,
    "entry": 0.044945,
    "btc0": 47509.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.0,
    "scan": "03 STRK/USD direction=SHORT score=57.62 long_score=42.38 short_score=57.62 mtf_score=0.5762 vr=0.79 ob=-0.40 taker_buy=99.5% whale=$+5,662 oi_chg=n/a vol24h=$30,303,758 spread=4.435 depth10bps=$14,927",
    "cfg": "hl-v11",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 0.04277,
+   "t1": 1796965041.0,
+   "move_pct": -4.839
   },
   {
    "id": "48274282187-ARB/USD",
