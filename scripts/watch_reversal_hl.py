@@ -19,6 +19,10 @@ try:
 except Exception:
     HAS_TRADING_SYSTEM = False
 
+from scripts.live_executor import close_live_position
+
+LIVE_TRADING = os.getenv("LIVE_TRADING", "false").lower() == "true"
+
 HL_INFO_URL = "https://api.hyperliquid.xyz/info"
 ROUND_TRIP_COST_PCT = 0.62  # khớp chi phí khứ hồi trong sổ paper
 
@@ -544,16 +548,27 @@ def _fmt_tf(name: str, t: dict | None) -> str:
 
 
 def _sync_close_to_state_engine(coin: str, px: float, reason: str) -> None:
-    """Đồng bộ đóng vị thế sang StateEngine / PaperGate nếu đang mở trong state."""
+    """Đồng bộ đóng vị thế trên Hyperliquid Live/DryRun và StateEngine."""
+    hl_coin = normalize_hl_coin(coin)
+    try:
+        close_res = close_live_position(
+            symbol=hl_coin,
+            reason=reason,
+            dry_run=not LIVE_TRADING,
+        )
+        print(f"  -> [live_executor] Đóng {hl_coin} ({reason}): {close_res}", flush=True)
+    except Exception as exc:
+        print(f"  -> [live_executor] LỖI đóng {hl_coin}: {type(exc).__name__}: {exc}", flush=True)
+
     if not HAS_TRADING_SYSTEM:
         return
     try:
         se = StateEngine()
         gate = PaperGate(se)
         state = se.snapshot()
-        target_sym = f"{normalize_hl_coin(coin)}/USD"
+        target_sym = f"{hl_coin}/USD"
         for sp in list(state.open_positions):
-            if normalize_hl_coin(sp.symbol) == normalize_hl_coin(coin):
+            if normalize_hl_coin(sp.symbol) == hl_coin:
                 gate.close(sp.symbol, px, reason)
                 se.save()
                 print(f"  -> [state_engine] Đã đồng bộ đóng {target_sym} ({reason})", flush=True)
