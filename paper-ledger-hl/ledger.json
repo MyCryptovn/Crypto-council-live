@@ -3882,11 +3882,14 @@
    "t0": 1796817005,
    "entry": 0.10008500000000001,
    "btc0": 48516.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.0,
    "scan": "01 ARB/USD direction=SHORT score=81.00 long_score=15.12 short_score=81.00 mtf_score=0.8100 vr=1.03 ob=-0.08 taker_buy=19.8% whale=$+0 oi_chg=n/a vol24h=$2,191,248 spread=0.999 depth10bps=$60,535",
    "cfg": "hl-v11",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 0.09706,
+   "t1": 1796989805.0,
+   "move_pct": -3.022
   },
   {
    "id": "48294646842-BTC/USD",
@@ -3897,11 +3900,14 @@
    "t0": 1796817006,
    "entry": 48521.5,
    "btc0": 48516.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.0,
    "scan": "01 BTC/USD direction=LONG score=74.31 long_score=74.31 short_score=26.80 mtf_score=0.7431 vr=1.28 ob=-0.05 taker_buy=99.2% whale=$+7,968 oi_chg=n/a vol24h=$2,753,867,943 spread=0.206 depth10bps=$5,646,437",
    "cfg": "hl-v11",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 46911.0,
+   "t1": 1796989806.0,
+   "move_pct": -3.319
   },
   {
    "id": "48294646842-ETH/USD",
@@ -3912,11 +3918,14 @@
    "t0": 1796817006,
    "entry": 1442.65,
    "btc0": 48516.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.0,
    "scan": "02 ETH/USD direction=LONG score=59.76 long_score=59.76 short_score=40.24 mtf_score=0.5976 vr=0.94 ob=+0.21 taker_buy=51.7% whale=$-1,371 oi_chg=n/a vol24h=$805,830,589 spread=1.385 depth10bps=$12,157,627",
    "cfg": "hl-v11",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 1459.6,
+   "t1": 1796989806.0,
+   "move_pct": 1.175
   },
   {
    "id": "48308764857-XMR/USD",
