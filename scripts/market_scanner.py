@@ -54,7 +54,7 @@ TOP_LIQUID_SAMPLE = int(
 
 # Ngưỡng cho coin LARGE
 MAX_SPREAD_BPS = float(
-    os.getenv("SCANNER_MAX_SPREAD_BPS", "15")
+    os.getenv("SCANNER_MAX_SPREAD_BPS", "16")
 )
 MIN_DEPTH_10BPS_USD = float(
     os.getenv("SCANNER_MIN_DEPTH_10BPS_USD", "30000")
@@ -73,7 +73,7 @@ MIN_QUALITY_SCORE = float(
 )
 
 MIN_DIRECTION_SCORE = float(
-    os.getenv("SCANNER_MIN_DIRECTION_SCORE", "54")
+    os.getenv("SCANNER_MIN_DIRECTION_SCORE", "48")
 )
 
 MIN_DIRECTION_GAP = float(
@@ -81,7 +81,7 @@ MIN_DIRECTION_GAP = float(
 )
 
 WATCHLIST_MIN_SCORE = float(
-    os.getenv("SCANNER_WATCHLIST_MIN_SCORE", "46")
+    os.getenv("SCANNER_WATCHLIST_MIN_SCORE", "43")
 )
 
 # Ngưỡng lọc xu hướng bền vững trước khi đẩy sang Hội đồng AI
@@ -96,9 +96,9 @@ OI_MAX_AGE_SECONDS = 24 * 60 * 60
 
 TIMEFRAME_WEIGHTS = {
     "1m": 0.08,
-    "5m": 0.17,
-    "15m": 0.35,
-    "1h": 0.40,
+    "5m": 0.16,
+    "15m": 0.34,
+    "1h": 0.38,
 }
 
 TIMEFRAME_TREND_SCALES = {
@@ -357,7 +357,7 @@ MEME_COINS = {
     if c.strip()
 }
 MEME_MIN_VOLUME_USD = float(os.getenv("SCANNER_MEME_MIN_VOLUME_USD", "3500000"))
-MEME_SLOTS = int(os.getenv("SCANNER_MEME_SLOTS", "5"))
+MEME_SLOTS = int(os.getenv("SCANNER_MEME_SLOTS", "3"))
 
 
 def _calc_surge_bonus(row: dict) -> float:
@@ -504,7 +504,7 @@ def _passes_trend_and_flow_gate(row: dict) -> tuple[bool, str]:
         return False, f"HEAVY_BUY_WALL_OB({ob_imb:+.2f}>+0.15)"
     
     # Chống mua đuổi khi giá đã chạy quá xa nền 15m (> 4.5%)
-    if trend_15m > 0.045:
+    if trend_15m > 0.035:
         return False, f"OVEREXTENDED_15M({trend_15m*100:.2f}%)"
 
     if direction == "LONG":
@@ -817,9 +817,9 @@ def assess_quality(
 
     timeframe_quality_weights = {
         "1m": 0.08,
-        "5m": 0.17,
-        "15m": 0.35,
-        "1h": 0.40,
+        "5m": 0.16,
+        "15m": 0.34,
+        "1h": 0.38,
     }
 
     completeness = 0.0
