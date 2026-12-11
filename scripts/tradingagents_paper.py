@@ -22,6 +22,10 @@ import urllib.request
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from scripts.trading_system.bridge_council import process_council_result
+from scripts.live_executor import execute_live_entry
+
+LIVE_TRADING = os.getenv("LIVE_TRADING", "false").lower() == "true"
+
 
 # === CẤU HÌNH LỌC ALTCOIN NHỎ ===
 SMALL_ALT_VOLUME_USD = 100_000      # volume 24h dưới mức này coi là alt nhỏ
@@ -844,6 +848,15 @@ def scanner_direction(symbol: str) -> str:
         return "UNKNOWN"
     return (row.get("scores") or {}).get("direction", "UNKNOWN")
 
+
+def _is_bridge_opened(bridge_result) -> bool:
+    if isinstance(bridge_result, dict):
+        status = str(bridge_result.get("status") or bridge_result.get("action") or "").upper()
+        return status in {"OPENED", "EXECUTED", "ENTERED", "OK"} or bool(bridge_result.get("opened"))
+    text = str(bridge_result).upper()
+    return ("OPEN" in text or "EXECUT" in text) and "SKIP" not in text and "BLOCK" not in text and "REJECT" not in text
+
+
 def main() -> int:
     provider = os.getenv("TRADINGAGENTS_LLM_PROVIDER", "google")
     if provider == "google" and not os.getenv("GOOGLE_API_KEY"):
@@ -1033,6 +1046,19 @@ def main() -> int:
                 scan_line=SCAN_INFO.get(symbol, ""),
             )
             print(f"BRIDGE: {bridge_result}")
+
+            # Gửi lệnh thực thi lên Hyperliquid (hoặc chạy thử nếu LIVE_TRADING=false)
+            if item.decision in {"BUY", "OVERWEIGHT", "SELL", "UNDERWEIGHT"} and _is_bridge_opened(bridge_result):
+                live_side = "BUY" if item.decision in {"BUY", "OVERWEIGHT"} else "SELL"
+                live_res = execute_live_entry(
+                    symbol=symbol,
+                    side=live_side,
+                    entry_price=float(mark_px),
+                    stop_loss_pct=float(os.getenv("HARD_STOP_PCT", "0.03")),
+                    take_profit_pct=float(os.getenv("TAKE_PROFIT_PCT", "0.06")),
+                    dry_run=not LIVE_TRADING,
+                )
+                print(f"LIVE ENTRY [{symbol}]: {live_res}")
         except Exception as exc:
             print(f"BRIDGE ERROR {symbol}: {type(exc).__name__}: {exc}")
 
@@ -1060,7 +1086,7 @@ def main() -> int:
     print(f"PAPER WIN RATE: {len(wins) / len(measured):.2%}" if measured else "PAPER WIN RATE: PENDING")
     print(f"RESULT FILE: {OUT_DIR / 'decisions.json'}")
     print("REVIEW DECISIONS: NEVER EXECUTED")
-    print("LIVE TRADING GATE: DISABLED")
+    print(f"LIVE TRADING GATE: {'ENABLED' if LIVE_TRADING else 'DRY_RUN'}")
     return 0
 
 
