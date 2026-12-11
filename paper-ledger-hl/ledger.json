@@ -3864,11 +3864,14 @@
    "t0": 1796809712,
    "entry": 0.100675,
    "btc0": 48150.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.0,
    "scan": "01 ARB/USD direction=SHORT score=81.82 long_score=18.52 short_score=81.82 mtf_score=0.8182 vr=1.08 ob=-0.08 taker_buy=9.8% whale=$+0 oi_chg=n/a vol24h=$2,085,627 spread=0.992 depth10bps=$56,699",
    "cfg": "hl-v11",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 0.09519,
+   "t1": 1796982512.0,
+   "move_pct": -5.448
   },
   {
    "id": "48294646842-ARB/USD",
