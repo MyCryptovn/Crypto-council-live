@@ -3756,11 +3756,14 @@
    "t0": 1796744318,
    "entry": 0.12074499999999999,
    "btc0": 46590.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.0,
    "scan": "03 WIF/USD direction=SHORT score=56.02 long_score=40.48 short_score=56.02 mtf_score=0.5602 vr=0.88 ob=+0.12 taker_buy=82.2% whale=$+0 oi_chg=n/a vol24h=$1,223,373 spread=1.659 depth10bps=$7,192",
    "cfg": "hl-v11",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 0.11914,
+   "t1": 1796917118.0,
+   "move_pct": -1.329
   },
   {
    "id": "48134979452-TRUMP/USD",
@@ -3771,11 +3774,14 @@
    "t0": 1796755977,
    "entry": 0.755415,
    "btc0": 47571.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.0,
    "scan": "01 TRUMP/USD direction=LONG score=65.84 long_score=65.84 short_score=34.16 mtf_score=0.6584 vr=0.83 ob=-0.47 taker_buy=81.2% whale=$+0 oi_chg=n/a vol24h=$4,389,674 spread=3.440 depth10bps=$32,328",
    "cfg": "hl-v11",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 0.74271,
+   "t1": 1796928777.0,
+   "move_pct": -1.682
   },
   {
    "id": "48134979452-PUMP/USD",
@@ -3786,11 +3792,14 @@
    "t0": 1796755977,
    "entry": 0.0024305,
    "btc0": 47571.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.0,
    "scan": "02 PUMP/USD direction=LONG score=63.50 long_score=63.50 short_score=37.40 mtf_score=0.6350 vr=1.26 ob=+0.11 taker_buy=0.2% whale=$-5,487 oi_chg=n/a vol24h=$13,984,761 spread=4.109 depth10bps=$28,843",
    "cfg": "hl-v11",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 0.002441,
+   "t1": 1796928777.0,
+   "move_pct": 0.432
   },
   {
    "id": "48232005917-ZK/USD",
