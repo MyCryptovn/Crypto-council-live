@@ -18,3 +18,25 @@ __pycache__/
 # Kết quả run sinh ra tự động (nếu chỉ muốn lưu artifact hoặc commit sổ riêng)
 tradingagents-council-paper-results/
 bridge-council-results/
+
+results/
+output/
+data/
+state/
+*.sqlite3
+*.db
+
+# Nếu bridge hoặc trading system có thư mục output riêng thì bỏ dấu # và điền đúng tên thư mục:
+# bridge-council-results/
+# trading-system-results/
+
+# Môi trường ảo Python trên VPS
+venv/
+.venv/
+env/
+
+# File hệ thống & trình soạn thảo
+.DS_Store
+.vscode/
+.idea/
+
