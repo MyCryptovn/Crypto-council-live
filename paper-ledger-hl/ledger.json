@@ -3954,9 +3954,27 @@
    "t0": 1796890293,
    "entry": 0.33724,
    "btc0": 48262.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.0,
    "scan": "01 AERO/USD direction=LONG score=79.53 long_score=79.53 short_score=18.01 mtf_score=0.7953 vr=1.39 ob=+0.14 taker_buy=72.8% whale=$+2,202 oi_chg=n/a vol24h=$4,239,176 spread=5.618 depth10bps=$21,256",
+   "cfg": "hl-v11",
+   "src": "hyperliquid",
+   "exit": 0.33206,
+   "t1": 1797063093.0,
+   "move_pct": -1.536
+  },
+  {
+   "id": "48959352066-MON/USD",
+   "symbol": "MON/USD",
+   "pair": "MON/USD",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1797068793,
+   "entry": 0.0062035,
+   "btc0": 47577.5,
+   "status": "open",
+   "spread": 0.0,
+   "scan": "01 MON/USD direction=SHORT score=80.37 long_score=16.70 short_score=80.37 mtf_score=0.8037 vr=1.27 ob=+0.08 taker_buy=27.6% whale=$+0 oi_chg=n/a vol24h=$3,209,808 spread=3.229 depth10bps=$11,538",
    "cfg": "hl-v11",
    "src": "hyperliquid"
   }
