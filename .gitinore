@@ -28,7 +28,6 @@ state/
 
 # Nếu bridge hoặc trading system có thư mục output riêng thì bỏ dấu # và điền đúng tên thư mục:
 # bridge-council-results/
-# trading-system-results/
 
 # Môi trường ảo Python trên VPS
 venv/
