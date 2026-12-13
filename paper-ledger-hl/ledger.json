@@ -3977,6 +3977,21 @@
    "scan": "01 MON/USD direction=SHORT score=80.37 long_score=16.70 short_score=80.37 mtf_score=0.8037 vr=1.27 ob=+0.08 taker_buy=27.6% whale=$+0 oi_chg=n/a vol24h=$3,209,808 spread=3.229 depth10bps=$11,538",
    "cfg": "hl-v11",
    "src": "hyperliquid"
+  },
+  {
+   "id": "49075207805-DOGE/USD",
+   "symbol": "DOGE/USD",
+   "pair": "DOGE/USD",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1797142447,
+   "entry": 0.048743499999999995,
+   "btc0": 48461.5,
+   "status": "open",
+   "spread": 0.0,
+   "scan": "01 DOGE/USD direction=LONG score=76.40 long_score=76.40 short_score=20.73 mtf_score=0.7640 vr=1.28 ob=+0.24 taker_buy=90.8% whale=$+3,027 oi_chg=n/a vol24h=$4,620,120 spread=0.616 depth10bps=$132,984",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
   }
  ]
 }
