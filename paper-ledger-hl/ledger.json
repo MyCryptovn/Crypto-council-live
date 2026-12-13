@@ -4007,7 +4007,7 @@
    "scan": "01 LIT/USD direction=LONG score=83.14 long_score=83.14 short_score=17.08 mtf_score=0.8314 vr=1.05 ob=+0.07 taker_buy=72.9% whale=$+2,480 oi_chg=n/a vol24h=$8,869,045 spread=2.344 depth10bps=$29,215",
    "cfg": "hl-v11",
    "src": "hyperliquid",
-   "pnl_pct": -1.75,
+   "pnl_pct": -1.916,
    "peak_pnl_pct": 0.0
   }
  ]
