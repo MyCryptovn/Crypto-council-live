@@ -1,0 +1,2 @@
+{"symbol": "STRK/USD", "side": "LONG", "entry": 0.03855, "exit": 0.0383, "size_pct": 0.034, "pnl_pct": -0.006485084306095985, "reason": "TRAILING_STOP", "confidence": 0.0, "regime": "unknown", "opened_at": "2026-12-05T08:20:36.540247+00:00", "closed_at": "2026-12-13T14:31:12.015451+00:00"}
+{"event": "OPEN", "symbol": "LIT/USD", "side": "LONG", "price": 2.133, "size_pct": 0.042, "confidence": 0.84, "ts": "2026-12-13T14:31:12.380404+00:00", "mode": "PAPER"}

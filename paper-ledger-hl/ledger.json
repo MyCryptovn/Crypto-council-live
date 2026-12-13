@@ -3992,6 +3992,21 @@
    "scan": "01 DOGE/USD direction=LONG score=76.40 long_score=76.40 short_score=20.73 mtf_score=0.7640 vr=1.28 ob=+0.24 taker_buy=90.8% whale=$+3,027 oi_chg=n/a vol24h=$4,620,120 spread=0.616 depth10bps=$132,984",
    "cfg": "hl-v11",
    "src": "hyperliquid"
+  },
+  {
+   "id": "49121284278-LIT/USD",
+   "symbol": "LIT/USD",
+   "pair": "LIT/USD",
+   "action": "BUY",
+   "raw": "BUY",
+   "t0": 1797172272,
+   "entry": 2.133,
+   "btc0": 47788.5,
+   "status": "open",
+   "spread": 0.0,
+   "scan": "01 LIT/USD direction=LONG score=83.14 long_score=83.14 short_score=17.08 mtf_score=0.8314 vr=1.05 ob=+0.07 taker_buy=72.9% whale=$+2,480 oi_chg=n/a vol24h=$8,869,045 spread=2.344 depth10bps=$29,215",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
   }
  ]
 }
