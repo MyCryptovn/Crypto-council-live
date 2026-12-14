@@ -23,6 +23,16 @@
       "highest_pnl": 0.0,
       "opened_at": "2026-12-13T14:31:12.379498+00:00",
       "thesis": "REFLEX"
+    },
+    {
+      "symbol": "TAO/USD",
+      "side": "LONG",
+      "entry": 158.72,
+      "size_pct": 0.044000000000000004,
+      "stop": 154.752,
+      "highest_pnl": 0.0,
+      "opened_at": "2026-12-14T14:39:31.044421+00:00",
+      "thesis": "REFLEX"
     }
   ],
   "regime": "unknown",
