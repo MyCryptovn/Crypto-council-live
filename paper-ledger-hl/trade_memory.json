@@ -1,6 +1,6 @@
 {
-  "updated_at": "2026-12-13 23:57:16 UTC",
-  "total_closed": 26,
+  "updated_at": "2026-12-14 02:29:12 UTC",
+  "total_closed": 27,
   "closed_trades": [
     {
       "id": "45098973774-XRP/USD",
@@ -313,6 +313,18 @@
       "reason": "HL_LOCK_PROFIT_EXIT",
       "closed_ts": 1796797317,
       "closed_at": "2026-12-09 06:21:57"
+    },
+    {
+      "id": "49121284278-LIT/USD",
+      "symbol": "LIT/USD",
+      "pair": "LIT/USD",
+      "action": "BUY",
+      "entry": 2.133,
+      "exit": 2.079675,
+      "pnl_pct": -3.12,
+      "reason": "SL",
+      "closed_ts": 1797213600,
+      "closed_at": "2026-12-14 02:00:00"
     }
   ]
 }
