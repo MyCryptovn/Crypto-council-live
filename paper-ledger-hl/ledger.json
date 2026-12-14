@@ -4031,8 +4031,9 @@
    "scan": "01 TAO/USD direction=LONG score=83.66 long_score=83.66 short_score=19.57 mtf_score=0.8366 vr=2.81 ob=+0.34 taker_buy=59.9% whale=$+1,578 oi_chg=n/a vol24h=$5,999,013 spread=2.536 depth10bps=$97,873",
    "cfg": "hl-v11",
    "src": "hyperliquid",
-   "pnl_pct": -1.083,
-   "peak_pnl_pct": 0.0
+   "pnl_pct": -1.121,
+   "peak_pnl_pct": 0.0,
+   "_flow_cut_strikes": 0
   }
  ]
 }
