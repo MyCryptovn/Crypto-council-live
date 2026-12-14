@@ -4026,14 +4026,18 @@
    "t0": 1797259171,
    "entry": 158.72,
    "btc0": 46937.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.0,
    "scan": "01 TAO/USD direction=LONG score=83.66 long_score=83.66 short_score=19.57 mtf_score=0.8366 vr=2.81 ob=+0.34 taker_buy=59.9% whale=$+1,578 oi_chg=n/a vol24h=$5,999,013 spread=2.536 depth10bps=$97,873",
    "cfg": "hl-v11",
    "src": "hyperliquid",
-   "pnl_pct": -1.077,
+   "pnl_pct": -3.12,
    "peak_pnl_pct": 0.0,
-   "_flow_cut_strikes": 1
+   "_flow_cut_strikes": 0,
+   "exit": 154.752,
+   "t1": 1797265800,
+   "reason": "SL",
+   "mfe_pct": 0.92
   }
  ]
 }
