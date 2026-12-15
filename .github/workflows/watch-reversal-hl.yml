@@ -111,7 +111,7 @@ jobs:
         env:
           WATCH_MODE: ${{ github.event.inputs.watch_mode || 'close' }}
           WATCH_LEDGER: paper-ledger-hl/ledger.json
-          WATCH_LOOP_MINUTES: "15"
+          WATCH_LOOP_MINUTES: "35"
           WATCH_INTERVAL_SECONDS: "60"
         run: python -m scripts.watch_reversal_hl
 
