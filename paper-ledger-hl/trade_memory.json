@@ -1,6 +1,6 @@
 {
-  "updated_at": "2026-12-14 15:31:18 UTC",
-  "total_closed": 27,
+  "updated_at": "2026-12-15 02:52:13 UTC",
+  "total_closed": 28,
   "closed_trades": [
     {
       "id": "45098973774-XRP/USD",
@@ -325,6 +325,18 @@
       "reason": "SL",
       "closed_ts": 1797213600,
       "closed_at": "2026-12-14 02:00:00"
+    },
+    {
+      "id": "49310425626-TAO/USD",
+      "symbol": "TAO/USD",
+      "pair": "TAO/USD",
+      "action": "BUY",
+      "entry": 158.72,
+      "exit": 154.752,
+      "pnl_pct": -3.12,
+      "reason": "SL",
+      "closed_ts": 1797265800,
+      "closed_at": "2026-12-14 16:30:00"
     }
   ]
 }
