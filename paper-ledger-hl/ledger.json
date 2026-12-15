@@ -3990,11 +3990,14 @@
    "t0": 1797142447,
    "entry": 0.048743499999999995,
    "btc0": 48461.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.0,
    "scan": "01 DOGE/USD direction=LONG score=76.40 long_score=76.40 short_score=20.73 mtf_score=0.7640 vr=1.28 ob=+0.24 taker_buy=90.8% whale=$+3,027 oi_chg=n/a vol24h=$4,620,120 spread=0.616 depth10bps=$132,984",
    "cfg": "hl-v11",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 0.044849,
+   "t1": 1797315247.0,
+   "move_pct": -7.99
   },
   {
    "id": "49121284278-LIT/USD",
