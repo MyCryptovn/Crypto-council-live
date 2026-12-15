@@ -4057,7 +4057,7 @@
    "scan": "01 HYPE/USD direction=LONG score=89.31 long_score=89.31 short_score=14.05 mtf_score=0.8931 vr=1.84 ob=+0.78 taker_buy=93.6% whale=$+3,465 oi_chg=n/a vol24h=$348,246,374 spread=6.312 depth10bps=$522,720",
    "cfg": "hl-v11",
    "src": "hyperliquid",
-   "pnl_pct": 0.368,
+   "pnl_pct": -2.718,
    "peak_pnl_pct": 0.853
   }
  ]
