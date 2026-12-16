@@ -937,26 +937,6 @@ def main() -> int:
                     "direction": signal.direction,
                     "long_score": signal.confidence_score if signal.direction == "LONG" else 0.0,
                     "short_score": signal.confidence_score if signal.direction == "SHORT" else 0.0,
-                },
-                "features": {"timeframes": {}},
-            }
-
-            rank = len(decisions) + 1
-            ticker = to_crypto_ticker(symbol)
-            item = Decision(rank, symbol, ticker, "REVIEW", datetime.now(timezone.utc).isoformat())
-
-            print(
-                f"\n[GATE 1] #{rank:02d} {symbol} -> {signal.direction} ({signal.trigger_mode}) | "
-                f"Z={signal.z_score_10s:+.2f} | OI={signal.oi_change_pct:+.4f}% | "
-                f"WhaleNet=${signal.whale_net_usd:,.0f}"
-            )
-
-                        SCAN_ROWS[symbol] = {
-                "mark_price": signal.price,
-                "scores": {
-                    "direction": signal.direction,
-                    "long_score": signal.confidence_score if signal.direction == "LONG" else 0.0,
-                    "short_score": signal.confidence_score if signal.direction == "SHORT" else 0.0,
                     "orderbook_imbalance": signal.obi,
                     "z_score_10s": signal.z_score_10s,
                     "oi_change_pct": signal.oi_change_pct,
