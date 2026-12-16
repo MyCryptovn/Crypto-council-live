@@ -179,7 +179,7 @@ class HyperliquidFlowGatekeeper:
         self.seen_tids: deque = deque(maxlen=50_000)
         self.seen_tid_set: set = set()
         self.last_alert_ts: Dict[str, int] = defaultdict(int)
-
+        
         # Bộ đệm ghi lô SQLite
         self._db_buffer: List[tuple] = []
         self._db_lock = threading.Lock()
@@ -190,11 +190,47 @@ class HyperliquidFlowGatekeeper:
         self._lock = threading.RLock()
         self._stop_event = threading.Event()
         self._thread: Optional[threading.Thread] = None
+        self._sub_commands: queue.Queue = queue.Queue()
+        self.hot_coin_expiry: Dict[str, float] = {}
 
         self._init_db()
         self.tracker = SmartMoneyTracker(db_path)
         self._load_history_from_db()
         atexit.register(self.stop)
+
+    def add_hot_coin(self, coin: str, day_volume_usd: float, ttl_sec: int = 7200):
+        """Nạp nóng một altcoin đang biến động mạnh vào luồng quét 1s."""
+        with self._lock:
+            if coin in self.bars:
+                # Nếu đã là hot coin thì gia hạn thêm thời gian theo dõi
+                if coin in self.hot_coin_expiry:
+                    self.hot_coin_expiry[coin] = time.time() + ttl_sec
+                return
+
+            # Tự động tính ngưỡng cá voi = 0.15% volume 24h (tối thiểu $15,000)
+            dynamic_threshold = max(15_000.0, min(100_000.0, day_volume_usd * 0.0015))
+            self.whale_min_usd[coin] = dynamic_threshold
+            self.bars[coin] = deque(maxlen=WINDOW_24H_SEC)
+            self.current_bar[coin] = None
+            self.latest_px[coin] = 0.0
+            self.latest_oi[coin] = 0.0
+            self.latest_funding[coin] = 0.0
+            self.latest_obi[coin] = 0.0
+            self.hot_coin_expiry[coin] = time.time() + ttl_sec
+            self._sub_commands.put(("SUBSCRIBE", coin))
+            print(f"[Hot-Slot ADD] Nạp nóng {coin} vào quét 1s | Ngưỡng cá voi: ${dynamic_threshold:,.0f}")
+
+    def cleanup_expired_hot_coins(self):
+        """Gỡ các altcoin đã nguội sau 2 giờ để giải phóng tài nguyên."""
+        now = time.time()
+        with self._lock:
+            expired = [c for c, exp in self.hot_coin_expiry.items() if now > exp]
+            for coin in expired:
+                self.hot_coin_expiry.pop(coin, None)
+                self.bars.pop(coin, None)
+                self.current_bar.pop(coin, None)
+                self._sub_commands.put(("UNSUBSCRIBE", coin))
+                print(f"[Hot-Slot REMOVE] Gỡ {coin} do đã hạ nhiệt")
 
     def _init_db(self):
         with sqlite3.connect(self.db_path) as conn:
@@ -454,16 +490,19 @@ class HyperliquidFlowGatekeeper:
                     self.tracker.record_whale_trade(ts_sec, seller, coin, "A", px, notional)
 
     def _evaluate_gate(self, coin: str):
-        """TẦNG 1 (WAKE-UP GATE): Sử dụng nền 12h từ SQLite + 30s dữ liệu live liên tục."""
+        """TẦNG 1 (WAKE-UP GATE): Nền 12h cho coin chính + bắt sóng nhanh 15s cho Hot Altcoin."""
         with self._lock:
             history = self.bars[coin]
-            if len(history) < MIN_HISTORY_SEC:
+            is_hot_coin = coin in self.hot_coin_expiry
+            min_required = 15 if is_hot_coin else MIN_HISTORY_SEC
+
+            if len(history) < min_required:
                 return
 
             recent_30s = list(history)[-30:]
             recent_10s = recent_30s[-10:]
 
-            # DOWNTIME GAP GUARD: Đảm bảo 30s kích hoạt là dữ liệu live sau khi bot khởi động lại
+            # DOWNTIME GAP GUARD: Đảm bảo cửa sổ kích hoạt là dữ liệu live sau khi bot khởi động
             if recent_30s[0].ts_sec < self.boot_ts:
                 return
             if (recent_30s[-1].ts_sec - recent_30s[0].ts_sec) > 32:
@@ -475,22 +514,34 @@ class HyperliquidFlowGatekeeper:
         if now_ts - self.last_alert_ts[coin] < 25:
             return
 
-        rolling_10s = np.convolve(deltas_1s, np.ones(10), mode="valid")
-        mean_10s = np.mean(rolling_10s)
-        std_10s = np.std(rolling_10s) + 1e-6
-
         cvd_10s = sum(b.delta_usd for b in recent_10s)
         cvd_30s = sum(b.delta_usd for b in recent_30s)
+        buy_10s = sum(b.buy_vol_usd for b in recent_10s)
+        sell_10s = sum(b.sell_vol_usd for b in recent_10s)
+        total_10s = buy_10s + sell_10s
         vol_15s = sum(b.total_vol_usd for b in recent_30s[-15:])
-        z_10s = (cvd_10s - mean_10s) / std_10s
+
+        # Nếu đã có đủ nền >= 10 phút (600s) -> tính Z-Score chuẩn theo phân phối 12h
+        # Nếu là Hot Altcoin vừa nạp (< 600s) -> dùng tỷ lệ áp đảo phe mua/bán (Buy/Sell Dominance)
+        has_full_baseline = len(deltas_1s) >= MIN_HISTORY_SEC
+        if has_full_baseline:
+            rolling_10s = np.convolve(deltas_1s, np.ones(10), mode="valid")
+            mean_10s = np.mean(rolling_10s)
+            std_10s = np.std(rolling_10s) + 1e-6
+            z_10s = (cvd_10s - mean_10s) / std_10s
+            buy_dominance = (buy_10s / total_10s) if total_10s > 0 else 0.5
+        else:
+            buy_dominance = (buy_10s / total_10s) if total_10s > 0 else 0.5
+            # Quy đổi tương đương Z-Score để đồng nhất dữ liệu truyền sang Hội đồng
+            z_10s = (buy_dominance - 0.5) * 10.0 if total_10s > 0 else 0.0
 
         buyers_10s = set().union(*(b.whale_buyers for b in recent_10s))
         sellers_10s = set().union(*(b.whale_sellers for b in recent_10s))
         smart_buyers = [w for w in buyers_10s if w in self.tracker.smart_wallets]
         smart_sellers = [w for w in sellers_10s if w in self.tracker.smart_wallets]
 
-        use_fast_long = len(smart_buyers) >= 1 and z_10s >= 2.2
-        use_fast_short = len(smart_sellers) >= 1 and z_10s <= -2.2
+        use_fast_long = (len(smart_buyers) >= 1 and z_10s >= 2.2) or (not has_full_baseline and buy_dominance >= 0.72)
+        use_fast_short = (len(smart_sellers) >= 1 and z_10s <= -2.2) or (not has_full_baseline and buy_dominance <= 0.28)
 
         window = recent_10s if (use_fast_long or use_fast_short) else recent_30s
         px_start, px_now = window[0].open_px, window[-1].close_px
@@ -505,7 +556,7 @@ class HyperliquidFlowGatekeeper:
         obi_now = recent_10s[-1].obi
 
         is_absorbed = (vol_15s > 250_000) and (abs(px_pct) < 0.08)
-        min_whale_net = self._get_whale_threshold(coin) * 1.5
+        min_whale_net = self._get_whale_threshold(coin) * (1.0 if not has_full_baseline else 1.5)
 
         signal: Optional[FlowSignal] = None
 
@@ -517,11 +568,12 @@ class HyperliquidFlowGatekeeper:
             and not is_absorbed
             and not (obi_now > 0.70 and cvd_10s < 0)
         ):
+            mode = "HOT_ALTCOIN_FAST" if not has_full_baseline else ("SMART_MONEY_FAST_10S" if use_fast_long else "WHALE_CLUSTER_30S")
             conf = min(0.98, 0.65 + (0.15 if smart_buyers else 0.0) + min(0.18, (z_10s - 2.0) * 0.05))
             signal = FlowSignal(
                 coin=coin,
                 direction="LONG",
-                trigger_mode="SMART_MONEY_FAST_10S" if use_fast_long else "WHALE_CLUSTER_30S",
+                trigger_mode=mode,
                 timestamp=now_ts,
                 price=px_now,
                 px_change_pct=round(px_pct, 3),
@@ -544,11 +596,12 @@ class HyperliquidFlowGatekeeper:
             and not is_absorbed
             and not (obi_now < -0.70 and cvd_10s > 0)
         ):
+            mode = "HOT_ALTCOIN_FAST" if not has_full_baseline else ("SMART_MONEY_FAST_10S" if use_fast_short else "WHALE_CLUSTER_30S")
             conf = min(0.98, 0.65 + (0.15 if smart_sellers else 0.0) + min(0.18, (abs(z_10s) - 2.0) * 0.05))
             signal = FlowSignal(
                 coin=coin,
                 direction="SHORT",
-                trigger_mode="SMART_MONEY_FAST_10S" if use_fast_short else "WHALE_CLUSTER_30S",
+                trigger_mode=mode,
                 timestamp=now_ts,
                 price=px_now,
                 px_change_pct=round(px_pct, 3),
@@ -572,6 +625,7 @@ class HyperliquidFlowGatekeeper:
                     pass
             self.signal_queue.put_nowait(signal)
 
+
     def _run_event_loop(self):
         loop = asyncio.new_event_loop()
         asyncio.set_event_loop(loop)
@@ -585,7 +639,7 @@ class HyperliquidFlowGatekeeper:
         while not self._stop_event.is_set():
             try:
                 async with websockets.connect(WS_URL, ping_interval=None) as ws:
-                    for coin in self.coins:
+                    for coin in list(self.bars.keys()):
                         await ws.send(json.dumps({"method": "subscribe", "subscription": {"type": "trades", "coin": coin}}))
                         await ws.send(json.dumps({"method": "subscribe", "subscription": {"type": "activeAssetCtx", "coin": coin}}))
                         await ws.send(json.dumps({"method": "subscribe", "subscription": {"type": "l2Book", "coin": coin}}))
@@ -596,6 +650,16 @@ class HyperliquidFlowGatekeeper:
                     async for raw_msg in ws:
                         if self._stop_event.is_set():
                             break
+
+                        while not self._sub_commands.empty():
+                            action, target_coin = self._sub_commands.get_nowait()
+                            method = "subscribe" if action == "SUBSCRIBE" else "unsubscribe"
+                        
+                        for sub_type in ("trades", "activeAssetCtx", "l2Book"):
+                                await ws.send(json.dumps({
+                                    "method": method,
+                                    "subscription": {"type": sub_type, "coin": target_coin}
+                                }))
 
                         now = time.time()
                         if now - last_ping > 25:
