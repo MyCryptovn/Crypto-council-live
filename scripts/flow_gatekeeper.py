@@ -14,7 +14,7 @@ import websockets
 WS_URL = "wss://api.hyperliquid.xyz/ws"
 WINDOW_24H_SEC = 86_400
 WARMUP_LOAD_SEC = 43_200   # Nạp lại 12 giờ (43,200 giây) từ SQLite khi khởi động
-MIN_HISTORY_SEC = 600      # Tối thiểu 10 phút dữ liệu nếu chạy mới hoàn toàn chưa có DB
+MIN_HISTORY_SEC = 20      # Tối thiểu 10 phút dữ liệu nếu chạy mới hoàn toàn chưa có DB
 DB_FLUSH_INTERVAL = 5.0    # Ghi lô xuống SQLite mỗi 5 giây
 
 
