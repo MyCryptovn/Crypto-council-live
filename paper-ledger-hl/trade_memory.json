@@ -1,6 +1,6 @@
 {
-  "updated_at": "2026-12-15 18:11:48 UTC",
-  "total_closed": 28,
+  "updated_at": "2026-12-16 00:43:15 UTC",
+  "total_closed": 29,
   "closed_trades": [
     {
       "id": "45098973774-XRP/USD",
@@ -337,6 +337,18 @@
       "reason": "SL",
       "closed_ts": 1797265800,
       "closed_at": "2026-12-14 16:30:00"
+    },
+    {
+      "id": "49610796101-HYPE/USD",
+      "symbol": "HYPE/USD",
+      "pair": "HYPE/USD",
+      "action": "BUY",
+      "entry": 63.505,
+      "exit": 61.917375,
+      "pnl_pct": -3.12,
+      "reason": "SL",
+      "closed_ts": 1797377400,
+      "closed_at": "2026-12-15 23:30:00"
     }
   ]
 }
