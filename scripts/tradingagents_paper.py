@@ -36,6 +36,7 @@ INTERVAL_SECONDS = INTERVAL_MINUTES * 60
 HYPER_API = "https://api.hyperliquid.xyz/info"
 MODEL_USED: dict[str, str] = {} 
 CONFIDENCE_USED: dict[str, float] = {}
+MAX_SESSION_SECONDS = int(os.getenv("MAX_SESSION_SECONDS", "600"))  # Mặc định quét live 10 phút mỗi phiên
 
 
 @dataclass
@@ -888,8 +889,13 @@ def main() -> int:
     print(f"LLM PROVIDER: {provider}")
     print("PAPER BUY/SELL: ENABLED | REAL ORDERS: DISABLED")
 
+    session_start = time.time()
     try:
         while True:
+        if MAX_SESSION_SECONDS > 0 and (time.time() - session_start) >= MAX_SESSION_SECONDS:
+            print(f"[SESSION END] Đã hết phiên quét {MAX_SESSION_SECONDS}s, chuyển sang lưu ledger...")
+                break
+    
             # TẦNG 1: Chờ tín hiệu bơm/xả thật từ FlowGatekeeper
             signal = gatekeeper.poll_signal(timeout=1.0)
             if signal is None:
@@ -1082,6 +1088,9 @@ def main() -> int:
     finally:
         radar.stop()
         gatekeeper.stop()
+
+    if not (OUT_DIR / "decisions.json").exists():
+        (OUT_DIR / "decisions.json").write_text("[]", encoding="utf-8")
 
     return 0
 
