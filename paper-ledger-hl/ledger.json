@@ -4063,6 +4063,21 @@
    "t1": 1797377400,
    "reason": "SL",
    "mfe_pct": 2.856
+  },
+  {
+   "id": "49740226431-BTC/USD",
+   "symbol": "BTC/USD",
+   "pair": "BTC/USD",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1797404686,
+   "entry": 44199.5,
+   "btc0": 44199.5,
+   "status": "open",
+   "spread": 0.0,
+   "scan": "01 BTC/USD direction=SHORT score=76.29 long_score=24.76 short_score=76.29 mtf_score=0.7629 vr=1.26 ob=+0.01 taker_buy=0.5% whale=$-13,239 oi_chg=n/a vol24h=$3,648,087,534 spread=0.227 depth10bps=$7,867,632",
+   "cfg": "hl-v11",
+   "src": "hyperliquid"
   }
  ]
 }
