@@ -56,6 +56,12 @@ jobs:
           TRADINGAGENTS_LLM_MAX_RETRIES: "3"
         run: python -u -m scripts.tradingagents_paper
 
+      - name: Sync latest ledger before recording
+        run: |
+          git config user.name "paper-bot"
+          git config user.email "paper-bot@users.noreply.github.com"
+          git pull --rebase --autostash origin main || true
+      
       - name: Record paper ledger
         env:
           CONFIG_TAG: "hl-v12"
@@ -101,7 +107,8 @@ jobs:
           [ -f state.json ] && git add state.json || true
           git diff --staged --quiet && exit 0
           git commit -m "update paper ledger and state [skip ci]"
-          git pull --rebase --autostash origin main
+          git fetch origin main
+          git rebase -X theirs origin/main
           git push origin main
 
       - name: Upload TradingAgents council paper report
