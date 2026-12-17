@@ -366,85 +366,95 @@ class HyperliquidFlowGatekeeper:
         except queue.Empty:
             return None
 
-    def verify_before_execution(self, coin: str, intended_side: str) -> Tuple[bool, str]:
-        """TẦNG 2 (PRE-TRADE VETO): Kiểm tra 5 giây cuối trước khi gửi lệnh lên sàn."""
+    def verify_before_execution(
+        self,
+        coin: str,
+        intended_side: str,
+        signal_whale_net: float = 0.0,
+        signal_price: float = 0.0,
+    ) -> Tuple[bool, str]:
+        """TẦNG 2 (PRE-TRADE VETO & TRAP FLIP): Quan sát 15s cuối trước khi khớp lệnh."""
         with self._lock:
             history = self.bars.get(coin)
-            if not history or len(history) < 10:
-                return False, "Thiếu dữ liệu 1s để xác minh cuối"
+            if not history or len(history) < 18:
+                return False, "Thiếu dữ liệu 1s để xác minh 15s cuối"
 
-            recent_5s = list(history)[-5:]
-            if recent_5s[0].ts_sec < self.boot_ts or (recent_5s[-1].ts_sec - recent_5s[0].ts_sec) > 7:
-                return False, "VETO: Dữ liệu 5s cuối chưa liên tục sau khi kết nối lại"
+            recent_15s = list(history)[-15:]
+            if recent_15s[0].ts_sec < self.boot_ts or (recent_15s[-1].ts_sec - recent_15s[0].ts_sec) > 20:
+                return False, "VETO: Dữ liệu 15s cuối chưa liên tục sau khi kết nối lại"
 
-            cvd_5s = sum(b.delta_usd for b in recent_5s)
-            vol_5s = sum(b.total_vol_usd for b in recent_5s)
-            px_start = recent_5s[0].open_px
-            px_now = recent_5s[-1].close_px
-            px_move_5s = ((px_now - px_start) / px_start) * 100.0 if px_start > 0 else 0.0
-            obi_now = recent_5s[-1].obi
+            cvd_15s = sum(b.delta_usd for b in recent_15s)
+            vol_15s = sum(b.total_vol_usd for b in recent_15s)
+            px_start = recent_15s[0].open_px
+            px_now = recent_15s[-1].close_px
+            px_move_15s = ((px_now - px_start) / px_start) * 100.0 if px_start > 0 else 0.0
+            obi_now = recent_15s[-1].obi
 
-            if intended_side.upper() == "LONG":
-                if cvd_5s < -25_000:
-                    return False, f"VETO: Cá voi quay đầu xả mạnh trong 5s cuối (CVD 5s = ${cvd_5s:,.0f})"
-                if vol_5s > 200_000 and px_move_5s < 0.02:
+            side = intended_side.upper()
+            whale_thr = self._get_whale_threshold(coin)
+            base_net = abs(float(signal_whale_net))
+
+            # Ngưỡng động theo từng coin: tránh VETO nhầm nhịp chốt lời nhẹ trên ETH/BTC
+            veto_limit = max(whale_thr * 1.2, base_net * 0.25)
+            # Ngưỡng xả/gom áp đảo để kích hoạt đảo chiều bắt bẫy
+            flip_limit = max(whale_thr * 2.0, base_net * 0.45)
+            abs_vol_limit = max(200_000.0, whale_thr * 8.0)
+
+            # Đếm số ví / nhịp cá voi đánh ngược hướng trong 15s cuối
+            counter_wallets = set()
+            whale_bar_hits = 0
+            for b in recent_15s:
+                w_attr = "whale_sell_wallets" if side == "LONG" else "whale_buy_wallets"
+                w_set = getattr(b, w_attr, None)
+                if w_set:
+                    counter_wallets.update(w_set)
+                if side == "LONG" and b.delta_usd <= -whale_thr:
+                    whale_bar_hits += 1
+                elif side == "SHORT" and b.delta_usd >= whale_thr:
+                    whale_bar_hits += 1
+            whale_counter_cnt = len(counter_wallets) if counter_wallets else whale_bar_hits
+
+            if side == "LONG":
+                # Điều kiện đảo sang SHORT: >= 2 ví cá voi xả ngược >= 45% lực bơm + giá gãy dưới điểm nổ
+                if (
+                    whale_counter_cnt >= 2
+                    and cvd_15s <= -flip_limit
+                    and signal_price > 0
+                    and px_now < signal_price
+                ):
+                    return (
+                        False,
+                        f"FLIP_SHORT: Bẫy tăng ({whale_counter_cnt} ví cá voi xả ${abs(cvd_15s):,.0f}, giá gãy {px_now:.6g} < {signal_price:.6g})",
+                    )
+                if cvd_15s < -veto_limit:
+                    return False, f"VETO: Cá voi quay đầu xả mạnh trong 15s cuối (CVD 15s = ${cvd_15s:,.0f} < -${veto_limit:,.0f})"
+                if vol_15s > abs_vol_limit and px_move_15s < 0.02:
                     return False, "VETO: Tường Ask đang hấp thụ toàn bộ lực mua (Absorption Trap)"
                 if obi_now < -0.75:
                     return False, f"VETO: Sổ lệnh lệch bán cực đoan (OBI = {obi_now:.2f})"
-                return True, "PASS: Dòng tiền 5s cuối vẫn ủng hộ phe Long"
+                return True, f"PASS: Dòng tiền 15s ủng hộ Long (CVD 15s = ${cvd_15s:+,.0f})"
 
-            elif intended_side.upper() == "SHORT":
-                if cvd_5s > 25_000:
-                    return False, f"VETO: Lực mua bắt đáy hấp thụ ngược trong 5s cuối (CVD 5s = +${cvd_5s:,.0f})"
-                if vol_5s > 200_000 and px_move_5s > -0.02:
+            elif side == "SHORT":
+                # Điều kiện đảo sang LONG: >= 2 ví cá voi gom ngược >= 45% lực xả + giá vượt trên điểm nổ
+                if (
+                    whale_counter_cnt >= 2
+                    and cvd_15s >= flip_limit
+                    and signal_price > 0
+                    and px_now > signal_price
+                ):
+                    return (
+                        False,
+                        f"FLIP_LONG: Bẫy giảm ({whale_counter_cnt} ví cá voi gom +${cvd_15s:,.0f}, giá vượt {px_now:.6g} > {signal_price:.6g})",
+                    )
+                if cvd_15s > veto_limit:
+                    return False, f"VETO: Lực mua bắt đáy hấp thụ ngược trong 15s cuối (CVD 15s = +${cvd_15s:,.0f} > +${veto_limit:,.0f})"
+                if vol_15s > abs_vol_limit and px_move_15s > -0.02:
                     return False, "VETO: Tường Bid đang đỡ giá cứng (Absorption Trap)"
                 if obi_now > 0.75:
                     return False, f"VETO: Sổ lệnh lệch mua cực đoan (OBI = {obi_now:.2f})"
-                return True, "PASS: Dòng tiền 5s cuối vẫn ủng hộ phe Short"
+                return True, f"PASS: Dòng tiền 15s ủng hộ Short (CVD 15s = ${cvd_15s:+,.0f})"
 
             return False, "Hướng lệnh không hợp lệ"
-
-    def _get_whale_threshold(self, coin: str) -> float:
-        return self.whale_min_usd.get(coin, self.default_whale_usd)
-
-    def _rotate_bar(self, coin: str, ts_sec: int, px: float) -> SecondBar:
-        bar = self.current_bar[coin]
-        if bar is None:
-            bar = SecondBar(
-                ts_sec=ts_sec, open_px=px, close_px=px, high_px=px, low_px=px,
-                oi_coins=self.latest_oi[coin], funding=self.latest_funding[coin], obi=self.latest_obi[coin]
-            )
-            self.current_bar[coin] = bar
-            return bar
-
-        if ts_sec > bar.ts_sec:
-            with self._lock:
-                last_px = bar.close_px
-                self.bars[coin].append(bar)
-                self._enqueue_db_bar(coin, bar)
-
-                # Chỉ điền các giây trống tối đa 60s để tránh phình DB nếu vừa rớt mạng dài
-                gap = ts_sec - bar.ts_sec
-                if gap <= 60:
-                    for empty_ts in range(bar.ts_sec + 1, ts_sec):
-                        empty_bar = SecondBar(
-                            ts_sec=empty_ts, open_px=last_px, close_px=last_px,
-                            high_px=last_px, low_px=last_px, oi_coins=self.latest_oi[coin],
-                            funding=self.latest_funding[coin], obi=self.latest_obi[coin]
-                        )
-                        self.bars[coin].append(empty_bar)
-                        self._enqueue_db_bar(coin, empty_bar)
-
-            self.tracker.evaluate_matured(ts_sec, self.latest_px)
-            self._evaluate_gate(coin)
-
-            bar = SecondBar(
-                ts_sec=ts_sec, open_px=px, close_px=px, high_px=px, low_px=px,
-                oi_coins=self.latest_oi[coin], funding=self.latest_funding[coin], obi=self.latest_obi[coin]
-            )
-            self.current_bar[coin] = bar
-
-        return bar
 
     def _handle_trades(self, trades: List[dict]):
         for t in trades:
