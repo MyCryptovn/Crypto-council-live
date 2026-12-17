@@ -24,6 +24,14 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Restore SQLite flow & smart-money DB
+        uses: actions/cache@v4
+        with:
+          path: hl_gatekeeper.db
+          key: hl-gatekeeper-db-${{ github.run_id }}
+          restore-keys: |
+            hl-gatekeeper-db-
+
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
