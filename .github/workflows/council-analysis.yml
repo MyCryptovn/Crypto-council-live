@@ -3,7 +3,7 @@ name: TradingAgents-council-analysis
 on:
   workflow_dispatch:
   schedule:
-    - cron: "25 */2 * * *"
+    - cron: "55 */2 * * *"
 permissions:
   contents: write
 
@@ -14,7 +14,7 @@ concurrency:
 jobs:
   paper-analysis:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 70
     steps:
       - name: Checkout
         uses: actions/checkout@v4
