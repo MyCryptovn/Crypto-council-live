@@ -4041,7 +4041,8 @@
    "exit": 154.752,
    "t1": 1797265800,
    "reason": "SL",
-   "mfe_pct": 0.92
+   "mfe_pct": 0.92,
+   "trail_pnl_pct": -2.728
   },
   {
    "id": "49610796101-HYPE/USD",
