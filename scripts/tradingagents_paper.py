@@ -1092,6 +1092,11 @@ def main() -> int:
     if not (OUT_DIR / "decisions.json").exists():
         (OUT_DIR / "decisions.json").write_text("[]", encoding="utf-8")
 
+        if not (OUT_DIR / "decisions.json").exists():
+        (OUT_DIR / "decisions.json").write_text("[]", encoding="utf-8")
+
+    print("REVIEW DECISIONS: NEVER EXECUTED")
+    print("LIVE TRADING GATE: DISABLED")
     return 0
 
 
