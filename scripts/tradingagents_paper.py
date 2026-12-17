@@ -873,6 +873,7 @@ def main() -> int:
         default_whale_usd=25_000.0,
         db_path="hl_gatekeeper.db",
     )
+    gatekeeper.seed_baseline_from_candles(WATCHLIST_CORE, lookback_minutes=15)
     gatekeeper.start_background()
 
     radar = HyperliquidMarketRadar(gatekeeper=gatekeeper, max_hot_slots=10, poll_interval=5.0)
@@ -1068,6 +1069,9 @@ def main() -> int:
                                     confirmed_px = confirmed_px_flip
                                     note_3m = note_3m_flip
                                     conf = round(max(conf * 0.9, 0.72), 2)
+                                    
+                                    if symbol in SCAN_ROWS and "scores" in SCAN_ROWS[symbol]:
+                                        SCAN_ROWS[symbol]["scores"]["direction"] = intended_side
                                     REASONS[ticker] = f"{REASONS.get(ticker, '')} | [{final_veto}]".strip()
                                     print(f"{rank:02d} {symbol:12} -> FLIP TO {item.decision} ({final_veto})")
                                     passed_final = True
