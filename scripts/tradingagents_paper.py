@@ -1009,7 +1009,7 @@ def main() -> int:
                 item.outcome_status = "ERROR"
                 print(f"{rank:02d} {symbol:12} -> ERROR -> {item.error}")
 
-            # 3. Kiểm tra đồng thuận hướng + Chốt chặn Tầng 2 (Pre-Trade Veto) + Xác nhận 3m
+            # 3. Kiểm tra đồng thuận hướng + Chốt chặn Tầng 2 (Pre-Trade Veto / Trap Flip) + Xác nhận 3m
             if item.decision in {"BUY", "OVERWEIGHT", "SELL", "UNDERWEIGHT"}:
                 intended_side = "LONG" if item.decision in {"BUY", "OVERWEIGHT"} else "SHORT"
                 coin_hl = hl_coin_from_symbol(symbol)
@@ -1019,7 +1019,23 @@ def main() -> int:
                     item.decision = "HOLD"
                     conf = 0.0
                 else:
-                    passed, veto_reason = gatekeeper.verify_before_execution(coin_hl, intended_side)
+                    passed, veto_reason = gatekeeper.verify_before_execution(
+                        coin_hl,
+                        intended_side,
+                        signal_whale_net=signal.whale_net_usd,
+                        signal_price=signal.price,
+                    )
+
+                    # Nếu phát hiện bẫy cá voi đảo chiều (FLIP_SHORT / FLIP_LONG) khi chưa có vị thế mở
+                    if not passed and not is_open and veto_reason.startswith(("FLIP_SHORT", "FLIP_LONG")):
+                        flipped_decision = "SELL" if veto_reason.startswith("FLIP_SHORT") else "BUY"
+                        intended_side = "SHORT" if flipped_decision == "SELL" else "LONG"
+                        item.decision = flipped_decision
+                        conf = round(max(conf * 0.9, 0.72), 2)
+                        REASONS[ticker] = f"{REASONS.get(ticker, '')} | [{veto_reason}]".strip()
+                        print(f"{rank:02d} {symbol:12} -> FLIP TO {item.decision} ({veto_reason})")
+                        passed = True
+
                     if not passed:
                         print(f"{rank:02d} {symbol:12} -> DOWNGRADE TO HOLD ({veto_reason})")
                         item.decision = "HOLD"
@@ -1033,13 +1049,42 @@ def main() -> int:
                             conf = 0.0
                             REASONS[ticker] = f"{REASONS.get(ticker, '')} | [3M_GATE: {note_3m}]".strip()
                         else:
-                            # Chốt chặn 5s cuối lần nữa sau khi qua confirm_3m_price_action
-                            passed_final, final_veto = gatekeeper.verify_before_execution(coin_hl, intended_side)
+                            # Chốt chặn 15s cuối lần nữa sau khi qua confirm_3m_price_action
+                            passed_final, final_veto = gatekeeper.verify_before_execution(
+                                coin_hl,
+                                intended_side,
+                                signal_whale_net=signal.whale_net_usd,
+                                signal_price=signal.price,
+                            )
+
+                            # Cho phép lật kèo ở nhịp kiểm tra cuối nếu cá voi úp bô ngay sau khi đóng nến 3m
+                            if not passed_final and not is_open and final_veto.startswith(("FLIP_SHORT", "FLIP_LONG")):
+                                flipped_decision = "SELL" if final_veto.startswith("FLIP_SHORT") else "BUY"
+                                ok_3m_flip, confirmed_px_flip, note_3m_flip = confirm_3m_price_action(
+                                    symbol, flipped_decision, confirmed_px
+                                )
+                                if ok_3m_flip:
+                                    item.decision = flipped_decision
+                                    confirmed_px = confirmed_px_flip
+                                    note_3m = note_3m_flip
+                                    conf = round(max(conf * 0.9, 0.72), 2)
+                                    REASONS[ticker] = f"{REASONS.get(ticker, '')} | [{final_veto}]".strip()
+                                    print(f"{rank:02d} {symbol:12} -> FLIP TO {item.decision} ({final_veto})")
+                                    passed_final = True
+
+                            price_drift_pct = (
+                                abs(confirmed_px - signal.price) / signal.price if signal.price > 0 else 0.0
+                            )
+
                             if not passed_final:
                                 print(f"{rank:02d} {symbol:12} -> DOWNGRADE TO HOLD ({final_veto})")
                                 item.decision = "HOLD"
                                 conf = 0.0
                                 REASONS[ticker] = f"{REASONS.get(ticker, '')} | [{final_veto}]".strip()
+                            elif price_drift_pct > 0.008:
+                                print(f"{rank:02d} {symbol:12} -> DOWNGRADE TO HOLD (Giá đã chạy xa {price_drift_pct*100:.2f}% > 0.8%, tránh đuổi)")
+                                item.decision = "HOLD"
+                                conf = 0.0
                             else:
                                 print(f"{rank:02d} {symbol:12} -> CONFIRMED {item.decision} @ {confirmed_px:.6g} ({note_3m} | {final_veto})")
                                 mark_px = confirmed_px
