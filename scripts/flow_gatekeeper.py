@@ -5,6 +5,7 @@ import queue
 import sqlite3
 import threading
 import time
+import urllib.request
 from collections import defaultdict, deque
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
@@ -14,7 +15,7 @@ import websockets
 WS_URL = "wss://api.hyperliquid.xyz/ws"
 WINDOW_24H_SEC = 86_400
 WARMUP_LOAD_SEC = 43_200   # Nạp lại 12 giờ (43,200 giây) từ SQLite khi khởi động
-MIN_HISTORY_SEC = 180      # Tối thiểu 3 phút dữ liệu nếu chạy mới hoàn toàn chưa có DB
+MIN_HISTORY_SEC = 15      # Tối thiểu 15 giây dữ liệu nếu chạy mới hoàn toàn chưa có DB
 DB_FLUSH_INTERVAL = 5.0    # Ghi lô xuống SQLite mỗi 5 giây
 
 
@@ -217,6 +218,7 @@ class HyperliquidFlowGatekeeper:
             self.latest_funding[coin] = 0.0
             self.latest_obi[coin] = 0.0
             self.hot_coin_expiry[coin] = time.time() + ttl_sec
+            threading.Thread(target=self.seed_baseline_from_candles, args=([coin], 15), daemon=True).start()
             self._sub_commands.put(("SUBSCRIBE", coin))
             print(f"[Hot-Slot ADD] Nạp nóng {coin} vào quét 1s | Ngưỡng cá voi: ${dynamic_threshold:,.0f}")
 
@@ -404,7 +406,7 @@ class HyperliquidFlowGatekeeper:
             counter_wallets = set()
             whale_bar_hits = 0
             for b in recent_15s:
-                w_attr = "whale_sell_wallets" if side == "LONG" else "whale_buy_wallets"
+                w_attr = "whale_sellers" if side == "LONG" else "whale_buyers"
                 w_set = getattr(b, w_attr, None)
                 if w_set:
                     counter_wallets.update(w_set)
@@ -456,6 +458,220 @@ class HyperliquidFlowGatekeeper:
 
             return False, "Hướng lệnh không hợp lệ"
 
+    def _get_whale_threshold(self, coin: str) -> float:
+        whale_map = getattr(self, "whale_min_usd", {})
+        default_thr = getattr(self, "default_whale_usd", 15_000.0)
+        return float(whale_map.get(coin, default_thr))
+    
+    def _build_coin_diag(self, coin: str, now_ts: float) -> dict | None:
+        """Tính toán nhanh các chỉ số 1s->30s và lý do cụ thể mã chưa kích hoạt Gate 1."""
+        history = self.bars.get(coin)
+        if not history:
+            return None
+
+        bars_list = list(history)
+        hist_len = len(bars_list)
+        hot_map = getattr(self, "hot_coin_expiry", {})
+        hot_exp = hot_map.get(coin, 0.0)
+        is_hot = hot_exp > now_ts
+        hot_rem_sec = int(hot_exp - now_ts) if is_hot else 0
+
+        whale_thr = self._get_whale_threshold(coin)
+        req_hist = 30 if is_hot else int(globals().get("MIN_HISTORY_SEC", 180))
+
+        if hist_len < 5:
+            return {
+                "coin": coin,
+                "is_hot": is_hot,
+                "hot_rem_sec": hot_rem_sec,
+                "z_10s": 0.0,
+                "cvd_30s": 0.0,
+                "whale_30s": 0.0,
+                "obi": 0.0,
+                "px_chg_30s": 0.0,
+                "reason": f"Đang khởi tạo dữ liệu 1s ({hist_len}/5s)",
+            }
+
+        recent_30 = bars_list[-30:]
+        cvd_30s = sum(b.delta_usd for b in recent_30)
+        vol_30s = sum(b.total_vol_usd for b in recent_30)
+        whale_30s = sum(b.delta_usd for b in recent_30 if abs(b.delta_usd) >= whale_thr)
+        px_start = recent_30[0].open_px
+        px_now = recent_30[-1].close_px
+        px_chg_30s = ((px_now - px_start) / px_start * 100.0) if px_start > 0 else 0.0
+        obi_now = recent_30[-1].obi
+
+        # Tính Z-score 10s trên cửa sổ tối đa 5 phút gần nhất
+        win = bars_list[-300:]
+        cvd_10s = sum(b.delta_usd for b in win[-10:])
+        z_10s = 0.0
+        if len(win) >= 25:
+            buckets = [sum(b.delta_usd for b in win[i : i + 10]) for i in range(0, len(win) - 9, 5)]
+            if len(buckets) >= 3:
+                mean_b = sum(buckets) / len(buckets)
+                var_b = sum((x - mean_b) ** 2 for x in buckets) / len(buckets)
+                std_b = var_b ** 0.5
+                if std_b > 1e-6:
+                    z_10s = (cvd_10s - mean_b) / std_b
+
+        # Xác định lý do cụ thể khiến Gate 1 chưa bóp cò
+        if hist_len < req_hist:
+            reason = f"Chờ đủ nền dữ liệu ({hist_len}/{req_hist}s)"
+        elif abs(whale_30s) < whale_thr and abs(cvd_30s) < whale_thr * 1.5:
+            reason = f"Thiếu cụm cá voi (Whale30s=${whale_30s:+,.0f}, ngưỡng=${whale_thr:,.0f})"
+        elif abs(z_10s) < 2.5:
+            reason = f"Xung lực chưa đột biến (Z10s={z_10s:+.2f} < 2.50)"
+        elif (cvd_30s > 0 and obi_now < -0.35) or (cvd_30s < 0 and obi_now > 0.35):
+            reason = f"Sổ lệnh ngược dòng tiền (OBI={obi_now:+.2f})"
+        elif abs(px_chg_30s) < 0.08:
+            reason = f"Giá bị hấp thụ/đi ngang (ΔPx={px_chg_30s:+.2f}%, Vol30s=${vol_30s:,.0f})"
+        else:
+            reason = f"Chờ đồng thuận OI/bước sóng cuối (Z10s={z_10s:+.2f}, CVD30s=${cvd_30s:+,.0f})"
+
+        return {
+            "coin": coin,
+            "is_hot": is_hot,
+            "hot_rem_sec": hot_rem_sec,
+            "z_10s": z_10s,
+            "cvd_30s": cvd_30s,
+            "whale_30s": whale_30s,
+            "obi": obi_now,
+            "px_chg_30s": px_chg_30s,
+            "reason": reason,
+        }
+
+    def report_30s_diagnostics(self) -> None:
+        """In báo cáo mỗi 30s và lưu lịch sử trượt 5 phút cho Hội đồng AI."""
+        now_ts = time.time()
+        ts_str = time.strftime("%H:%M:%S", time.gmtime(now_ts))
+        with self._lock:
+            if not hasattr(self, "_diag_history"):
+                self._diag_history = {}
+
+            all_diags = []
+            for coin in list(self.bars.keys()):
+                d = self._build_coin_diag(coin, now_ts)
+                if not d:
+                    continue
+                all_diags.append(d)
+
+                # Lưu lại tối đa 10 mốc 30s (5 phút gần nhất) cho từng mã
+                hist_q = self._diag_history.setdefault(coin, [])
+                hist_q.append(
+                    f"- [{ts_str} UTC] Z10s={d['z_10s']:+.2f} | CVD30s=${d['cvd_30s']:+,.0f} | "
+                    f"Whale30s=${d['whale_30s']:+,.0f} | OBI={d['obi']:+.2f} | "
+                    f"ΔPx30s={d['px_chg_30s']:+.2f}% -> {d['reason']}"
+                )
+                if len(hist_q) > 10:
+                    del hist_q[:-10]
+
+            if not all_diags:
+                return
+
+            # Ưu tiên in toàn bộ mã Hot-Slot + Top 2 mã Core sôi động nhất để log gọn trên điện thoại
+            hot_diags = [d for d in all_diags if d["is_hot"]]
+            core_diags = sorted(
+                [d for d in all_diags if not d["is_hot"]],
+                key=lambda x: (abs(x["z_10s"]), abs(x["cvd_30s"])),
+                reverse=True,
+            )[:2]
+
+            print(f"[SCAN 30S | {ts_str} UTC] Đang quét {len(all_diags)} mã ({len(hot_diags)} Hot-Slot):")
+            for d in hot_diags + core_diags:
+                tag = f"HOT còn {d['hot_rem_sec']//60}m{d['hot_rem_sec']%60:02d}s" if d["is_hot"] else "CORE"
+                print(
+                    f"  • {d['coin']:6} [{tag}] Z10s={d['z_10s']:+.2f} | CVD30s=${d['cvd_30s']:+,.0f} | "
+                    f"Whale30s=${d['whale_30s']:+,.0f} | OBI={d['obi']:+.2f} | ΔPx={d['px_chg_30s']:+.2f}% "
+                    f"=> {d['reason']}"
+                )
+
+    def get_recent_flow_context(self, coin: str, max_items: int = 8) -> str:
+        """Trích xuất diễn biến dòng tiền 30s gần nhất để Hội đồng AI có thêm bối cảnh."""
+        with self._lock:
+            hist_q = getattr(self, "_diag_history", {}).get(coin, [])
+            if not hist_q:
+                return ""
+            recent_lines = "\n".join(hist_q[-max_items:])
+            return f"LỊCH SỬ TÍCH LŨY DÒNG TIỀN 30S TRƯỚC ĐÓ ({coin}):\n{recent_lines}"
+
+    def seed_baseline_from_candles(self, coins: List[str], lookback_minutes: int = 15) -> None:
+        """Nạp bù dữ liệu nền từ nến 1m Hyperliquid để Z-score chuẩn ngay từ giây đầu."""
+        now_ms = int(time.time() * 1000)
+        start_ms = now_ms - (lookback_minutes + 1) * 60_000
+
+        for coin in coins:
+            try:
+                payload = json.dumps({
+                    "type": "candleSnapshot",
+                    "req": {
+                        "coin": coin,
+                        "interval": "1m",
+                        "startTime": start_ms,
+                        "endTime": now_ms,
+                    },
+                }).encode("utf-8")
+                req = urllib.request.Request(
+                    "https://api.hyperliquid.xyz/info",
+                    data=payload,
+                    headers={"Content-Type": "application/json"},
+                )
+                with urllib.request.urlopen(req, timeout=4.0) as resp:
+                    candles = json.loads(resp.read().decode("utf-8"))
+
+                if not isinstance(candles, list) or not candles:
+                    continue
+
+                seeded_bars: List[SecondBar] = []
+                for c in candles:
+                    c_open = float(c.get("o", 0.0))
+                    c_close = float(c.get("c", 0.0))
+                    c_high = float(c.get("h", 0.0))
+                    c_low = float(c.get("l", 0.0))
+                    c_vol_coin = float(c.get("v", 0.0))
+                    t_sec = int(c.get("t", 0)) // 1000
+                    if c_close <= 0 or t_sec <= 0:
+                        continue
+
+                    min_usd = c_vol_coin * c_close
+                    span = c_high - c_low
+                    buy_ratio = (c_close - c_low) / span if span > 0 else 0.5
+                    buy_ratio = max(0.15, min(0.85, buy_ratio))
+                    sec_buy = (min_usd / 60.0) * buy_ratio
+                    sec_sell = (min_usd / 60.0) * (1.0 - buy_ratio)
+
+                    for s in range(60):
+                        ts_s = t_sec + s
+                        if ts_s >= self.boot_ts:
+                            break
+                        px_step = c_open + (c_close - c_open) * (s / 59.0)
+                        seeded_bars.append(
+                            SecondBar(
+                                ts_sec=ts_s,
+                                open_px=px_step,
+                                close_px=px_step,
+                                high_px=max(px_step, c_high if s == 30 else px_step),
+                                low_px=min(px_step, c_low if s == 30 else px_step),
+                                buy_vol_usd=sec_buy,
+                                sell_vol_usd=sec_sell,
+                            )
+                        )
+
+                if not seeded_bars:
+                    continue
+
+                with self._lock:
+                    existing = self.bars.get(coin)
+                    if not existing:
+                        self.bars[coin] = deque(seeded_bars, maxlen=WARMUP_LOAD_SEC)
+                    else:
+                        first_ts = existing[0].ts_sec
+                        older = [b for b in seeded_bars if b.ts_sec < first_ts]
+                        if older:
+                            merged = older + list(existing)
+                            self.bars[coin] = deque(merged[-WARMUP_LOAD_SEC:], maxlen=WARMUP_LOAD_SEC)
+            except Exception:
+                continue
+    
     def _handle_trades(self, trades: List[dict]):
         for t in trades:
             coin = t.get("coin")
