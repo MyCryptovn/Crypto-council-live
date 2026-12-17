@@ -892,8 +892,8 @@ def main() -> int:
     session_start = time.time()
     try:
         while True:
-        if MAX_SESSION_SECONDS > 0 and (time.time() - session_start) >= MAX_SESSION_SECONDS:
-            print(f"[SESSION END] Đã hết phiên quét {MAX_SESSION_SECONDS}s, chuyển sang lưu ledger...")
+            if MAX_SESSION_SECONDS > 0 and (time.time() - session_start) >= MAX_SESSION_SECONDS:
+                print(f"[SESSION END] Đã hết phiên quét {MAX_SESSION_SECONDS}s, chuyển sang lưu ledger...")
                 break
     
             # TẦNG 1: Chờ tín hiệu bơm/xả thật từ FlowGatekeeper
