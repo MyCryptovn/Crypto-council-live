@@ -4079,6 +4079,21 @@
    "scan": "01 BTC/USD direction=SHORT score=76.29 long_score=24.76 short_score=76.29 mtf_score=0.7629 vr=1.26 ob=+0.01 taker_buy=0.5% whale=$-13,239 oi_chg=n/a vol24h=$3,648,087,534 spread=0.227 depth10bps=$7,867,632",
    "cfg": "hl-v11",
    "src": "hyperliquid"
+  },
+  {
+   "id": "50030098884-ETH/USD",
+   "symbol": "ETH/USD",
+   "pair": "ETH/USD",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1797506095,
+   "entry": 1435.85,
+   "btc0": 45711.5,
+   "status": "open",
+   "spread": 0.0,
+   "scan": "[1S-WHALE-FLOW WHALE_CLUSTER_30S] dir=LONG mtf_score=0.76 z10s=+4.23 cvd10s=$1,374,811 cvd30s=$1,278,149 oi_chg=+0.6944% whales=2(net=$723,706) smart_wallets=0 obi=-0.04",
+   "cfg": "hl-v12",
+   "src": "hyperliquid"
   }
  ]
 }
