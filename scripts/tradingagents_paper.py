@@ -36,7 +36,7 @@ INTERVAL_SECONDS = INTERVAL_MINUTES * 60
 HYPER_API = "https://api.hyperliquid.xyz/info"
 MODEL_USED: dict[str, str] = {} 
 CONFIDENCE_USED: dict[str, float] = {}
-MAX_SESSION_SECONDS = int(os.getenv("MAX_SESSION_SECONDS", "1320"))  # Mặc định quét live 22 phút mỗi phiên
+MAX_SESSION_SECONDS = int(os.getenv("MAX_SESSION_SECONDS", "3300"))  # Mặc định quét live 55 phút mỗi phiên
 
 
 @dataclass
