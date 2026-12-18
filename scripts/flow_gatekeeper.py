@@ -933,12 +933,15 @@ class HyperliquidFlowGatekeeper:
             self._flush_db_buffer()
             loop.close()
 
+    
     async def _ws_worker(self):
         last_err_log = 0.0
         last_obi_calc: Dict[str, float] = {}
+        max_l2_subs = 6
         while not self._stop_event.is_set():
             ping_task = None
             conn_start = time.time()
+            l2_subscribed = set()
             try:
                 async with websockets.connect(
                     WS_URL,
@@ -953,10 +956,20 @@ class HyperliquidFlowGatekeeper:
                     ping_task = asyncio.create_task(_keepalive_ping())
 
                     init_coins = list(dict.fromkeys(list(self.coins) + list(self.bars.keys())))
+                    hot_set = set(getattr(self, "hot_coin_expiry", {}).keys())
+                    l2_priority = list(dict.fromkeys(
+                        [c for c in init_coins if c in hot_set]
+                        + [c for c in ("BTC", "ETH", "SOL", "HYPE") if c in init_coins]
+                        + init_coins
+                    ))[:max_l2_subs]
+                    l2_set = set(l2_priority)
+
                     for coin in init_coins:
                         await ws.send(json.dumps({"method": "subscribe", "subscription": {"type": "trades", "coin": coin}}))
                         await ws.send(json.dumps({"method": "subscribe", "subscription": {"type": "activeAssetCtx", "coin": coin}}))
-                        await ws.send(json.dumps({"method": "subscribe", "subscription": {"type": "l2Book", "coin": coin}}))
+                        if coin in l2_set:
+                            await ws.send(json.dumps({"method": "subscribe", "subscription": {"type": "l2Book", "coin": coin}}))
+                            l2_subscribed.add(coin)
                         await asyncio.sleep(0.05)
 
                     last_flush = time.time()
@@ -968,11 +981,22 @@ class HyperliquidFlowGatekeeper:
                         while not self._sub_commands.empty():
                             action, target_coin = self._sub_commands.get_nowait()
                             method = "subscribe" if action == "SUBSCRIBE" else "unsubscribe"
-                            for sub_type in ("trades", "activeAssetCtx", "l2Book"):
-                                await ws.send(json.dumps({
-                                    "method": method,
-                                    "subscription": {"type": sub_type, "coin": target_coin},
-                                }))
+                            await ws.send(json.dumps({"method": method, "subscription": {"type": "trades", "coin": target_coin}}))
+                            await ws.send(json.dumps({"method": method, "subscription": {"type": "activeAssetCtx", "coin": target_coin}}))
+
+                            if action == "SUBSCRIBE" and target_coin not in l2_subscribed:
+                                if len(l2_subscribed) >= max_l2_subs:
+                                    hot_now = set(getattr(self, "hot_coin_expiry", {}).keys())
+                                    evict = next((c for c in list(l2_subscribed) if c not in hot_now and c not in ("BTC", "ETH")), next(iter(l2_subscribed)))
+                                    await ws.send(json.dumps({"method": "unsubscribe", "subscription": {"type": "l2Book", "coin": evict}}))
+                                    l2_subscribed.remove(evict)
+                                    self.latest_obi[evict] = 0.0
+                                await ws.send(json.dumps({"method": "subscribe", "subscription": {"type": "l2Book", "coin": target_coin}}))
+                                l2_subscribed.add(target_coin)
+                            elif action == "UNSUBSCRIBE" and target_coin in l2_subscribed:
+                                await ws.send(json.dumps({"method": "unsubscribe", "subscription": {"type": "l2Book", "coin": target_coin}}))
+                                l2_subscribed.remove(target_coin)
+                                self.latest_obi[target_coin] = 0.0
 
                         now = time.time()
                         if now - last_flush >= DB_FLUSH_INTERVAL:
@@ -992,12 +1016,12 @@ class HyperliquidFlowGatekeeper:
                                 self.latest_funding[c] = float(ctx.get("funding", 0.0))
                         elif ch == "l2Book" and isinstance(data, dict):
                             c = data.get("coin")
-                            if c and (c in self.latest_obi or c in self.bars):
+                            if c in l2_subscribed:
                                 if now - last_obi_calc.get(c, 0.0) >= 0.5:
                                     last_obi_calc[c] = now
                                     levels = data.get("levels", [[], []])
-                                    b_vol = sum(float(x["px"]) * float(x["sz"]) for x in levels[0][:7])
-                                    a_vol = sum(float(x["px"]) * float(x["sz"]) for x in levels[1][:7])
+                                    b_vol = sum(float(x["px"]) * float(x["sz"]) for x in levels[0][:10])
+                                    a_vol = sum(float(x["px"]) * float(x["sz"]) for x in levels[1][:10])
                                     if (b_vol + a_vol) > 0:
                                         self.latest_obi[c] = (b_vol - a_vol) / (b_vol + a_vol)
             except Exception as e:
@@ -1011,4 +1035,5 @@ class HyperliquidFlowGatekeeper:
             finally:
                 if ping_task is not None:
                     ping_task.cancel()
+
 
