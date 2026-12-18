@@ -27,10 +27,14 @@ jobs:
       - name: Restore SQLite flow & smart-money DB
         uses: actions/cache@v4
         with:
-          path: hl_gatekeeper.db
+          path: |
+            hl_gatekeeper.db
+            hl_gatekeeper.db-wal
+            hl_gatekeeper.db-shm
           key: hl-gatekeeper-db-${{ github.run_id }}
           restore-keys: |
             hl-gatekeeper-db-
+          save-always: true
 
       - name: Install dependencies
         run: |
