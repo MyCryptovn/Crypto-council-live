@@ -672,6 +672,78 @@ class HyperliquidFlowGatekeeper:
             except Exception:
                 continue
     
+    def _rotate_bar(self, coin: str, ts_sec: int, px: float) -> SecondBar:
+        """Đóng gói nến 1s cũ khi sang giây mới, đẩy vào SQLite và kích hoạt Gate 1."""
+        completed_bar: Optional[SecondBar] = None
+
+        with self._lock:
+            cur = self.current_bar.get(coin)
+            if cur is None:
+                new_bar = SecondBar(
+                    ts_sec=ts_sec,
+                    open_px=px,
+                    close_px=px,
+                    high_px=px,
+                    low_px=px,
+                    oi_coins=self.latest_oi.get(coin, 0.0),
+                    funding=self.latest_funding.get(coin, 0.0),
+                    obi=self.latest_obi.get(coin, 0.0),
+                )
+                self.current_bar[coin] = new_bar
+                return new_bar
+
+            if ts_sec < cur.ts_sec:
+                return cur
+
+            if ts_sec == cur.ts_sec:
+                cur.oi_coins = self.latest_oi.get(coin, cur.oi_coins)
+                cur.funding = self.latest_funding.get(coin, cur.funding)
+                cur.obi = self.latest_obi.get(coin, cur.obi)
+                return cur
+
+            # Sang giây mới -> chốt nến 1s cũ
+            cur.oi_coins = self.latest_oi.get(coin, cur.oi_coins)
+            cur.funding = self.latest_funding.get(coin, cur.funding)
+            cur.obi = self.latest_obi.get(coin, cur.obi)
+            self.bars[coin].append(cur)
+            completed_bar = cur
+
+            # Bù nến phẳng nếu altcoin im ắng 1-15s giữa 2 lệnh để giữ mạch 1s liên tục
+            gap = ts_sec - cur.ts_sec
+            if 1 < gap <= 15:
+                for fill_ts in range(cur.ts_sec + 1, ts_sec):
+                    flat_bar = SecondBar(
+                        ts_sec=fill_ts,
+                        open_px=cur.close_px,
+                        close_px=cur.close_px,
+                        high_px=cur.close_px,
+                        low_px=cur.close_px,
+                        oi_coins=self.latest_oi.get(coin, cur.oi_coins),
+                        funding=self.latest_funding.get(coin, cur.funding),
+                        obi=self.latest_obi.get(coin, cur.obi),
+                    )
+                    self.bars[coin].append(flat_bar)
+                    self._enqueue_db_bar(coin, flat_bar)
+
+            new_bar = SecondBar(
+                ts_sec=ts_sec,
+                open_px=px,
+                close_px=px,
+                high_px=px,
+                low_px=px,
+                oi_coins=self.latest_oi.get(coin, 0.0),
+                funding=self.latest_funding.get(coin, 0.0),
+                obi=self.latest_obi.get(coin, 0.0),
+            )
+            self.current_bar[coin] = new_bar
+
+        if completed_bar is not None:
+            self._enqueue_db_bar(coin, completed_bar)
+            self.tracker.evaluate_matured(ts_sec, self.latest_px)
+            self._evaluate_gate(coin)
+
+        return new_bar
+    
     def _handle_trades(self, trades: List[dict]):
         for t in trades:
             coin = t.get("coin")
