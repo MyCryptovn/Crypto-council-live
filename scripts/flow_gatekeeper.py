@@ -971,7 +971,7 @@ class HyperliquidFlowGatekeeper:
     async def _ws_worker(self):
         last_err_log = 0.0
         last_obi_calc: Dict[str, float] = {}
-        max_l2_subs = 4
+        max_l2_subs = 10
 
         def _fetch_oi_sync():
             import urllib.request
