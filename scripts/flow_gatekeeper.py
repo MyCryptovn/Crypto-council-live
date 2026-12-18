@@ -936,15 +936,28 @@ class HyperliquidFlowGatekeeper:
     async def _ws_worker(self):
         last_err_log = 0.0
         while not self._stop_event.is_set():
+            ping_task = None
             try:
-                async with websockets.connect(WS_URL, ping_interval=None) as ws:
+                async with websockets.connect(
+                    WS_URL,
+                    ping_interval=20,
+                    ping_timeout=20,
+                    max_queue=4096,
+                ) as ws:
+                    async def _keepalive_ping():
+                        while not self._stop_event.is_set():
+                            await asyncio.sleep(15)
+                            await ws.send(json.dumps({"method": "ping"}))
+
+                    ping_task = asyncio.create_task(_keepalive_ping())
+
                     init_coins = list(dict.fromkeys(list(self.coins) + list(self.bars.keys())))
                     for coin in init_coins:
                         await ws.send(json.dumps({"method": "subscribe", "subscription": {"type": "trades", "coin": coin}}))
                         await ws.send(json.dumps({"method": "subscribe", "subscription": {"type": "activeAssetCtx", "coin": coin}}))
                         await ws.send(json.dumps({"method": "subscribe", "subscription": {"type": "l2Book", "coin": coin}}))
+                        await asyncio.sleep(0.03)
 
-                    last_ping = time.time()
                     last_flush = time.time()
 
                     async for raw_msg in ws:
@@ -961,10 +974,6 @@ class HyperliquidFlowGatekeeper:
                                 }))
 
                         now = time.time()
-                        if now - last_ping > 25:
-                            await ws.send(json.dumps({"method": "ping"}))
-                            last_ping = now
-
                         if now - last_flush >= DB_FLUSH_INTERVAL:
                             await asyncio.to_thread(self._flush_db_buffer)
                             last_flush = now
@@ -995,3 +1004,6 @@ class HyperliquidFlowGatekeeper:
                     last_err_log = now_err
                 await asyncio.to_thread(self._flush_db_buffer)
                 await asyncio.sleep(2)
+            finally:
+                if ping_task is not None:
+                    ping_task.cancel()
