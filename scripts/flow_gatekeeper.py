@@ -853,8 +853,6 @@ class HyperliquidFlowGatekeeper:
         total_10s = buy_10s + sell_10s
         vol_15s = sum(b.total_vol_usd for b in recent_30s[-15:])
 
-        # Nếu đã có đủ nền >= 10 phút (600s) -> tính Z-Score chuẩn theo phân phối 12h
-        # Nếu là Hot Altcoin vừa nạp (< 600s) -> dùng tỷ lệ áp đảo phe mua/bán (Buy/Sell Dominance)
         has_full_baseline = len(deltas_1s) >= MIN_HISTORY_SEC
         if has_full_baseline:
             rolling_10s = np.convolve(deltas_1s, np.ones(10), mode="valid")
@@ -864,7 +862,6 @@ class HyperliquidFlowGatekeeper:
             buy_dominance = (buy_10s / total_10s) if total_10s > 0 else 0.5
         else:
             buy_dominance = (buy_10s / total_10s) if total_10s > 0 else 0.5
-            # Quy đổi tương đương Z-Score để đồng nhất dữ liệu truyền sang Hội đồng
             z_10s = (buy_dominance - 0.5) * 10.0 if total_10s > 0 else 0.0
 
         buyers_10s = set().union(*(b.whale_buyers for b in recent_10s))
@@ -887,13 +884,25 @@ class HyperliquidFlowGatekeeper:
         whale_net = sum(b.whale_buy_usd - b.whale_sell_usd for b in window)
         obi_now = recent_10s[-1].obi
 
-        is_absorbed = (vol_15s > 250_000) and (abs(px_pct) < 0.08)
-        min_whale_net = self._get_whale_threshold(coin) * (1.0 if not has_full_baseline else 1.5)
+        # Đồng bộ ngưỡng động theo từng coin với Gate 2 và _get_whale_threshold
+        whale_thr = self._get_whale_threshold(coin)
+        abs_vol_limit = max(55_000.0, whale_thr * 4.5)
+        is_absorbed = (vol_15s > abs_vol_limit) and (abs(px_pct) < 0.08)
+
+        min_whale_net = whale_thr * (1.0 if not has_full_baseline else 1.2)
+        has_whale_long = (
+            (len(unique_buyers) >= 2 and whale_net >= min_whale_net)
+            or (len(unique_buyers) >= 1 and whale_net >= whale_thr * 2.2)
+        )
+        has_whale_short = (
+            (len(unique_sellers) >= 2 and whale_net <= -min_whale_net)
+            or (len(unique_sellers) >= 1 and whale_net <= -(whale_thr * 2.2))
+        )
 
         signal: Optional[FlowSignal] = None
 
         if (
-            (use_fast_long or (z_10s >= 2.8 and len(unique_buyers) >= 2))
+            (use_fast_long or (z_10s >= 2.8 and has_whale_long))
             and px_pct >= 0.12
             and oi_pct > 0.015
             and whale_net >= min_whale_net
@@ -921,7 +930,7 @@ class HyperliquidFlowGatekeeper:
             )
 
         elif (
-            (use_fast_short or (z_10s <= -2.8 and len(unique_sellers) >= 2))
+            (use_fast_short or (z_10s <= -2.8 and has_whale_short))
             and px_pct <= -0.12
             and oi_pct > 0.015
             and whale_net <= -min_whale_net
