@@ -460,8 +460,23 @@ class HyperliquidFlowGatekeeper:
 
     def _get_whale_threshold(self, coin: str) -> float:
         whale_map = getattr(self, "whale_min_usd", {})
-        default_thr = getattr(self, "default_whale_usd", 15_000.0)
-        return float(whale_map.get(coin, default_thr))
+        if coin in whale_map:
+            return float(whale_map[coin])
+
+        day_vol = getattr(self, "latest_day_vol", {}).get(coin, 0.0)
+        if day_vol > 0:
+            dyn_thr = day_vol * 0.00015
+            return float(min(max(dyn_thr, 3_500.0), 150_000.0))
+
+        history = self.bars.get(coin)
+        if history and len(history) >= 30:
+            vols = np.array([b.total_vol_usd for b in list(history)[-300:] if b.total_vol_usd > 0], dtype=np.float64)
+            if len(vols) >= 10:
+                p95 = float(np.percentile(vols, 95)) * 2.5
+                return float(min(max(p95, 3_500.0), 100_000.0))
+
+        is_hot = coin in getattr(self, "hot_coin_expiry", {})
+        return 6_000.0 if is_hot else 12_000.0
     
     def _build_coin_diag(self, coin: str, now_ts: float) -> dict | None:
         """Tính toán nhanh các chỉ số 1s->30s và lý do cụ thể mã chưa kích hoạt Gate 1."""
@@ -495,7 +510,7 @@ class HyperliquidFlowGatekeeper:
         recent_30 = bars_list[-30:]
         cvd_30s = sum(b.delta_usd for b in recent_30)
         vol_30s = sum(b.total_vol_usd for b in recent_30)
-        whale_30s = sum(b.delta_usd for b in recent_30 if abs(b.delta_usd) >= whale_thr)
+        whale_30s = sum((b.whale_buy_usd - b.whale_sell_usd) for b in recent_30)
         px_start = recent_30[0].open_px
         px_now = recent_30[-1].close_px
         px_chg_30s = ((px_now - px_start) / px_start * 100.0) if px_start > 0 else 0.0
@@ -774,18 +789,37 @@ class HyperliquidFlowGatekeeper:
             bar.low_px = min(bar.low_px, px)
 
             whale_limit = self._get_whale_threshold(coin)
+            wallet = buyer if side == "B" else seller
+            if not hasattr(self, "_wallet_burst"):
+                self._wallet_burst = {}
+
+            if wallet:
+                w_key = (coin, wallet, side)
+                prev_ts, prev_usd = self._wallet_burst.get(w_key, (ts_sec, 0.0))
+                acc_usd = (prev_usd + notional) if (ts_sec - prev_ts) <= 15 else notional
+                self._wallet_burst[w_key] = (ts_sec, acc_usd)
+                if len(self._wallet_burst) > 10_000:
+                    self._wallet_burst.clear()
+            else:
+                prev_usd, acc_usd = 0.0, notional
+
+            is_whale_hit = notional >= whale_limit or acc_usd >= whale_limit
+            credit_usd = notional if (notional >= whale_limit or prev_usd >= whale_limit) else acc_usd
+
             if side == "B":
                 bar.buy_vol_usd += notional
-                if notional >= whale_limit:
-                    bar.whale_buy_usd += notional
-                    bar.whale_buyers.add(buyer)
-                    self.tracker.record_whale_trade(ts_sec, buyer, coin, "B", px, notional)
+                if is_whale_hit:
+                    bar.whale_buy_usd += credit_usd
+                    if wallet:
+                        bar.whale_buyers.add(wallet)
+                        self.tracker.record_whale_trade(ts_sec, wallet, coin, "B", px, credit_usd)
             else:
                 bar.sell_vol_usd += notional
-                if notional >= whale_limit:
-                    bar.whale_sell_usd += notional
-                    bar.whale_sellers.add(seller)
-                    self.tracker.record_whale_trade(ts_sec, seller, coin, "A", px, notional)
+                if is_whale_hit:
+                    bar.whale_sell_usd += credit_usd
+                    if wallet:
+                        bar.whale_sellers.add(wallet)
+                        self.tracker.record_whale_trade(ts_sec, wallet, coin, "A", px, credit_usd)
 
     def _evaluate_gate(self, coin: str):
         """TẦNG 1 (WAKE-UP GATE): Nền 12h cho coin chính + bắt sóng nhanh 15s cho Hot Altcoin."""
@@ -956,9 +990,14 @@ class HyperliquidFlowGatekeeper:
                     if idx >= len(ctxs):
                         break
                     cname = meta_item.get("name")
-                    if cname and (cname in self.latest_oi or cname in self.bars):
-                        self.latest_oi[cname] = float(ctxs[idx].get("openInterest", 0.0))
-                        self.latest_funding[cname] = float(ctxs[idx].get("funding", 0.0))
+                    if cname:
+                        hl_names.add(cname)
+                        if cname in self.latest_oi or cname in self.bars:
+                            self.latest_oi[cname] = float(ctxs[idx].get("openInterest", 0.0))
+                            self.latest_funding[cname] = float(ctxs[idx].get("funding", 0.0))
+                            if not hasattr(self, "latest_day_vol"):
+                                self.latest_day_vol = {}
+                            self.latest_day_vol[cname] = float(ctxs[idx].get("dayNtlVlm", 0.0))
 
         while not self._stop_event.is_set():
             ping_task = None
