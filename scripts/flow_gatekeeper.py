@@ -996,8 +996,8 @@ class HyperliquidFlowGatekeeper:
                                 if now - last_obi_calc.get(c, 0.0) >= 0.5:
                                     last_obi_calc[c] = now
                                     levels = data.get("levels", [[], []])
-                                    b_vol = sum(float(x["px"]) * float(x["sz"]) for x in levels[0][:10])
-                                    a_vol = sum(float(x["px"]) * float(x["sz"]) for x in levels[1][:10])
+                                    b_vol = sum(float(x["px"]) * float(x["sz"]) for x in levels[0][:7])
+                                    a_vol = sum(float(x["px"]) * float(x["sz"]) for x in levels[1][:7])
                                     if (b_vol + a_vol) > 0:
                                         self.latest_obi[c] = (b_vol - a_vol) / (b_vol + a_vol)
             except Exception as e:
