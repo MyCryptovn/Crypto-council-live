@@ -971,7 +971,8 @@ class HyperliquidFlowGatekeeper:
     async def _ws_worker(self):
         last_err_log = 0.0
         last_obi_calc: Dict[str, float] = {}
-        max_l2_subs = 10
+        max_l2_subs = 4
+        valid_hl_coins: set = set()
 
         def _fetch_oi_sync():
             import urllib.request
@@ -986,6 +987,7 @@ class HyperliquidFlowGatekeeper:
             if isinstance(payload, list) and len(payload) >= 2:
                 universe = payload[0].get("universe", [])
                 ctxs = payload[1]
+                hl_names = set()
                 for idx, meta_item in enumerate(universe):
                     if idx >= len(ctxs):
                         break
@@ -998,6 +1000,33 @@ class HyperliquidFlowGatekeeper:
                             if not hasattr(self, "latest_day_vol"):
                                 self.latest_day_vol = {}
                             self.latest_day_vol[cname] = float(ctxs[idx].get("dayNtlVlm", 0.0))
+                if hl_names:
+                    valid_hl_coins.clear()
+                    valid_hl_coins.update(hl_names)
+
+        def _fetch_rest_obi_sync(ws_l2_coins: set):
+            import urllib.request
+            rest_coins = [
+                c for c in list(self.bars.keys())
+                if c not in ws_l2_coins and (not valid_hl_coins or c in valid_hl_coins)
+            ]
+            for cname in rest_coins:
+                try:
+                    req = urllib.request.Request(
+                        "https://api.hyperliquid.xyz/info",
+                        data=json.dumps({"type": "l2Book", "coin": cname}).encode("utf-8"),
+                        headers={"Content-Type": "application/json"},
+                        method="POST",
+                    )
+                    with urllib.request.urlopen(req, timeout=4) as resp:
+                        book = json.loads(resp.read().decode("utf-8"))
+                    levels = book.get("levels", [[], []])
+                    b_vol = sum(float(x["px"]) * float(x["sz"]) for x in levels[0][:10])
+                    a_vol = sum(float(x["px"]) * float(x["sz"]) for x in levels[1][:10])
+                    if (b_vol + a_vol) > 0:
+                        self.latest_obi[cname] = (b_vol - a_vol) / (b_vol + a_vol)
+                except Exception:
+                    pass
 
         while not self._stop_event.is_set():
             ping_task = None
@@ -1022,16 +1051,25 @@ class HyperliquidFlowGatekeeper:
 
                     async def _poll_oi_loop():
                         while not self._stop_event.is_set():
-                            await asyncio.sleep(5)
+                            await asyncio.sleep(4)
                             try:
                                 await asyncio.to_thread(_fetch_oi_sync)
+                                await asyncio.to_thread(_fetch_rest_obi_sync, set(l2_subscribed))
                             except Exception:
                                 pass
 
                     ping_task = asyncio.create_task(_keepalive_ping())
                     oi_task = asyncio.create_task(_poll_oi_loop())
 
-                    init_coins = list(dict.fromkeys(list(self.coins) + list(self.bars.keys())))
+                    raw_coins = list(dict.fromkeys(list(self.coins) + list(self.bars.keys())))
+                    if valid_hl_coins:
+                        invalid_coins = [c for c in raw_coins if c not in valid_hl_coins]
+                        if invalid_coins:
+                            print(f"[WS Info] Bỏ qua mã không khớp tên sàn HL: {invalid_coins}")
+                        init_coins = [c for c in raw_coins if c in valid_hl_coins]
+                    else:
+                        init_coins = raw_coins
+
                     hot_set = set(getattr(self, "hot_coin_expiry", {}).keys())
                     l2_priority = list(dict.fromkeys(
                         [c for c in init_coins if c in hot_set]
@@ -1048,6 +1086,7 @@ class HyperliquidFlowGatekeeper:
                             l2_subscribed.add(coin)
                             await asyncio.sleep(0.15)
 
+                    await asyncio.to_thread(_fetch_rest_obi_sync, set(l2_subscribed))
                     last_flush = time.time()
 
                     async for raw_msg in ws:
@@ -1056,6 +1095,8 @@ class HyperliquidFlowGatekeeper:
 
                         while not self._sub_commands.empty():
                             action, target_coin = self._sub_commands.get_nowait()
+                            if valid_hl_coins and target_coin not in valid_hl_coins:
+                                continue
                             method = "subscribe" if action == "SUBSCRIBE" else "unsubscribe"
                             await ws.send(json.dumps({"method": method, "subscription": {"type": "trades", "coin": target_coin}}))
                             await asyncio.sleep(0.15)
