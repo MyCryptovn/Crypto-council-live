@@ -1,8 +1,8 @@
-"""Connect the Hyperliquid-first Top-10 scanner to TradingAgents council analysis for paper-only evaluation.
+"""Connect the 1s HyperliquidFlowGatekeeper (Gate 1/Gate 2) & Hot-Slot radar to TradingAgents council analysis for paper-only evaluation.
 
 Data sources:
-- Hyperliquid perp: scanner universe, candles, order book, funding, open interest, and the paper outcome evaluator.
-- Liquidity context in the prompt: hl_perp_note (from scanner data).
+- Hyperliquid perp: 1s WebSocket trades & wallet bursts, l2Book (OBI), HTTP metaAndAssetCtxs (open interest, funding, 24h volume), 1m candle baseline, SQLite 1s flow DB, and the paper outcome evaluator.
+- Liquidity & flow context in the prompt: SCAN_INFO (1s/10s/30s Z-score, CVD, whale net flow, OBI, OI%, and rolling 30s flow history).
 
 The pinned TradingAgents council analysis source remains unchanged. BUY=LONG/SELL=SHORT are paper decisions only;
 live orders stay disabled.
