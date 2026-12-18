@@ -937,11 +937,39 @@ class HyperliquidFlowGatekeeper:
     async def _ws_worker(self):
         last_err_log = 0.0
         last_obi_calc: Dict[str, float] = {}
-        max_l2_subs = 6
+        max_l2_subs = 4
+
+        def _fetch_oi_sync():
+            import urllib.request
+            req = urllib.request.Request(
+                "https://api.hyperliquid.xyz/info",
+                data=json.dumps({"type": "metaAndAssetCtxs"}).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                payload = json.loads(resp.read().decode("utf-8"))
+            if isinstance(payload, list) and len(payload) >= 2:
+                universe = payload[0].get("universe", [])
+                ctxs = payload[1]
+                for idx, meta_item in enumerate(universe):
+                    if idx >= len(ctxs):
+                        break
+                    cname = meta_item.get("name")
+                    if cname and (cname in self.latest_oi or cname in self.bars):
+                        self.latest_oi[cname] = float(ctxs[idx].get("openInterest", 0.0))
+                        self.latest_funding[cname] = float(ctxs[idx].get("funding", 0.0))
+
         while not self._stop_event.is_set():
             ping_task = None
+            oi_task = None
             conn_start = time.time()
             l2_subscribed = set()
+            try:
+                await asyncio.to_thread(_fetch_oi_sync)
+            except Exception:
+                pass
+
             try:
                 async with websockets.connect(
                     WS_URL,
@@ -953,7 +981,16 @@ class HyperliquidFlowGatekeeper:
                             await asyncio.sleep(15)
                             await ws.send(json.dumps({"method": "ping"}))
 
+                    async def _poll_oi_loop():
+                        while not self._stop_event.is_set():
+                            await asyncio.sleep(5)
+                            try:
+                                await asyncio.to_thread(_fetch_oi_sync)
+                            except Exception:
+                                pass
+
                     ping_task = asyncio.create_task(_keepalive_ping())
+                    oi_task = asyncio.create_task(_poll_oi_loop())
 
                     init_coins = list(dict.fromkeys(list(self.coins) + list(self.bars.keys())))
                     hot_set = set(getattr(self, "hot_coin_expiry", {}).keys())
@@ -966,11 +1003,11 @@ class HyperliquidFlowGatekeeper:
 
                     for coin in init_coins:
                         await ws.send(json.dumps({"method": "subscribe", "subscription": {"type": "trades", "coin": coin}}))
-                        await ws.send(json.dumps({"method": "subscribe", "subscription": {"type": "activeAssetCtx", "coin": coin}}))
+                        await asyncio.sleep(0.15)
                         if coin in l2_set:
                             await ws.send(json.dumps({"method": "subscribe", "subscription": {"type": "l2Book", "coin": coin}}))
                             l2_subscribed.add(coin)
-                        await asyncio.sleep(0.05)
+                            await asyncio.sleep(0.15)
 
                     last_flush = time.time()
 
@@ -982,7 +1019,7 @@ class HyperliquidFlowGatekeeper:
                             action, target_coin = self._sub_commands.get_nowait()
                             method = "subscribe" if action == "SUBSCRIBE" else "unsubscribe"
                             await ws.send(json.dumps({"method": method, "subscription": {"type": "trades", "coin": target_coin}}))
-                            await ws.send(json.dumps({"method": method, "subscription": {"type": "activeAssetCtx", "coin": target_coin}}))
+                            await asyncio.sleep(0.15)
 
                             if action == "SUBSCRIBE" and target_coin not in l2_subscribed:
                                 if len(l2_subscribed) >= max_l2_subs:
@@ -991,12 +1028,15 @@ class HyperliquidFlowGatekeeper:
                                     await ws.send(json.dumps({"method": "unsubscribe", "subscription": {"type": "l2Book", "coin": evict}}))
                                     l2_subscribed.remove(evict)
                                     self.latest_obi[evict] = 0.0
+                                    await asyncio.sleep(0.15)
                                 await ws.send(json.dumps({"method": "subscribe", "subscription": {"type": "l2Book", "coin": target_coin}}))
                                 l2_subscribed.add(target_coin)
+                                await asyncio.sleep(0.15)
                             elif action == "UNSUBSCRIBE" and target_coin in l2_subscribed:
                                 await ws.send(json.dumps({"method": "unsubscribe", "subscription": {"type": "l2Book", "coin": target_coin}}))
                                 l2_subscribed.remove(target_coin)
                                 self.latest_obi[target_coin] = 0.0
+                                await asyncio.sleep(0.15)
 
                         now = time.time()
                         if now - last_flush >= DB_FLUSH_INTERVAL:
@@ -1008,12 +1048,6 @@ class HyperliquidFlowGatekeeper:
                         data = msg.get("data")
                         if ch == "trades" and isinstance(data, list):
                             self._handle_trades(data)
-                        elif ch == "activeAssetCtx" and isinstance(data, dict):
-                            c = data.get("coin")
-                            if c and (c in self.latest_oi or c in self.bars):
-                                ctx = data.get("ctx", {})
-                                self.latest_oi[c] = float(ctx.get("openInterest", 0.0))
-                                self.latest_funding[c] = float(ctx.get("funding", 0.0))
                         elif ch == "l2Book" and isinstance(data, dict):
                             c = data.get("coin")
                             if c in l2_subscribed:
@@ -1035,5 +1069,5 @@ class HyperliquidFlowGatekeeper:
             finally:
                 if ping_task is not None:
                     ping_task.cancel()
-
-
+                if oi_task is not None:
+                    oi_task.cancel()
