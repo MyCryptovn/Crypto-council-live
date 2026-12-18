@@ -862,10 +862,12 @@ class HyperliquidFlowGatekeeper:
             loop.close()
 
     async def _ws_worker(self):
+        last_err_log = 0.0
         while not self._stop_event.is_set():
             try:
                 async with websockets.connect(WS_URL, ping_interval=None) as ws:
-                    for coin in list(self.bars.keys()):
+                    init_coins = list(dict.fromkeys(list(self.coins) + list(self.bars.keys())))
+                    for coin in init_coins:
                         await ws.send(json.dumps({"method": "subscribe", "subscription": {"type": "trades", "coin": coin}}))
                         await ws.send(json.dumps({"method": "subscribe", "subscription": {"type": "activeAssetCtx", "coin": coin}}))
                         await ws.send(json.dumps({"method": "subscribe", "subscription": {"type": "l2Book", "coin": coin}}))
@@ -880,11 +882,10 @@ class HyperliquidFlowGatekeeper:
                         while not self._sub_commands.empty():
                             action, target_coin = self._sub_commands.get_nowait()
                             method = "subscribe" if action == "SUBSCRIBE" else "unsubscribe"
-                        
-                        for sub_type in ("trades", "activeAssetCtx", "l2Book"):
+                            for sub_type in ("trades", "activeAssetCtx", "l2Book"):
                                 await ws.send(json.dumps({
                                     "method": method,
-                                    "subscription": {"type": sub_type, "coin": target_coin}
+                                    "subscription": {"type": sub_type, "coin": target_coin},
                                 }))
 
                         now = time.time()
@@ -903,18 +904,22 @@ class HyperliquidFlowGatekeeper:
                             self._handle_trades(data)
                         elif ch == "activeAssetCtx" and isinstance(data, dict):
                             c = data.get("coin")
-                            if c in self.latest_oi:
+                            if c and (c in self.latest_oi or c in self.bars):
                                 ctx = data.get("ctx", {})
                                 self.latest_oi[c] = float(ctx.get("openInterest", 0.0))
                                 self.latest_funding[c] = float(ctx.get("funding", 0.0))
                         elif ch == "l2Book" and isinstance(data, dict):
                             c = data.get("coin")
-                            if c in self.latest_obi:
+                            if c and (c in self.latest_obi or c in self.bars):
                                 levels = data.get("levels", [[], []])
                                 b_vol = sum(float(x["px"]) * float(x["sz"]) for x in levels[0][:10])
                                 a_vol = sum(float(x["px"]) * float(x["sz"]) for x in levels[1][:10])
                                 if (b_vol + a_vol) > 0:
                                     self.latest_obi[c] = (b_vol - a_vol) / (b_vol + a_vol)
-            except Exception:
+            except Exception as e:
+                now_err = time.time()
+                if now_err - last_err_log >= 30.0:
+                    print(f"[WS Error] Mất kết nối luồng 1s ({type(e).__name__}: {e}) -> đang kết nối lại...")
+                    last_err_log = now_err
                 await asyncio.to_thread(self._flush_db_buffer)
                 await asyncio.sleep(2)
