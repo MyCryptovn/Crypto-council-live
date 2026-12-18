@@ -891,15 +891,19 @@ def main() -> int:
     print("PAPER BUY/SELL: ENABLED | REAL ORDERS: DISABLED")
 
     session_start = time.time()
+    last_diag_ts = time.time()
     try:
         while True:
             if MAX_SESSION_SECONDS > 0 and (time.time() - session_start) >= MAX_SESSION_SECONDS:
                 print(f"[SESSION END] Đã hết phiên quét {MAX_SESSION_SECONDS}s, chuyển sang lưu ledger...")
                 break
-    
+
             # TẦNG 1: Chờ tín hiệu bơm/xả thật từ FlowGatekeeper
             signal = gatekeeper.poll_signal(timeout=1.0)
             if signal is None:
+                if time.time() - last_diag_ts >= 30.0:
+                    gatekeeper.report_30s_diagnostics()
+                    last_diag_ts = time.time()
                 continue
 
             # Lọc tín hiệu quá hạn (> 8s) do Hội đồng vừa bận xử lý mã trước
@@ -928,6 +932,10 @@ def main() -> int:
             # Bơm dữ liệu dòng tiền 1s + vol24h vào SCAN_INFO để Hội đồng và is_small_alt đọc được
             day_vol = radar.latest_day_vol.get(signal.coin, 0.0)
             scan_line = build_flow_scan_line(signal, day_vol_usd=day_vol)
+            flow_ctx = gatekeeper.get_recent_flow_context(signal.coin)
+            if flow_ctx:
+                scan_line = f"{scan_line}\n{flow_ctx}"
+
             SCAN_INFO[symbol] = scan_line
             SCAN_INFO[signal.coin] = scan_line
 
