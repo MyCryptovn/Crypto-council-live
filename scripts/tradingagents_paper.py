@@ -79,7 +79,7 @@ def hl_coin_from_symbol(symbol: str) -> str:
 
 import threading
 
-WATCHLIST_CORE = ["BTC", "ETH", "SOL", "HYPE", "SUI", "PI", "LINK", "NEAR", "DOGE", "XRP"]
+WATCHLIST_CORE = ["BTC", "ETH", "SOL", "HYPE", "SUI", "AVAX", "LINK", "NEAR", "DOGE", "XRP"]
 WHALE_THRESHOLDS = {
     "BTC": 200_000.0,
     "ETH": 150_000.0,
