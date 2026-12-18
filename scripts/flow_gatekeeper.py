@@ -935,14 +935,15 @@ class HyperliquidFlowGatekeeper:
 
     async def _ws_worker(self):
         last_err_log = 0.0
+        last_obi_calc: Dict[str, float] = {}
         while not self._stop_event.is_set():
             ping_task = None
+            conn_start = time.time()
             try:
                 async with websockets.connect(
                     WS_URL,
-                    ping_interval=20,
-                    ping_timeout=20,
-                    max_queue=4096,
+                    ping_interval=None,
+                    max_queue=8192,
                 ) as ws:
                     async def _keepalive_ping():
                         while not self._stop_event.is_set():
@@ -956,7 +957,7 @@ class HyperliquidFlowGatekeeper:
                         await ws.send(json.dumps({"method": "subscribe", "subscription": {"type": "trades", "coin": coin}}))
                         await ws.send(json.dumps({"method": "subscribe", "subscription": {"type": "activeAssetCtx", "coin": coin}}))
                         await ws.send(json.dumps({"method": "subscribe", "subscription": {"type": "l2Book", "coin": coin}}))
-                        await asyncio.sleep(0.03)
+                        await asyncio.sleep(0.05)
 
                     last_flush = time.time()
 
@@ -992,18 +993,22 @@ class HyperliquidFlowGatekeeper:
                         elif ch == "l2Book" and isinstance(data, dict):
                             c = data.get("coin")
                             if c and (c in self.latest_obi or c in self.bars):
-                                levels = data.get("levels", [[], []])
-                                b_vol = sum(float(x["px"]) * float(x["sz"]) for x in levels[0][:10])
-                                a_vol = sum(float(x["px"]) * float(x["sz"]) for x in levels[1][:10])
-                                if (b_vol + a_vol) > 0:
-                                    self.latest_obi[c] = (b_vol - a_vol) / (b_vol + a_vol)
+                                if now - last_obi_calc.get(c, 0.0) >= 0.5:
+                                    last_obi_calc[c] = now
+                                    levels = data.get("levels", [[], []])
+                                    b_vol = sum(float(x["px"]) * float(x["sz"]) for x in levels[0][:10])
+                                    a_vol = sum(float(x["px"]) * float(x["sz"]) for x in levels[1][:10])
+                                    if (b_vol + a_vol) > 0:
+                                        self.latest_obi[c] = (b_vol - a_vol) / (b_vol + a_vol)
             except Exception as e:
                 now_err = time.time()
+                alive_sec = now_err - conn_start
                 if now_err - last_err_log >= 30.0:
-                    print(f"[WS Error] Mất kết nối luồng 1s ({type(e).__name__}: {e}) -> đang kết nối lại...")
+                    print(f"[WS Error] Mất kết nối sau {alive_sec:.0f}s ({type(e).__name__}: {e}) -> đang kết nối lại...")
                     last_err_log = now_err
                 await asyncio.to_thread(self._flush_db_buffer)
                 await asyncio.sleep(2)
             finally:
                 if ping_task is not None:
                     ping_task.cancel()
+
