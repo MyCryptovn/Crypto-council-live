@@ -1,20 +1,21 @@
 # Báo cáo paper trading
-Cập nhật: 2026-12-19 13:23 UTC
+Cập nhật: 2026-12-19 14:19 UTC
 
-- Lệnh đã chốt: **29** | đang mở: 1 | HOLD đã chấm: 192
+- Lệnh đã chốt: **30** | đang mở: 0 | HOLD đã chấm: 192
 - Thiết lập: giữ tối đa 48h, SL 2.5%, TP tắt (reversal ưu tiên), chi phí khứ hồi 0.62%
 
 ## Kết quả lệnh BUY/SELL
-- Win rate: **24.1%** (7/29)
-- PnL trung bình/lệnh: +0.306%
-- Tổng PnL (cộng dồn): **+8.87%**
-- Profit factor: 1.17
+- Win rate: **23.3%** (7/30)
+- PnL trung bình/lệnh: +0.192%
+- Tổng PnL (cộng dồn): **+5.75%**
+- Profit factor: 1.10
 - Max drawdown: 28.55%
 - Benchmark (cùng hướng, cùng kỳ, theo BTC): +0.00%  -> bot THẮNG benchmark
 
 ## 10 lệnh gần nhất
 | Coin | Hướng | Vào | Ra | Lý do | PnL % |
 |---|---|---|---|---|---|
+| NEAR/USD | BUY | 2.44595 | 2.3848 | SL | -3.12 |
 | HYPE/USD | BUY | 63.505 | 61.9174 | SL | -3.12 |
 | TAO/USD | BUY | 158.72 | 154.752 | SL | -3.12 |
 | LIT/USD | BUY | 2.133 | 2.07967 | SL | -3.12 |
@@ -24,8 +25,7 @@ Cập nhật: 2026-12-19 13:23 UTC
 | STRK/USD | BUY | 0.038775 | 0.03883 | HL_FLOW_CUT | -0.48 |
 | FARTCOIN/USD | SELL | 0.075645 | 0.05415 | HL_GIVEBACK_EXIT | +27.80 |
 | ZEC/USD | SELL | 788.035 | 783.175 | HL_FLOW_CUT | -0.00 |
-| NEAR/USD | SELL | 2.72055 | 2.80217 | SL | -3.65 |
-- Lãi tối đa từng đạt (trung bình): 1.99% (17 lệnh)
+- Lãi tối đa từng đạt (trung bình): 1.92% (18 lệnh)
 
 ## Quyết định HOLD
 - Sau 48h, giá biến động ≥ 2.5% ở 127/192 lần (có thể đã bỏ lỡ cơ hội hoặc tránh được lỗ)
