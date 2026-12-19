@@ -4093,11 +4093,14 @@
    "t0": 1797506095,
    "entry": 1435.85,
    "btc0": 45711.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.0,
    "scan": "[1S-WHALE-FLOW WHALE_CLUSTER_30S] dir=LONG mtf_score=0.76 z10s=+4.23 cvd10s=$1,374,811 cvd30s=$1,278,149 oi_chg=+0.6944% whales=2(net=$723,706) smart_wallets=0 obi=-0.04",
    "cfg": "hl-v12",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 1569.4,
+   "t1": 1797678895.0,
+   "move_pct": 9.301
   },
   {
    "id": "50370230124-HYPE/USD",
