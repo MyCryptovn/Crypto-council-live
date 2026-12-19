@@ -4402,6 +4402,21 @@
    "scan": "[1S-WHALE-FLOW WHALE_CLUSTER_30S] dir=SHORT mtf_score=0.83 z10s=-6.85 cvd10s=$-38,724 cvd30s=$-39,470 oi_chg=+0.2679% whales=1(net=$-37,594) smart_wallets=0 obi=+0.32\nL\u1ecaCH S\u1eec T\u00cdCH L\u0168Y D\u00d2NG TI\u1ec0N 30S TR\u01af\u1edaC \u0110\u00d3 (WLD):\n- [06:59:35 UTC] Z10s=+0.00 | CVD30s=$+4,647 | Whale30s=$+0 | OBI=-0.36 | \u0394Px30s=-0.16% -> Ch\u1edd \u0111\u1ee7 n\u1ec1n d\u1eef li\u1ec7u (21/30s)\n- [07:00:05 UTC] Z10s=+0.29 | CVD30s=$-507 | Whale30s=$+0 | OBI=-0.72 | \u0394Px30s=-0.08% -> Thi\u1ebfu c\u1ee5m c\u00e1 voi (Whale30s=$+0, ng\u01b0\u1ee1ng=$15,419)\n- [07:00:35 UTC] Z10s=-0.12 | CVD30s=$+5,128 | Whale30s=$+0 | OBI=+0.37 | \u0394Px30s=+0.20% -> Thi\u1ebfu c\u1ee5m c\u00e1 voi (Whale30s=$+0, ng\u01b0\u1ee1ng=$15,419)\n- [07:01:05 UTC] Z10s=-1.50 | CVD30s=$+5,621 | Whale30s=$+0 | OBI=-0.30 | \u0394Px30s=-0.01% -> Thi\u1ebfu c\u1ee5m c\u00e1 voi (Whale30s=$+0, ng\u01b0\u1ee1ng=$15,419)\n- [07:01:35 UTC] Z10s=-0.74 | CVD30s=$+2,379 | Whale30s=$+0 | OBI=-0.28 | \u0394Px30s=+0.22% -> Thi\u1ebfu c\u1ee5m c\u00e1 voi (Whale30s=$+0, ng\u01b0\u1ee1ng=$15,419)\n- [07:02:05 UTC] Z10s=+4.61 | CVD30s=$+12,144 | Whale30s=$+0 | OBI=-0.40 | \u0394Px30s=-0.27% -> Thi\u1ebfu c\u1ee5m c\u00e1 voi (Whale30s=$+0, ng\u01b0\u1ee1ng=$15,419)\n- [07:02:35 UTC] Z10s=-0.41 | CVD30s=$+94 | Whale30s=$+0 | OBI=-0.13 | \u0394Px30s=-0.07% -> Thi\u1ebfu c\u1ee5m c\u00e1 voi (Whale30s=$+0, ng\u01b0\u1ee1ng=$15,419)\n- [07:03:05 UTC] Z10s=-1.12 | CVD30s=$-2,139 | Whale30s=$+0 | OBI=-0.29 | \u0394Px30s=+0.26% -> Thi\u1ebfu c\u1ee5m c\u00e1 voi (Whale30s=$+0, ng\u01b0\u1ee1ng=$15,419)",
    "cfg": "hl-v12",
    "src": "hyperliquid"
+  },
+  {
+   "id": "50467487524-ETH/USD",
+   "symbol": "ETH/USD",
+   "pair": "ETH/USD",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1797673636,
+   "entry": 1566.15,
+   "btc0": 46976.5,
+   "status": "open",
+   "spread": 0.0,
+   "scan": "[1S-WHALE-FLOW WHALE_CLUSTER_30S] dir=SHORT mtf_score=0.70 z10s=-3.09 cvd10s=$-3,940,644 cvd30s=$-3,998,810 oi_chg=+0.1324% whales=1(net=$-3,792,526) smart_wallets=0 obi=-0.20\nL\u1ecaCH S\u1eec T\u00cdCH L\u0168Y D\u00d2NG TI\u1ec0N 30S TR\u01af\u1edaC \u0110\u00d3 (ETH):\n- [08:52:44 UTC] Z10s=-0.48 | CVD30s=$-58,408 | Whale30s=$+0 | OBI=-0.20 | \u0394Px30s=-0.06% -> Thi\u1ebfu c\u1ee5m c\u00e1 voi (Whale30s=$+0, ng\u01b0\u1ee1ng=$150,000)",
+   "cfg": "hl-v12",
+   "src": "hyperliquid"
   }
  ]
 }
