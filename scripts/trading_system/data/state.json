@@ -1,26 +1,16 @@
 {
-  "equity": 9804.135193369731,
+  "equity": 9748.523869827439,
   "peak_equity": 10000.0,
-  "drawdown": 0.019586480663026852,
-  "daily_pnl": -0.01973830718388691,
+  "drawdown": 0.025147613017256116,
+  "daily_pnl": -0.025410538588845587,
   "open_positions": [
-    {
-      "symbol": "FARTCOIN/USD",
-      "side": "SHORT",
-      "entry": 0.0605,
-      "size_pct": 0.041,
-      "stop": 0.0620125,
-      "highest_pnl": 0.0507438016528925,
-      "opened_at": "2026-12-08T03:11:40.301127+00:00",
-      "thesis": "REFLEX"
-    },
     {
       "symbol": "LIT/USD",
       "side": "LONG",
       "entry": 2.133,
       "size_pct": 0.042,
       "stop": 2.079675,
-      "highest_pnl": 0.0,
+      "highest_pnl": 0.2183778715424286,
       "opened_at": "2026-12-13T14:31:12.379498+00:00",
       "thesis": "REFLEX"
     },
@@ -30,8 +20,18 @@
       "entry": 63.505,
       "size_pct": 0.046000000000000006,
       "stop": 61.917375,
-      "highest_pnl": 0.0,
+      "highest_pnl": 0.04620738524525633,
       "opened_at": "2026-12-15T18:11:47.913382+00:00",
+      "thesis": "REFLEX"
+    },
+    {
+      "symbol": "NEAR/USD",
+      "side": "LONG",
+      "entry": 2.4138,
+      "size_pct": 0.043000000000000003,
+      "stop": 2.3534550000000003,
+      "highest_pnl": 0.0,
+      "opened_at": "2026-12-19T01:34:59.343203+00:00",
       "thesis": "REFLEX"
     }
   ],
