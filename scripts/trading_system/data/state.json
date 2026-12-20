@@ -10,7 +10,7 @@
       "entry": 2.133,
       "size_pct": 0.042,
       "stop": 2.079675,
-      "highest_pnl": 0.2183778715424286,
+      "highest_pnl": 0.22376933895921242,
       "opened_at": "2026-12-13T14:31:12.379498+00:00",
       "thesis": "REFLEX"
     },
@@ -30,7 +30,7 @@
       "entry": 29.505,
       "size_pct": 0.0425,
       "stop": 30.242625,
-      "highest_pnl": 0.0,
+      "highest_pnl": 0.006439586510760811,
       "opened_at": "2026-12-20T05:35:01.680259+00:00",
       "thesis": "REFLEX"
     },
@@ -40,8 +40,18 @@
       "entry": 666.32,
       "size_pct": 0.044000000000000004,
       "stop": 649.662,
-      "highest_pnl": 0.0,
+      "highest_pnl": 0.003826990034818037,
       "opened_at": "2026-12-20T05:59:32.589329+00:00",
+      "thesis": "REFLEX"
+    },
+    {
+      "symbol": "HYPE/USD",
+      "side": "LONG",
+      "entry": 66.012,
+      "size_pct": 0.045000000000000005,
+      "stop": 64.3617,
+      "highest_pnl": 0.0,
+      "opened_at": "2026-12-20T07:43:02.111644+00:00",
       "thesis": "REFLEX"
     }
   ],

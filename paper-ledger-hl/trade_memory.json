@@ -1,19 +1,7 @@
 {
-  "updated_at": "2026-12-20 06:10:56 UTC",
-  "total_closed": 30,
+  "updated_at": "2026-12-20 08:21:07 UTC",
+  "total_closed": 31,
   "closed_trades": [
-    {
-      "id": "45098973774-XRP/USD",
-      "symbol": "XRP/USD",
-      "pair": "XRP",
-      "action": "SELL",
-      "entry": 0.9184950000000001,
-      "exit": 0.9460498500000001,
-      "pnl_pct": -3.621,
-      "reason": "SL",
-      "closed_ts": 1795413600,
-      "closed_at": "2026-11-23 06:00:00"
-    },
     {
       "id": "45098973774-GRAM/USD",
       "symbol": "GRAM/USD",
@@ -361,6 +349,18 @@
       "reason": "SL",
       "closed_ts": 1797687000,
       "closed_at": "2026-12-19 13:30:00"
+    },
+    {
+      "id": "50596333179-HYPE/USD",
+      "symbol": "HYPE/USD",
+      "pair": "HYPE/USD",
+      "action": "SELL",
+      "entry": 66.012,
+      "exit": 66.3295,
+      "pnl_pct": -1.101,
+      "reason": "COUNCIL",
+      "closed_ts": 1797754867,
+      "closed_at": "2026-12-20 08:21:07"
     }
   ]
 }

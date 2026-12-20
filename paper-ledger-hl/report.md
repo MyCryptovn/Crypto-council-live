@@ -1,20 +1,21 @@
 # Báo cáo paper trading
-Cập nhật: 2026-12-20 07:12 UTC
+Cập nhật: 2026-12-20 08:21 UTC
 
-- Lệnh đã chốt: **30** | đang mở: 2 | HOLD đã chấm: 192
+- Lệnh đã chốt: **31** | đang mở: 2 | HOLD đã chấm: 192
 - Thiết lập: giữ tối đa 48h, SL 2.5%, TP tắt (reversal ưu tiên), chi phí khứ hồi 0.62%
 
 ## Kết quả lệnh BUY/SELL
-- Win rate: **23.3%** (7/30)
-- PnL trung bình/lệnh: +0.192%
-- Tổng PnL (cộng dồn): **+5.75%**
-- Profit factor: 1.10
+- Win rate: **22.6%** (7/31)
+- PnL trung bình/lệnh: +0.150%
+- Tổng PnL (cộng dồn): **+4.65%**
+- Profit factor: 1.08
 - Max drawdown: 28.55%
 - Benchmark (cùng hướng, cùng kỳ, theo BTC): +0.00%  -> bot THẮNG benchmark
 
 ## 10 lệnh gần nhất
 | Coin | Hướng | Vào | Ra | Lý do | PnL % |
 |---|---|---|---|---|---|
+| HYPE/USD | SELL | 66.012 | 66.3295 | COUNCIL | -1.10 |
 | NEAR/USD | BUY | 2.44595 | 2.3848 | SL | -3.12 |
 | HYPE/USD | BUY | 63.505 | 61.9174 | SL | -3.12 |
 | TAO/USD | BUY | 158.72 | 154.752 | SL | -3.12 |
@@ -24,7 +25,6 @@ Cập nhật: 2026-12-20 07:12 UTC
 | INJ/USD | SELL | 4.7425 | 4.75945 | HL_FLOW_CUT | -0.98 |
 | STRK/USD | BUY | 0.038775 | 0.03883 | HL_FLOW_CUT | -0.48 |
 | FARTCOIN/USD | SELL | 0.075645 | 0.05415 | HL_GIVEBACK_EXIT | +27.80 |
-| ZEC/USD | SELL | 788.035 | 783.175 | HL_FLOW_CUT | -0.00 |
 - Lãi tối đa từng đạt (trung bình): 1.92% (18 lệnh)
 
 ## Quyết định HOLD
