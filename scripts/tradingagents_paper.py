@@ -120,26 +120,40 @@ class HyperliquidMarketRadar:
 
                 candidates = []
                 for meta, ctx in zip(data[0]["universe"], data[1]):
+                    if meta.get("isDelisted"):
+                        continue
                     coin = meta["name"]
                     mark_px = float(ctx.get("markPx") or 0.0)
+                    prev_day_px = float(ctx.get("prevDayPx") or 0.0)
                     day_vol = float(ctx.get("dayNtlVlm") or 0.0)
                     oi_usd = float(ctx.get("openInterest") or 0.0) * mark_px
 
-                    if mark_px <= 0 or day_vol < 500_000:
+                    # Cập nhật volume 24h cho toàn bộ mã để is_small_alt() và Hội đồng đọc chuẩn
+                    self.latest_day_vol[coin] = day_vol
+
+                    if mark_px <= 0 or day_vol < 10_000_000.0:
                         continue
+
+                    chg_24h_pct = abs((mark_px - prev_day_px) / prev_day_px) * 100.0 if prev_day_px > 0 else 0.0
 
                     prev = self.prev_snapshot.get(coin)
                     self.prev_snapshot[coin] = (mark_px, day_vol, oi_usd)
                     if prev is None:
+                        # Ngay vòng đầu tiên: nạp sẵn các mã đang có sóng 24h >= 4% và OI >= $3M
+                        if chg_24h_pct >= 4.0 and oi_usd >= 3_000_000.0:
+                            candidates.append((chg_24h_pct * (day_vol / 1_000_000.0), coin, day_vol))
                         continue
 
-                    prev_px, prev_vol, prev_oi = prev
-                    px_jump_pct = abs((mark_px - prev_px) / prev_px) * 100.0
-                    vol_delta_5s = day_vol - prev_vol
-                    oi_jump_pct = ((oi_usd - prev_oi) / prev_oi) * 100.0 if prev_oi > 0 else 0.0
+                    prev_px, _, prev_oi = prev
+                    px_jump_5s = abs((mark_px - prev_px) / prev_px) * 100.0
+                    oi_jump_5s = ((oi_usd - prev_oi) / prev_oi) * 100.0 if prev_oi > 0 else 0.0
 
-                    if px_jump_pct >= 0.45 and vol_delta_5s >= (day_vol * 0.001) and oi_jump_pct > 0.02:
-                        score = px_jump_pct * (vol_delta_5s / 10_000.0)
+                    # Nạp nếu đang thuộc nhóm sóng 24h mạnh (>= 4%) HOẶC vừa có nhịp đẩy 5s (>= 0.22% kèm tăng OI)
+                    is_trending_24h = chg_24h_pct >= 4.0 and oi_usd >= 3_000_000.0
+                    is_impulse_5s = px_jump_5s >= 0.22 and oi_jump_5s > 0.015
+
+                    if is_trending_24h or is_impulse_5s:
+                        score = (chg_24h_pct + px_jump_5s * 10.0) * (day_vol / 1_000_000.0)
                         candidates.append((score, coin, day_vol))
 
                 candidates.sort(reverse=True)
@@ -147,10 +161,9 @@ class HyperliquidMarketRadar:
                     if len(self.gatekeeper.hot_coin_expiry) >= self.max_hot_slots:
                         break
                     self.gatekeeper.add_hot_coin(coin=coin, day_volume_usd=day_vol)
-            except Exception:
-                pass
+            except Exception as exc:
+                print(f"[RADAR WARN] Lỗi quét Hot-Slot: {exc}")
             time.sleep(self.poll_interval)
-
 
 def _get_open_symbols() -> list[str]:
     """Đọc danh sách vị thế đang mở từ ledger.json theo thời gian thực."""
@@ -1004,7 +1017,7 @@ def main() -> int:
     radar.start()
 
     MAX_OPEN_POSITIONS = 5
-    COOLDOWN_PER_COIN_SEC = 900  # Không phân tích lại cùng 1 mã trong 15 phút
+    COOLDOWN_PER_COIN_SEC = 300  # Không phân tích lại cùng 1 mã trong 15 phút
     last_council_ts: dict[str, float] = {}
     decisions: list[Decision] = []
 
