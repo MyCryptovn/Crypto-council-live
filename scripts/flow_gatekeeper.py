@@ -20,8 +20,8 @@ MIN_HISTORY_SEC = 15       # Tối thiểu 15 giây dữ liệu nếu chạy m�
 DB_FLUSH_INTERVAL = 5.0    # Ghi lô xuống SQLite mỗi 5 giây
 
 # Danh sách chặn các mã meme biến động dị không cho chiếm suất Hot-Slot
-BLOCKED_HOT_COINS = {"USELESS", "MELANIA",}
-
+BLOCKED_HOT_COINS = {"USELESS", "MELANIA"}
+MIN_HOT_DAY_VOL_USD = 10_000_000.0
 
 @dataclass
 class FlowSignal:
