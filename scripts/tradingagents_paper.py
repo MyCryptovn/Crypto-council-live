@@ -165,6 +165,9 @@ class HyperliquidMarketRadar:
                 print(f"[RADAR WARN] Lỗi quét Hot-Slot: {exc}")
             time.sleep(self.poll_interval)
 
+
+SESSION_OPENED_SYMBOLS: set[str] = set()
+
 def _get_open_symbols() -> list[str]:
     """Đọc danh sách vị thế đang mở từ ledger.json theo thời gian thực."""
     ledger_path = os.getenv("LEDGER_FILE") or os.getenv("WATCH_LEDGER") or "paper-ledger-hl/ledger.json"
@@ -199,6 +202,11 @@ def _get_open_symbols() -> list[str]:
             for variant in (s, s.replace("-", "/"), s.replace("/", "-")):
                 if variant and variant not in expanded:
                     expanded.append(variant)
+        
+        for s in SESSION_OPENED_SYMBOLS:
+            if s not in expanded:
+                expanded.append(s)
+
         return expanded
     except Exception:
         return []
@@ -1168,10 +1176,12 @@ def main() -> int:
                 intended_side = "LONG" if item.decision in {"BUY", "OVERWEIGHT"} else "SHORT"
                 coin_hl = hl_coin_from_symbol(symbol)
 
-                if intended_side != signal.direction and not is_open:
-                    print(f"{rank:02d} {symbol:12} -> DOWNGRADE TO HOLD (Hội đồng {item.decision} ngược sóng cá voi {signal.direction})")
+                if coin_hl in globals().get("SESSION_OPENED_SYMBOLS", set()):
+                    print(f"{rank:02d} {symbol:12} -> SKIP (Đã mở lệnh {coin_hl} trong phiên này, chống mở 2 đầu)")
                     item.decision = "HOLD"
                     conf = 0.0
+                elif intended_side != signal.direction and not is_open:
+                    print(f"{rank:02d} {symbol:12} -> DOWNGRADE TO HOLD (Hội đồng {item.decision} ngược sóng cá voi {signal.direction})")
                 else:
                     passed, veto_reason = gatekeeper.verify_before_execution(
                         coin_hl,
@@ -1254,6 +1264,7 @@ def main() -> int:
                                 item.decision = "HOLD"
                                 conf = 0.0
                                 REASONS[ticker] = f"{REASONS.get(ticker, '')} | [{final_veto}]".strip()
+                            elif timezone.utc).isoformat()
                             elif price_drift_pct > max_drift:
                                 print(f"{rank:02d} {symbol:12} -> DOWNGRADE TO HOLD (Giá đã chạy xa {price_drift_pct*100:.2f}% > {max_drift*100:.1f}%, tránh đuổi)")
                                 item.decision = "HOLD"
@@ -1263,6 +1274,7 @@ def main() -> int:
                                 mark_px = confirmed_px
                                 item.entry_price = confirmed_px
                                 item.entry_time = datetime.now(timezone.utc).isoformat()
+                                globals().setdefault("SESSION_OPENED_SYMBOLS", set()).add(coin_hl)
 
             # 4. Đưa sang Bridge nếu lệnh vượt qua toàn bộ chốt chặn
             try:
