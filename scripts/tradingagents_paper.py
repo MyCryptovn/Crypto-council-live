@@ -1264,7 +1264,6 @@ def main() -> int:
                                 item.decision = "HOLD"
                                 conf = 0.0
                                 REASONS[ticker] = f"{REASONS.get(ticker, '')} | [{final_veto}]".strip()
-                            elif timezone.utc).isoformat()
                             elif price_drift_pct > max_drift:
                                 print(f"{rank:02d} {symbol:12} -> DOWNGRADE TO HOLD (Giá đã chạy xa {price_drift_pct*100:.2f}% > {max_drift*100:.1f}%, tránh đuổi)")
                                 item.decision = "HOLD"
