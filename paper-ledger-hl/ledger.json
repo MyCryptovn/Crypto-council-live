@@ -4574,6 +4574,21 @@
    "scan": "[1S-WHALE-FLOW WHALE_CLUSTER_30S] dir=LONG mtf_score=0.86 z10s=+12.29 cvd10s=$414,468 cvd30s=$414,946 oi_chg=+0.9324% whales=1(net=$414,409) smart_wallets=0 obi=+0.36\n- C\u01b0\u1eddng \u0111\u1ed9 d\u1ed3n l\u1ec7nh Hawkes: 144.34x ng\u01b0\u1ee1ng c\u00e1 voi (gia t\u1ed1c +144.21)\nL\u1ecaCH S\u1eec T\u00cdCH L\u0168Y D\u00d2NG TI\u1ec0N 30S TR\u01af\u1edaC \u0110\u00d3 (NEAR):\n- [01:47:51 UTC] Z10s=+0.21 | Hk=0.04(-0.03) | CVD30s=$+734 | Whale30s=$+0 | OBI=+0.26 | \u0394Px30s=-0.10% -> Thi\u1ebfu c\u1ee5m c\u00e1 voi (Whale30s=$+0, ng\u01b0\u1ee1ng=$4,200)\n- [01:48:21 UTC] Z10s=+0.21 | Hk=0.04(-0.03) | CVD30s=$+734 | Whale30s=$+0 | OBI=+0.26 | \u0394Px30s=-0.10% -> Thi\u1ebfu c\u1ee5m c\u00e1 voi (Whale30s=$+0, ng\u01b0\u1ee1ng=$4,200)\n- [01:48:51 UTC] Z10s=+0.33 | Hk=1.51(+1.51) | CVD30s=$+4,906 | Whale30s=$+4,808 | OBI=-0.30 | \u0394Px30s=+0.07% -> Xung l\u1ef1c ch\u01b0a \u0111\u1ed9t bi\u1ebfn (Z10s=+0.33 < 2.80)\n- [01:49:21 UTC] Z10s=+0.32 | Hk=2.74(+1.29) | CVD30s=$+11,744 | Whale30s=$+9,263 | OBI=-0.25 | \u0394Px30s=+0.07% -> Xung l\u1ef1c ch\u01b0a \u0111\u1ed9t bi\u1ebfn (Z10s=+0.32 < 2.80)\n- [01:49:51 UTC] Z10s=+0.23 | Hk=0.44(+0.13) | CVD30s=$+6,017 | Whale30s=$+4,455 | OBI=-0.25 | \u0394Px30s=+0.08% -> Xung l\u1ef1c ch\u01b0a \u0111\u1ed9t bi\u1ebfn (Z10s=+0.23 < 2.80)\n- [01:50:21 UTC] Z10s=+0.12 | Hk=0.13(-0.07) | CVD30s=$+751 | Whale30s=$+0 | OBI=-0.29 | \u0394Px30s=-0.02% -> Thi\u1ebfu c\u1ee5m c\u00e1 voi (Whale30s=$+0, ng\u01b0\u1ee1ng=$4,200)\n- [01:50:51 UTC] Z10s=+0.16 | Hk=0.10(-0.07) | CVD30s=$-1,459 | Whale30s=$+0 | OBI=-0.25 | \u0394Px30s=+0.00% -> Thi\u1ebfu c\u1ee5m c\u00e1 voi (Whale30s=$+0, ng\u01b0\u1ee1ng=$4,200)\n- [01:51:21 UTC] Z10s=+0.21 | Hk=0.05(+0.03) | CVD30s=$+342 | Whale30s=$+0 | OBI=+0.12 | \u0394Px30s=+0.07% -> Thi\u1ebfu c\u1ee5m c\u00e1 voi (Whale30s=$+0, ng\u01b0\u1ee1ng=$4,200)",
    "cfg": "hl-v12",
    "src": "hyperliquid"
+  },
+  {
+   "id": "50576124994-HYPE/USD",
+   "symbol": "HYPE/USD",
+   "pair": "HYPE/USD",
+   "action": "HOLD",
+   "raw": "HOLD",
+   "t0": 1797740872,
+   "entry": 66.1335,
+   "btc0": 46446.5,
+   "status": "open",
+   "spread": 0.0,
+   "scan": "[1S-WHALE-FLOW WHALE_CLUSTER_30S] dir=SHORT mtf_score=0.76 z10s=-3.19 cvd10s=$-448,450 cvd30s=$-463,163 oi_chg=+0.0186% whales=1(net=$-444,823) smart_wallets=0 obi=+0.59\n- C\u01b0\u1eddng \u0111\u1ed9 d\u1ed3n l\u1ec7nh Hawkes: 14.68x ng\u01b0\u1ee1ng c\u00e1 voi (gia t\u1ed1c +14.47)\nL\u1ecaCH S\u1eec T\u00cdCH L\u0168Y D\u00d2NG TI\u1ec0N 30S TR\u01af\u1edaC \u0110\u00d3 (HYPE):\n- [04:10:21 UTC] Z10s=+0.42 | Hk=0.03(-0.01) | CVD30s=$-2,096 | Whale30s=$+0 | OBI=+0.79 | \u0394Px30s=-0.02% -> Thi\u1ebfu c\u1ee5m c\u00e1 voi (Whale30s=$+0, ng\u01b0\u1ee1ng=$42,000)\n- [04:10:51 UTC] Z10s=+0.26 | Hk=0.11(+0.10) | CVD30s=$-4,261 | Whale30s=$+0 | OBI=-0.16 | \u0394Px30s=-0.05% -> Thi\u1ebfu c\u1ee5m c\u00e1 voi (Whale30s=$+0, ng\u01b0\u1ee1ng=$42,000)\n- [04:11:21 UTC] Z10s=+0.39 | Hk=0.35(-0.26) | CVD30s=$-42,129 | Whale30s=$+0 | OBI=-0.34 | \u0394Px30s=-0.00% -> Thi\u1ebfu c\u1ee5m c\u00e1 voi (Whale30s=$+0, ng\u01b0\u1ee1ng=$42,000)\n- [04:11:51 UTC] Z10s=+0.27 | Hk=0.01(-0.00) | CVD30s=$+369 | Whale30s=$+0 | OBI=+0.57 | \u0394Px30s=+0.00% -> Thi\u1ebfu c\u1ee5m c\u00e1 voi (Whale30s=$+0, ng\u01b0\u1ee1ng=$42,000)\n- [04:12:21 UTC] Z10s=+0.37 | Hk=1.61(-1.18) | CVD30s=$+145,550 | Whale30s=$+127,223 | OBI=+0.28 | \u0394Px30s=+0.02% -> Xung l\u1ef1c ch\u01b0a \u0111\u1ed9t bi\u1ebfn (Z10s=+0.37 < 2.80)\n- [04:12:51 UTC] Z10s=-0.13 | Hk=0.10(-0.06) | CVD30s=$-19,544 | Whale30s=$+0 | OBI=-0.18 | \u0394Px30s=-0.06% -> Thi\u1ebfu c\u1ee5m c\u00e1 voi (Whale30s=$+0, ng\u01b0\u1ee1ng=$42,000)\n- [04:13:21 UTC] Z10s=-0.11 | Hk=0.05(-0.01) | CVD30s=$-2,560 | Whale30s=$+0 | OBI=+0.96 | \u0394Px30s=-0.02% -> Thi\u1ebfu c\u1ee5m c\u00e1 voi (Whale30s=$+0, ng\u01b0\u1ee1ng=$42,000)\n- [04:13:51 UTC] Z10s=-0.29 | Hk=0.16(+0.16) | CVD30s=$-5,428 | Whale30s=$+0 | OBI=+0.43 | \u0394Px30s=-0.03% -> Thi\u1ebfu c\u1ee5m c\u00e1 voi (Whale30s=$+0, ng\u01b0\u1ee1ng=$42,000)",
+   "cfg": "hl-v12",
+   "src": "hyperliquid"
   }
  ]
 }
