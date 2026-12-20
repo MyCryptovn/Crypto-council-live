@@ -1,7 +1,7 @@
 # Báo cáo paper trading
-Cập nhật: 2026-12-20 18:37 UTC
+Cập nhật: 2026-12-20 21:16 UTC
 
-- Lệnh đã chốt: **34** | đang mở: 0 | HOLD đã chấm: 192
+- Lệnh đã chốt: **34** | đang mở: 0 | HOLD đã chấm: 196
 - Thiết lập: giữ tối đa 48h, SL 2.5%, TP tắt (reversal ưu tiên), chi phí khứ hồi 0.62%
 
 ## Kết quả lệnh BUY/SELL
@@ -28,7 +28,7 @@ Cập nhật: 2026-12-20 18:37 UTC
 - Lãi tối đa từng đạt (trung bình): 1.86% (19 lệnh)
 
 ## Quyết định HOLD
-- Sau 48h, giá biến động ≥ 2.5% ở 127/192 lần (có thể đã bỏ lỡ cơ hội hoặc tránh được lỗ)
-- Biến động tuyệt đối trung bình: 6.04%
-- Trong số đó: tăng ≥ 2.5% = 52 lần (HOLD bỏ lỡ BUY), giảm ≥ 2.5% = 75 lần (HOLD tránh được lỗ)
-- Biến động trung bình có dấu: -0.34%
+- Sau 48h, giá biến động ≥ 2.5% ở 130/196 lần (có thể đã bỏ lỡ cơ hội hoặc tránh được lỗ)
+- Biến động tuyệt đối trung bình: 5.97%
+- Trong số đó: tăng ≥ 2.5% = 55 lần (HOLD bỏ lỡ BUY), giảm ≥ 2.5% = 75 lần (HOLD tránh được lỗ)
+- Biến động trung bình có dấu: -0.28%

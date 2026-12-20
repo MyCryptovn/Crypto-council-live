@@ -1,19 +1,7 @@
 {
-  "updated_at": "2026-12-20 15:50:25 UTC",
-  "total_closed": 33,
+  "updated_at": "2026-12-20 21:16:37 UTC",
+  "total_closed": 34,
   "closed_trades": [
-    {
-      "id": "45098973774-AVAX/USD",
-      "symbol": "AVAX/USD",
-      "pair": "AVAX",
-      "action": "SELL",
-      "entry": 6.6046499999999995,
-      "exit": 6.802789499999999,
-      "pnl_pct": -3.634,
-      "reason": "SL",
-      "closed_ts": 1795441500,
-      "closed_at": "2026-11-23 13:45:00"
-    },
     {
       "id": "45642707391-BTC/USD",
       "symbol": "BTC/USD",
@@ -361,6 +349,18 @@
       "reason": "HL_LOCK_PROFIT_EXIT",
       "closed_ts": 1797775081,
       "closed_at": "2026-12-20 13:58:01"
+    },
+    {
+      "id": "50640319250-VVV/USD",
+      "symbol": "VVV/USD",
+      "pair": "VVV/USD",
+      "action": "SELL",
+      "entry": 32.2535,
+      "exit": 31.0445,
+      "pnl_pct": 3.128,
+      "reason": "HL_LOCK_PROFIT_EXIT",
+      "closed_ts": 1797791851,
+      "closed_at": "2026-12-20 18:37:31"
     }
   ]
 }
