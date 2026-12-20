@@ -4882,7 +4882,11 @@
    "scan": "[1S-WHALE-FLOW WHALE_CLUSTER_30S] dir=SHORT vol24h=$17,611,179 mtf_score=0.76 z10s=-3.36 cvd10s=$-25,146 cvd30s=$-39,557 oi_chg=+0.0483% whales=1(net=$-38,304) smart_wallets=0 obi=-0.15\n- C\u01b0\u1eddng \u0111\u1ed9 d\u1ed3n l\u1ec7nh Hawkes: 7.84x ng\u01b0\u1ee1ng c\u00e1 voi (gia t\u1ed1c +2.91)\nL\u1ecaCH S\u1eec T\u00cdCH L\u0168Y D\u00d2NG TI\u1ec0N 30S TR\u01af\u1edaC \u0110\u00d3 (VVV):\n- [15:33:03 UTC] Z10s=-0.17 | Hk=5.63(-4.16) | CVD30s=$+40,740 | Whale30s=$+40,014 | OBI=+0.25 | \u0394Px30s=+0.14% -> Xung l\u1ef1c ch\u01b0a \u0111\u1ed9t bi\u1ebfn (Z10s=-0.17 < 2.80)\n- [15:33:33 UTC] Z10s=-0.22 | Hk=0.14(-0.10) | CVD30s=$+697 | Whale30s=$+0 | OBI=+0.63 | \u0394Px30s=-0.22% -> Thi\u1ebfu c\u1ee5m c\u00e1 voi (Whale30s=$+0, ng\u01b0\u1ee1ng=$5,400)\n- [15:34:03 UTC] Z10s=-0.45 | Hk=0.46(+0.40) | CVD30s=$-545 | Whale30s=$+0 | OBI=+0.09 | \u0394Px30s=+0.16% -> Thi\u1ebfu c\u1ee5m c\u00e1 voi (Whale30s=$+0, ng\u01b0\u1ee1ng=$5,400)\n- [15:34:33 UTC] Z10s=-0.25 | Hk=0.13(-0.10) | CVD30s=$+771 | Whale30s=$+0 | OBI=-0.16 | \u0394Px30s=-0.10% -> Thi\u1ebfu c\u1ee5m c\u00e1 voi (Whale30s=$+0, ng\u01b0\u1ee1ng=$5,400)\n- [15:35:03 UTC] Z10s=-0.12 | Hk=0.28(-0.10) | CVD30s=$-1,908 | Whale30s=$+0 | OBI=+0.03 | \u0394Px30s=-0.06% -> Thi\u1ebfu c\u1ee5m c\u00e1 voi (Whale30s=$+0, ng\u01b0\u1ee1ng=$5,400)\n- [15:35:33 UTC] Z10s=-0.15 | Hk=0.24(+0.03) | CVD30s=$+1,021 | Whale30s=$+0 | OBI=-0.56 | \u0394Px30s=-0.20% -> Thi\u1ebfu c\u1ee5m c\u00e1 voi (Whale30s=$+0, ng\u01b0\u1ee1ng=$5,400)\n- [15:36:03 UTC] Z10s=-0.48 | Hk=0.92(+0.20) | CVD30s=$-4,254 | Whale30s=$+0 | OBI=+0.22 | \u0394Px30s=-0.01% -> Thi\u1ebfu c\u1ee5m c\u00e1 voi (Whale30s=$+0, ng\u01b0\u1ee1ng=$5,400)\n- [15:36:33 UTC] Z10s=-0.24 | Hk=0.27(-0.07) | CVD30s=$-3,047 | Whale30s=$+0 | OBI=+0.16 | \u0394Px30s=-0.13% -> Thi\u1ebfu c\u1ee5m c\u00e1 voi (Whale30s=$+0, ng\u01b0\u1ee1ng=$5,400)",
    "cfg": "hl-v12",
    "src": "hyperliquid",
-   "council_checked_at": 1797781825
+   "council_checked_at": 1797781825,
+   "pnl_pct": 0.66,
+   "peak_pnl_pct": 1.468,
+   "_last_oi_usd": 69272100.1,
+   "_flow_cut_strikes": 0
   }
  ]
 }
