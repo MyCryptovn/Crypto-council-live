@@ -426,20 +426,37 @@ class HyperliquidFlowGatekeeper:
     ) -> Tuple[bool, str]:
         """TẦNG 2 (PRE-TRADE VETO & HAWKES TRAP FLIP): Quan sát 15s cuối trước khi khớp lệnh."""
         with self._lock:
+            now_sec = int(time.time())
+            if (now_sec - self.boot_ts) < 15:
+                return False, "VETO: Dữ liệu 15s cuối chưa liên tục sau khi kết nối lại"
+
+            btc_bars = self.bars.get("BTC")
+            ws_alive = bool(btc_bars and (now_sec - btc_bars[-1].ts_sec) <= 5)
+            if not ws_alive:
+                return False, "VETO: Luồng WebSocket tạm gián đoạn (>5s)"
+
             history = self.bars.get(coin)
-            if not history or len(history) < 18:
+            is_hot_coin = coin in self.hot_coin_expiry
+            if not history or (not is_hot_coin and len(history) < 18):
                 return False, "Thiếu dữ liệu 1s để xác minh 15s cuối"
 
-            recent_15s = list(history)[-15:]
-            if recent_15s[0].ts_sec < self.boot_ts or (recent_15s[-1].ts_sec - recent_15s[0].ts_sec) > 20:
+            # Chỉ lấy các bar phát sinh thực tế trong 18 giây cuối (tránh dính nến seed cũ < boot_ts)
+            recent_15s = [b for b in history if b.ts_sec >= (now_sec - 18)]
+            if not is_hot_coin and len(recent_15s) < 8:
                 return False, "VETO: Dữ liệu 15s cuối chưa liên tục sau khi kết nối lại"
 
             cvd_15s = sum(b.delta_usd for b in recent_15s)
             vol_15s = sum(b.total_vol_usd for b in recent_15s)
-            px_start = recent_15s[0].open_px
-            px_now = recent_15s[-1].close_px
+            if recent_15s:
+                px_start = recent_15s[0].open_px
+                px_now = recent_15s[-1].close_px
+                obi_now = recent_15s[-1].obi
+            else:
+                px_start = float(self.latest_px.get(coin, signal_price))
+                px_now = px_start
+                obi_now = float(self.latest_obi.get(coin, 0.0))
+
             px_move_15s = ((px_now - px_start) / px_start) * 100.0 if px_start > 0 else 0.0
-            obi_now = recent_15s[-1].obi
 
             side = intended_side.upper()
             whale_thr = self._get_whale_threshold(coin)
