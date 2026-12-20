@@ -20,7 +20,7 @@ MIN_HISTORY_SEC = 15       # Tối thiểu 15 giây dữ liệu nếu chạy m�
 DB_FLUSH_INTERVAL = 5.0    # Ghi lô xuống SQLite mỗi 5 giây
 
 # Danh sách chặn các mã meme biến động dị không cho chiếm suất Hot-Slot
-BLOCKED_HOT_COINS = {"kPEPE", "FARTCOIN", "USELESS", "TRUMP", "MELANIA", "PUMP"}
+BLOCKED_HOT_COINS = {"USELESS", "MELANIA", "WIF”}
 
 
 @dataclass
@@ -206,8 +206,8 @@ class HyperliquidFlowGatekeeper:
         atexit.register(self.stop)
 
     def add_hot_coin(self, coin: str, day_volume_usd: float, ttl_sec: int = 7200):
-        """Nạp nóng một altcoin đang biến động mạnh vào luồng quét 1s."""
-        if coin in BLOCKED_HOT_COINS:
+        """Nạp nóng altcoin/meme thanh khoản tốt đang biến động mạnh vào luồng quét 1s."""
+        if coin in BLOCKED_HOT_COINS or day_volume_usd < MIN_HOT_DAY_VOL_USD:
             return
         with self._lock:
             if coin in self.bars:
