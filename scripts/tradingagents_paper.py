@@ -499,8 +499,8 @@ def _sync_trade_memory() -> dict:
     return mem_data
 
 
-def confirm_3m_price_action(symbol: str, decision: str, initial_price: float) -> tuple[bool, float, str]:
-    """Theo dõi thực tế 3 phút (3 nến 1m) trên Hyperliquid trước khi chốt lệnh BUY/SELL."""
+def confirm_1m_price_action(symbol: str, decision: str, initial_price: float, wait_sec: int = 45) -> tuple[bool, float, str]:
+    """Theo dõi thực tế 1 nến 1m (45s) trên Hyperliquid trước khi chuyển sang Gate 2 Hawkes."""
     if decision not in {"BUY", "OVERWEIGHT", "SELL", "UNDERWEIGHT"}:
         return True, initial_price, "NON_EXECUTABLE"
 
@@ -510,7 +510,15 @@ def confirm_3m_price_action(symbol: str, decision: str, initial_price: float) ->
 
     if ref_px <= 0:
         try:
-            init_c = hyper_post({"type": "candleSnapshot", "req": {"coin": coin, "interval": "1m", "startTime": int((time.time() - 300) * 1000), "endTime": int(time.time() * 1000)}})
+            init_c = hyper_post({
+                "type": "candleSnapshot",
+                "req": {
+                    "coin": coin,
+                    "interval": "1m",
+                    "startTime": int((time.time() - 300) * 1000),
+                    "endTime": int(time.time() * 1000),
+                },
+            })
             if init_c:
                 ref_px = float(init_c[-1]["c"])
         except Exception:
@@ -519,55 +527,64 @@ def confirm_3m_price_action(symbol: str, decision: str, initial_price: float) ->
     if ref_px <= 0:
         return False, 0.0, "FAIL_CLOSED_NO_INITIAL_PRICE"
 
-    print(f"[3M CONFIRM] Bắt đầu theo dõi thực tế 3 phút cho {symbol} ({decision}) | Giá tham chiếu: {ref_px:.6g}")
-    valid_checks = 0
-    latest_px = ref_px
+    print(f"[1M CONFIRM] Bắt đầu theo dõi thực tế {wait_sec}s (nến 1m) cho {symbol} ({decision}) | Giá tham chiếu: {ref_px:.6g}")
+    time.sleep(max(15, wait_sec))
 
-    for step in range(1, 4):
-        time.sleep(60)
-        try:
-            end_ms = int(time.time() * 1000)
-            start_ms = end_ms - 10 * 60 * 1000
-            rows = hyper_post({"type": "candleSnapshot", "req": {"coin": coin, "interval": "1m", "startTime": start_ms, "endTime": end_ms}})
-            if not rows or len(rows) < 3:
-                print(f"[3M CONFIRM] {symbol} phút {step}/3: Thiếu dữ liệu nến 1m")
-                continue
+    try:
+        end_ms = int(time.time() * 1000)
+        start_ms = end_ms - 10 * 60 * 1000
+        rows = hyper_post({
+            "type": "candleSnapshot",
+            "req": {
+                "coin": coin,
+                "interval": "1m",
+                "startTime": start_ms,
+                "endTime": end_ms,
+            },
+        })
+        if not rows or len(rows) < 3:
+            return False, ref_px, "REJECT_MISSING_1M_CANDLE"
 
-            latest_px = float(rows[-1]["c"])
-            # Chuẩn hóa volume nến đang mở theo thời gian trôi qua & kết hợp nến vừa đóng (rows[-2]) để tránh lỗi 0.01x đầu phút
-            open_ms = int(rows[-1].get("t") or (end_ms - 60000))
-            elapsed_s = max(12.0, min(60.0, (end_ms - open_ms) / 1000.0))
-            projected_cur_vol = float(rows[-1]["v"]) * (60.0 / elapsed_s)
-            closed_last_vol = float(rows[-2]["v"])
-            effective_vol = max(projected_cur_vol, closed_last_vol)
+        latest_px = float(rows[-1]["c"])
+        # Chuẩn hóa volume nến đang mở + kết hợp nến vừa đóng (rows[-2]) để tránh nhiễu đầu phút
+        open_ms = int(rows[-1].get("t") or (end_ms - 60000))
+        elapsed_s = max(12.0, min(60.0, (end_ms - open_ms) / 1000.0))
+        projected_cur_vol = float(rows[-1]["v"]) * (60.0 / elapsed_s)
+        closed_last_vol = float(rows[-2]["v"])
+        effective_vol = max(projected_cur_vol, closed_last_vol)
 
-            prev_vols = [float(r["v"]) for r in rows[:-2][-5:]]
-            avg_vol = (sum(prev_vols) / len(prev_vols)) if prev_vols else 0.0
-            vol_mult = (effective_vol / avg_vol) if avg_vol > 0 else 1.0
-            drift_pct = ((latest_px - ref_px) / ref_px) * 100.0
+        prev_vols = [float(r["v"]) for r in rows[:-2][-5:]]
+        avg_vol = (sum(prev_vols) / len(prev_vols)) if prev_vols else 0.0
+        vol_mult = (effective_vol / avg_vol) if avg_vol > 0 else 1.0
+        drift_pct = ((latest_px - ref_px) / ref_px) * 100.0
 
-            # Chặn ngay nếu đảo chiều ngược > 0.45% (bẫy bull/bear trap)
-            if (is_long and drift_pct < -0.45) or (not is_long and drift_pct > 0.45):
-                msg = f"REJECT_REVERSAL_3M: Giá đảo chiều {drift_pct:+.2f}% ở phút {step}/3"
-                print(f"[3M CONFIRM] {symbol} -> {msg}")
-                return False, latest_px, msg
+        print(f"[1M CONFIRM] {symbol} ({wait_sec}s): px={latest_px:.6g} ({drift_pct:+.2f}%), vol_1m={vol_mult:.2f}x")
 
-            # Xác nhận giữ cấu trúc giá và dòng tiền không tắt lịm
-            price_ok = (latest_px >= ref_px * 0.9985) if is_long else (latest_px <= ref_px * 1.0015)
-            if price_ok and vol_mult >= 0.65:
-                valid_checks += 1
+        # 1. Chặn ngay nếu giá đảo chiều ngược > 0.35% (bẫy bull/bear trap)
+        if (is_long and drift_pct < -0.35) or (not is_long and drift_pct > 0.35):
+            return False, latest_px, f"REJECT_REVERSAL_1M: Giá đảo chiều {drift_pct:+.2f}%"
 
-            print(f"[3M CONFIRM] {symbol} phút {step}/3: px={latest_px:.6g} ({drift_pct:+.2f}%), vol_1m={vol_mult:.2f}x, pass={valid_checks}/{step}")
-        except Exception as exc:
-            print(f"[3M CONFIRM] {symbol} phút {step}/3 lỗi API: {exc}")
+        # 2. Chặn đuổi đỉnh/đáy nếu nến 1m đã giật quá xa > 1.25% trong lúc chờ Hội đồng
+        if (is_long and drift_pct > 1.25) or (not is_long and drift_pct < -1.25):
+            return False, latest_px, f"REJECT_OVEREXTENDED_1M: Giá chạy quá xa ({drift_pct:+.2f}%)"
 
-    if valid_checks >= 2:
-        return True, latest_px, f"CONFIRMED_3M ({valid_checks}/3 phút đạt chuẩn)"
-    return False, latest_px, f"REJECT_WEAK_FOLLOWTHROUGH ({valid_checks}/3 phút đạt chuẩn)"
+        # 3. Xác nhận giữ cấu trúc giá và dòng tiền nối đuôi không tắt lịm
+        price_ok = (latest_px >= ref_px * 0.9985) if is_long else (latest_px <= ref_px * 1.0015)
+        if price_ok and vol_mult >= 0.65:
+            return True, latest_px, f"CONFIRMED_1M (px={drift_pct:+.2f}%, vol={vol_mult:.2f}x)"
+
+        return False, latest_px, f"REJECT_WEAK_1M (px={drift_pct:+.2f}%, vol={vol_mult:.2f}x < 0.65x)"
+    except Exception as exc:
+        return False, ref_px, f"FAIL_CLOSED_1M_API_ERROR: {exc}"
+
+
+def confirm_3m_price_action(symbol: str, decision: str, initial_price: float) -> tuple[bool, float, str]:
+    """Wrapper tương thích ngược: chuyển sang xác nhận 1 nến 1m (45s) kết hợp Gate 2 Hawkes."""
+    return confirm_1m_price_action(symbol=symbol, decision=decision, initial_price=initial_price, wait_sec=45)
 
 
 def wait_for_pending_candles(decisions: list[Decision]) -> None:
-    """Giữ tương thích giao diện cũ; việc chờ xác nhận 3m thực tế đã chạy trực tiếp trước Bridge."""
+    """Giữ tương thích giao diện cũ; việc chờ xác nhận 1m thực tế đã chạy trực tiếp trước Bridge."""
     return
 
 
@@ -963,11 +980,13 @@ def main() -> int:
             ticker = to_crypto_ticker(symbol)
             item = Decision(rank, symbol, ticker, "REVIEW", datetime.now(timezone.utc).isoformat())
 
+            hk_val = getattr(signal, "hawkes_intensity", 0.0)
+            hk_acc = getattr(signal, "hawkes_accel", 0.0)
             print(
-                f"\n[GATE 1] #{rank:02d} {symbol} -> {signal.direction} ({signal.trigger_mode}) | "
-                f"Z={signal.z_score_10s:+.2f} | OI={signal.oi_change_pct:+.4f}% | "
-                f"WhaleNet=${signal.whale_net_usd:,.0f}"
-            )
+                f"[GATE 1] #{...} {signal.coin}/USD -> {signal.direction} ({signal.trigger_mode}) "
+                f"| Z={signal.z_score_10s:+.2f} | OI={signal.oi_change_pct:+.4f}% "
+                f"| WhaleNet=${signal.whale_net_usd:,.0f} | Hk={hk_val:.2f}({hk_acc:+.2f})"
+)
 
             # 1. Kéo giá & dữ liệu nến 1m/5m/15m/1h LIVE trực tiếp từ Hyperliquid
             scan_row = SCAN_ROWS[symbol]
@@ -1041,6 +1060,8 @@ def main() -> int:
                         intended_side = "SHORT" if flipped_decision == "SELL" else "LONG"
                         item.decision = flipped_decision
                         conf = round(max(conf * 0.9, 0.72), 2)
+                        if symbol in SCAN_ROWS and "scores" in SCAN_ROWS[symbol]:
+                            SCAN_ROWS[symbol]["scores"]["direction"] = intended_side
                         REASONS[ticker] = f"{REASONS.get(ticker, '')} | [{veto_reason}]".strip()
                         print(f"{rank:02d} {symbol:12} -> FLIP TO {item.decision} ({veto_reason})")
                         passed = True
@@ -1051,14 +1072,16 @@ def main() -> int:
                         conf = 0.0
                         REASONS[ticker] = f"{REASONS.get(ticker, '')} | [{veto_reason}]".strip()
                     else:
-                        ok_3m, confirmed_px, note_3m = confirm_3m_price_action(symbol, item.decision, mark_px)
-                        if not ok_3m:
-                            print(f"{rank:02d} {symbol:12} -> DOWNGRADE TO HOLD ({note_3m})")
+                        is_flipped = veto_reason.startswith(("FLIP_SHORT", "FLIP_LONG"))
+                        flip_anchor_px = mark_px
+                        ok_1m, confirmed_px, note_1m = confirm_3m_price_action(symbol, item.decision, mark_px)
+                        if not ok_1m:
+                            print(f"{rank:02d} {symbol:12} -> DOWNGRADE TO HOLD ({note_1m})")
                             item.decision = "HOLD"
                             conf = 0.0
-                            REASONS[ticker] = f"{REASONS.get(ticker, '')} | [3M_GATE: {note_3m}]".strip()
+                            REASONS[ticker] = f"{REASONS.get(ticker, '')} | [1M_GATE: {note_1m}]".strip()
                         else:
-                            # Chốt chặn 15s cuối lần nữa sau khi qua confirm_3m_price_action
+                            # Chốt chặn 15s cuối bằng Gate 2 Hawkes sau khi qua nến 1m
                             passed_final, final_veto = gatekeeper.verify_before_execution(
                                 coin_hl,
                                 intended_side,
@@ -1066,26 +1089,38 @@ def main() -> int:
                                 signal_price=signal.price,
                             )
 
-                            # Cho phép lật kèo ở nhịp kiểm tra cuối nếu cá voi úp bô ngay sau khi đóng nến 3m
+                            # Cho phép lật kèo ở nhịp kiểm tra cuối nếu cá voi úp bô ngay sau khi đóng nến 1m
                             if not passed_final and not is_open and final_veto.startswith(("FLIP_SHORT", "FLIP_LONG")):
                                 flipped_decision = "SELL" if final_veto.startswith("FLIP_SHORT") else "BUY"
-                                ok_3m_flip, confirmed_px_flip, note_3m_flip = confirm_3m_price_action(
-                                    symbol, flipped_decision, confirmed_px
-                                )
-                                if ok_3m_flip:
+                                new_side = "SHORT" if flipped_decision == "SELL" else "LONG"
+                                confirm_fn = globals().get("confirm_1m_price_action")
+                                if callable(confirm_fn):
+                                    ok_1m_flip, confirmed_px_flip, note_1m_flip = confirm_fn(
+                                        symbol, flipped_decision, confirmed_px, wait_sec=20
+                                    )
+                                else:
+                                    ok_1m_flip, confirmed_px_flip, note_1m_flip = confirm_3m_price_action(
+                                        symbol, flipped_decision, confirmed_px
+                                    )
+                                if ok_1m_flip:
+                                    flip_anchor_px = confirmed_px
+                                    intended_side = new_side
                                     item.decision = flipped_decision
                                     confirmed_px = confirmed_px_flip
-                                    note_3m = note_3m_flip
+                                    note_1m = note_1m_flip
                                     conf = round(max(conf * 0.9, 0.72), 2)
-                                    
+                                    is_flipped = True
+
                                     if symbol in SCAN_ROWS and "scores" in SCAN_ROWS[symbol]:
                                         SCAN_ROWS[symbol]["scores"]["direction"] = intended_side
                                     REASONS[ticker] = f"{REASONS.get(ticker, '')} | [{final_veto}]".strip()
                                     print(f"{rank:02d} {symbol:12} -> FLIP TO {item.decision} ({final_veto})")
                                     passed_final = True
 
+                            ref_drift_px = flip_anchor_px if is_flipped else signal.price
+                            max_drift = 0.010 if is_flipped else 0.008
                             price_drift_pct = (
-                                abs(confirmed_px - signal.price) / signal.price if signal.price > 0 else 0.0
+                                abs(confirmed_px - ref_drift_px) / ref_drift_px if ref_drift_px > 0 else 0.0
                             )
 
                             if not passed_final:
@@ -1093,12 +1128,12 @@ def main() -> int:
                                 item.decision = "HOLD"
                                 conf = 0.0
                                 REASONS[ticker] = f"{REASONS.get(ticker, '')} | [{final_veto}]".strip()
-                            elif price_drift_pct > 0.008:
-                                print(f"{rank:02d} {symbol:12} -> DOWNGRADE TO HOLD (Giá đã chạy xa {price_drift_pct*100:.2f}% > 0.8%, tránh đuổi)")
+                            elif price_drift_pct > max_drift:
+                                print(f"{rank:02d} {symbol:12} -> DOWNGRADE TO HOLD (Giá đã chạy xa {price_drift_pct*100:.2f}% > {max_drift*100:.1f}%, tránh đuổi)")
                                 item.decision = "HOLD"
                                 conf = 0.0
                             else:
-                                print(f"{rank:02d} {symbol:12} -> CONFIRMED {item.decision} @ {confirmed_px:.6g} ({note_3m} | {final_veto})")
+                                print(f"{rank:02d} {symbol:12} -> CONFIRMED {item.decision} @ {confirmed_px:.6g} ({note_1m} | {final_veto})")
                                 mark_px = confirmed_px
                                 item.entry_price = confirmed_px
                                 item.entry_time = datetime.now(timezone.utc).isoformat()
