@@ -1,20 +1,21 @@
 # Báo cáo paper trading
-Cập nhật: 2026-12-20 13:51 UTC
+Cập nhật: 2026-12-20 13:58 UTC
 
-- Lệnh đã chốt: **32** | đang mở: 1 | HOLD đã chấm: 192
+- Lệnh đã chốt: **33** | đang mở: 0 | HOLD đã chấm: 192
 - Thiết lập: giữ tối đa 48h, SL 2.5%, TP tắt (reversal ưu tiên), chi phí khứ hồi 0.62%
 
 ## Kết quả lệnh BUY/SELL
-- Win rate: **21.9%** (7/32)
-- PnL trung bình/lệnh: +0.048%
-- Tổng PnL (cộng dồn): **+1.53%**
-- Profit factor: 1.03
+- Win rate: **24.2%** (8/33)
+- PnL trung bình/lệnh: +0.190%
+- Tổng PnL (cộng dồn): **+6.27%**
+- Profit factor: 1.10
 - Max drawdown: 28.55%
 - Benchmark (cùng hướng, cùng kỳ, theo BTC): +0.00%  -> bot THẮNG benchmark
 
 ## 10 lệnh gần nhất
 | Coin | Hướng | Vào | Ra | Lý do | PnL % |
 |---|---|---|---|---|---|
+| ZEC/USD | BUY | 666.32 | 702.06 | HL_LOCK_PROFIT_EXIT | +4.74 |
 | VVV/USD | SELL | 29.505 | 30.2426 | SL | -3.12 |
 | HYPE/USD | SELL | 66.012 | 66.3295 | COUNCIL | -1.10 |
 | NEAR/USD | BUY | 2.44595 | 2.3848 | SL | -3.12 |
@@ -24,7 +25,6 @@ Cập nhật: 2026-12-20 13:51 UTC
 | FARTCOIN/USD | SELL | 0.0605 | 0.05771 | HL_LOCK_PROFIT_EXIT | +3.99 |
 | XMR/USD | SELL | 258.31 | 240.985 | HL_LOCK_PROFIT_EXIT | +6.09 |
 | INJ/USD | SELL | 4.7425 | 4.75945 | HL_FLOW_CUT | -0.98 |
-| STRK/USD | BUY | 0.038775 | 0.03883 | HL_FLOW_CUT | -0.48 |
 - Lãi tối đa từng đạt (trung bình): 1.86% (19 lệnh)
 
 ## Quyết định HOLD
