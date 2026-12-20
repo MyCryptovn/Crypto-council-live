@@ -946,9 +946,15 @@ def main() -> int:
 
             trade_date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
 
-            # Bơm dữ liệu dòng tiền 1s + vol24h vào SCAN_INFO để Hội đồng và is_small_alt đọc được
+            # Bơm dữ liệu dòng tiền 1s + vol24h + Hawkes vào SCAN_INFO để Hội đồng và is_small_alt đọc được
+            hk_val = getattr(signal, "hawkes_intensity", 0.0)
+            hk_acc = getattr(signal, "hawkes_accel", 0.0)
             day_vol = radar.latest_day_vol.get(signal.coin, 0.0)
             scan_line = build_flow_scan_line(signal, day_vol_usd=day_vol)
+            scan_line = (
+                f"{scan_line}\n"
+                f"- Cường độ dồn lệnh Hawkes: {hk_val:.2f}x ngưỡng cá voi (gia tốc {hk_acc:+.2f})"
+            )
             flow_ctx = gatekeeper.get_recent_flow_context(signal.coin)
             if flow_ctx:
                 scan_line = f"{scan_line}\n{flow_ctx}"
@@ -972,6 +978,8 @@ def main() -> int:
                     "orderbook_imbalance": signal.obi,
                     "z_score_10s": signal.z_score_10s,
                     "oi_change_pct": signal.oi_change_pct,
+                    "hawkes_intensity": hk_val,
+                    "hawkes_accel": hk_acc,
                 },
                 "features": {"timeframes": {}},
             }
@@ -980,13 +988,11 @@ def main() -> int:
             ticker = to_crypto_ticker(symbol)
             item = Decision(rank, symbol, ticker, "REVIEW", datetime.now(timezone.utc).isoformat())
 
-            hk_val = getattr(signal, "hawkes_intensity", 0.0)
-            hk_acc = getattr(signal, "hawkes_accel", 0.0)
             print(
-                f"[GATE 1] #{...} {signal.coin}/USD -> {signal.direction} ({signal.trigger_mode}) "
+                f"[GATE 1] #{rank:02d} {signal.coin}/USD -> {signal.direction} ({signal.trigger_mode}) "
                 f"| Z={signal.z_score_10s:+.2f} | OI={signal.oi_change_pct:+.4f}% "
                 f"| WhaleNet=${signal.whale_net_usd:,.0f} | Hk={hk_val:.2f}({hk_acc:+.2f})"
-)
+            )
 
             # 1. Kéo giá & dữ liệu nến 1m/5m/15m/1h LIVE trực tiếp từ Hyperliquid
             scan_row = SCAN_ROWS[symbol]
