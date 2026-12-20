@@ -1,19 +1,7 @@
 {
-  "updated_at": "2026-12-20 13:51:32 UTC",
-  "total_closed": 32,
+  "updated_at": "2026-12-20 15:50:25 UTC",
+  "total_closed": 33,
   "closed_trades": [
-    {
-      "id": "45098973774-INJ/USD",
-      "symbol": "INJ/USD",
-      "pair": "INJ",
-      "action": "SELL",
-      "entry": 6.1160499999999995,
-      "exit": 6.2995315,
-      "pnl_pct": -3.648,
-      "reason": "SL",
-      "closed_ts": 1795419000,
-      "closed_at": "2026-11-23 07:30:00"
-    },
     {
       "id": "45098973774-AVAX/USD",
       "symbol": "AVAX/USD",
@@ -361,6 +349,18 @@
       "reason": "SL",
       "closed_ts": 1797769800,
       "closed_at": "2026-12-20 12:30:00"
+    },
+    {
+      "id": "50584971613-ZEC/USD",
+      "symbol": "ZEC/USD",
+      "pair": "ZEC/USD",
+      "action": "BUY",
+      "entry": 666.32,
+      "exit": 702.06,
+      "pnl_pct": 4.744,
+      "reason": "HL_LOCK_PROFIT_EXIT",
+      "closed_ts": 1797775081,
+      "closed_at": "2026-12-20 13:58:01"
     }
   ]
 }

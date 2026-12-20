@@ -3,3 +3,6 @@
 {"event": "OPEN", "symbol": "ZEC/USD", "side": "LONG", "price": 666.32, "size_pct": 0.044000000000000004, "confidence": 0.88, "ts": "2026-12-20T05:59:32.590188+00:00", "mode": "PAPER"}
 {"event": "OPEN", "symbol": "HYPE/USD", "side": "SHORT", "price": 65.752, "size_pct": 0.044000000000000004, "confidence": 0.88, "ts": "2026-12-20T07:37:01.919066+00:00", "mode": "PAPER"}
 {"event": "OPEN", "symbol": "HYPE/USD", "side": "LONG", "price": 66.012, "size_pct": 0.045000000000000005, "confidence": 0.9, "ts": "2026-12-20T07:43:02.113184+00:00", "mode": "PAPER"}
+{"symbol": "NEAR/USD", "side": "LONG", "entry": 2.4138, "exit": 2.3282, "size_pct": 0.043000000000000003, "pnl_pct": -0.03546275582069779, "reason": "HARD_SL", "confidence": 0.0, "regime": "unknown", "opened_at": "2026-12-19T01:34:59.343203+00:00", "closed_at": "2026-12-20T15:30:01.420327+00:00"}
+{"symbol": "VVV/USD", "side": "SHORT", "entry": 29.505, "exit": 32.048, "size_pct": 0.0425, "pnl_pct": -0.08618878156244714, "reason": "HARD_SL", "confidence": 0.0, "regime": "unknown", "opened_at": "2026-12-20T05:35:01.680259+00:00", "closed_at": "2026-12-20T15:30:01.421984+00:00"}
+{"event": "OPEN", "symbol": "VVV/USD", "side": "SHORT", "price": 32.048, "size_pct": 0.041, "confidence": 0.82, "ts": "2026-12-20T15:30:02.429733+00:00", "mode": "PAPER"}
