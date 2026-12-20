@@ -508,6 +508,8 @@ class HyperliquidFlowGatekeeper:
                     return False, "VETO: Tường Ask đang hấp thụ toàn bộ lực mua (Absorption Trap)"
                 if obi_now < -0.75:
                     return False, f"VETO: Sổ lệnh lệch bán cực đoan (OBI = {obi_now:.2f})"
+                if cvd_15s <= 0 and h_buy < 0.35:
+                    return False, f"VETO: Xung lực mua đã nguội sau khi đóng nến (CVD15s=${cvd_15s:+,.0f}, HkBuy={h_buy:.2f})"
                 return True, f"PASS: Dòng tiền 15s ủng hộ Long (CVD15s=${cvd_15s:+,.0f}, Hk={h_buy:.2f}/{h_sell:.2f})"
 
             elif side == "SHORT":
@@ -534,6 +536,8 @@ class HyperliquidFlowGatekeeper:
                     return False, "VETO: Tường Bid đang đỡ giá cứng (Absorption Trap)"
                 if obi_now > 0.75:
                     return False, f"VETO: Sổ lệnh lệch mua cực đoan (OBI = {obi_now:.2f})"
+                if cvd_15s >= 0 and h_sell < 0.35:
+                    return False, f"VETO: Xung lực bán đã nguội sau khi đóng nến (CVD15s=${cvd_15s:+,.0f}, HkSell={h_sell:.2f})"
                 return True, f"PASS: Dòng tiền 15s ủng hộ Short (CVD15s=${cvd_15s:+,.0f}, Hk={h_buy:.2f}/{h_sell:.2f})"
 
             return False, "Hướng lệnh không hợp lệ"
