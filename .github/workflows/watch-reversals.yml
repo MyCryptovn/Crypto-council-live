@@ -26,7 +26,7 @@ jobs:
   watch:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 70
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -111,7 +111,7 @@ jobs:
         env:
           WATCH_MODE: ${{ github.event.inputs.watch_mode || 'close' }}
           WATCH_LEDGER: paper-ledger-hl/ledger.json
-          WATCH_LOOP_MINUTES: "60"
+          WATCH_LOOP_MINUTES: "35"
           WATCH_INTERVAL_SECONDS: "60"
         run: python -m scripts.watch_reversals
 
