@@ -1,19 +1,7 @@
 {
-  "updated_at": "2026-12-20 10:16:57 UTC",
-  "total_closed": 31,
+  "updated_at": "2026-12-20 13:51:32 UTC",
+  "total_closed": 32,
   "closed_trades": [
-    {
-      "id": "45098973774-GRAM/USD",
-      "symbol": "GRAM/USD",
-      "pair": "GRAM",
-      "action": "SELL",
-      "entry": 0.9662299999999999,
-      "exit": 0.9952169,
-      "pnl_pct": -3.672,
-      "reason": "SL",
-      "closed_ts": 1795416300,
-      "closed_at": "2026-11-23 06:45:00"
-    },
     {
       "id": "45098973774-INJ/USD",
       "symbol": "INJ/USD",
@@ -361,6 +349,18 @@
       "reason": "COUNCIL",
       "closed_ts": 1797754867,
       "closed_at": "2026-12-20 08:21:07"
+    },
+    {
+      "id": "50584971613-VVV/USD",
+      "symbol": "VVV/USD",
+      "pair": "VVV/USD",
+      "action": "SELL",
+      "entry": 29.505,
+      "exit": 30.242624999999997,
+      "pnl_pct": -3.12,
+      "reason": "SL",
+      "closed_ts": 1797769800,
+      "closed_at": "2026-12-20 12:30:00"
     }
   ]
 }
