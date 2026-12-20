@@ -1200,7 +1200,7 @@ def main() -> int:
                     else:
                         is_flipped = veto_reason.startswith(("FLIP_SHORT", "FLIP_LONG"))
                         flip_anchor_px = mark_px
-                        ok_1m, confirmed_px, note_1m = confirm_3m_price_action(symbol, item.decision, mark_px)
+                        ok_1m, confirmed_px, note_1m = confirm_3m_price_action(symbol, item.decision, mark_px, gatekeeper=gatekeeper)
                         if not ok_1m:
                             print(f"{rank:02d} {symbol:12} -> DOWNGRADE TO HOLD ({note_1m})")
                             item.decision = "HOLD"
@@ -1222,11 +1222,11 @@ def main() -> int:
                                 confirm_fn = globals().get("confirm_1m_price_action")
                                 if callable(confirm_fn):
                                     ok_1m_flip, confirmed_px_flip, note_1m_flip = confirm_fn(
-                                        symbol, flipped_decision, confirmed_px, wait_sec=20
+                                        symbol, flipped_decision, confirmed_px, gatekeeper=gatekeeper, wait_sec=20
                                     )
                                 else:
                                     ok_1m_flip, confirmed_px_flip, note_1m_flip = confirm_3m_price_action(
-                                        symbol, flipped_decision, confirmed_px
+                                        symbol, flipped_decision, confirmed_px, gatekeeper=gatekeeper
                                     )
                                 if ok_1m_flip:
                                     flip_anchor_px = confirmed_px
