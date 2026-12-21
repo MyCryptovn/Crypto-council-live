@@ -76,10 +76,14 @@ class HLWatchConfig:
     mild_loss_floor_pct: float = -2.4          # vùng âm cần giám sát dòng tiền trước khi chạm HARD_SL
     mild_loss_cut_align: float = -0.55         # sổ lệnh + dòng tiền cùng đè ngược rõ
     mild_loss_burst_align: float = -0.35       # có cá voi đánh ngược hoặc Hawkes bùng lên
-    min_age_before_flow_cut_sec: float = 300.0  # 5 phút đầu mở lệnh: tránh cắt non nhiễu mở nến
+    min_age_before_flow_cut_sec: float = 180.0  # 3 phút đầu mở lệnh: tránh cắt non nhiễu mở nến
     flow_cut_confirm_rounds: int = 4           # mặc định 4 vòng (~2 phút với chu kỳ 30s)
     fast_cut_confirm_rounds: int = 2           # chỉ cần 2 vòng (~1 phút) nếu gãy 15m + Hawkes mạnh + tụt OI
+    slow_bleed_pnl_pct: float = -1.35          # âm quá -1.35% mà chưa từng có lãi -> cắt chống cưa chân bàn
+    stale_loser_age_sec: float = 2700.0        # mở quá 45 phút mà vẫn âm >= -1.0% và chưa từng có lãi -> cắt giải phóng vốn
+    stale_loser_pnl_pct: float = -1.00
 
+    
     @classmethod
     def from_env(cls) -> "HLWatchConfig":
         cfg = cls()
@@ -467,10 +471,13 @@ def evaluate_hl_exit(
     pos_ref: dict[str, Any] | None = None,
 ) -> tuple[bool, str]:
     pnl_pct = _to_float(state.get("pnl_pct"))
+    peak_pnl = _to_float(state.get("peak_pnl_pct"))
     giveback_pct = max(0.0, _to_float(state.get("giveback_pct")))
     htf_same = bool(state.get("htf_same_direction", True))
+    htf_live_broken = bool(state.get("htf_live_broken", False))
     mid_tf_broken = bool(state.get("mid_tf_broken", False))
     minor_flip = bool(state.get("minor_candle_flip", False))
+
 
     opposed_large_notional = (
         flow.large_sell_notional if flow.side == "LONG" else flow.large_buy_notional
@@ -518,6 +525,35 @@ def evaluate_hl_exit(
             return (
                 False,
                 f"NEW_TRADE_WARMUP({remain_min}m_left) pnl={pnl_pct:+.2f}% align={flow.aligned_with_side:+.2f}",
+            )
+
+        never_profited = peak_pnl <= 0.15
+
+        # 3a. Chống cưa chân bàn: chưa từng có lãi (peak <= 0.15%), âm quá -1.35% và gãy 15m+1m hoặc gãy live 1h EMA21
+        if (
+            pnl_pct <= config.slow_bleed_pnl_pct
+            and never_profited
+            and (htf_live_broken or (mid_tf_broken and minor_flip))
+        ):
+            return (
+                True,
+                f"HL_SLOW_BLEED_CUT pnl={pnl_pct:+.2f}% peak={peak_pnl:+.2f}% "
+                f"align={flow.aligned_with_side:+.2f} hk={flow.hawkes_counter:.2f}",
+            )
+
+        # 3b. Cắt lệnh lì quá giờ: giữ > 45 phút mà chưa từng có lãi và vẫn âm >= -1.0% khi 15m gãy hoặc dòng tiền yếu
+        if (
+            t0 > 0
+            and age_sec >= config.stale_loser_age_sec
+            and never_profited
+            and pnl_pct <= config.stale_loser_pnl_pct
+            and (mid_tf_broken or flow.aligned_with_side <= 0.05)
+        ):
+            mins_open = int(age_sec // 60)
+            return (
+                True,
+                f"HL_STALE_LOSER_CUT age={mins_open}m pnl={pnl_pct:+.2f}% peak={peak_pnl:+.2f}% "
+                f"align={flow.aligned_with_side:+.2f}",
             )
 
         oi_bleeding = flow.oi_delta_pct <= -0.15
@@ -861,6 +897,14 @@ def run_watch_cycle(
 
         if m1_dir in ("UP", "DOWN"):
             state["minor_candle_flip"] = (side == "LONG" and m1_dir == "DOWN") or (side == "SHORT" and m1_dir == "UP")
+
+        e21_1h = _to_float(tf.get("1h", {}).get("ema21"))
+        htf_live_broken = False
+        if e21_1h > 0 and px > 0:
+            htf_live_broken = (side == "LONG" and px < e21_1h) or (side == "SHORT" and px > e21_1h)
+        state["htf_live_broken"] = htf_live_broken
+        if htf_live_broken:
+            state["htf_same_direction"] = False
 
         # 1. Kiểm tra trước bằng luật chuẩn của reflex_engine (HARD_SL / TP / MAX_HOLD)
         reflex_reason = None
