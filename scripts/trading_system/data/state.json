@@ -1,37 +1,17 @@
 {
-  "equity": 9787.625193793956,
+  "equity": 9762.431665575712,
   "peak_equity": 10000.0,
-  "drawdown": 0.0212374806206044,
-  "daily_pnl": -0.02137873733275498,
+  "drawdown": 0.023756833442428796,
+  "daily_pnl": -0.02395275582236958,
   "open_positions": [
-    {
-      "symbol": "ZEC/USD",
-      "side": "LONG",
-      "entry": 666.32,
-      "size_pct": 0.044000000000000004,
-      "stop": 649.662,
-      "highest_pnl": 0.011458158242285878,
-      "opened_at": "2026-12-20T05:59:32.589329+00:00",
-      "thesis": "REFLEX"
-    },
     {
       "symbol": "BTC/USD",
       "side": "SHORT",
       "entry": 45570.0,
       "size_pct": 0.046000000000000006,
       "stop": 46709.25,
-      "highest_pnl": 0.0,
+      "highest_pnl": 0.009984639016897081,
       "opened_at": "2026-12-21T02:56:26.781238+00:00",
-      "thesis": "REFLEX"
-    },
-    {
-      "symbol": "HYPE/USD",
-      "side": "LONG",
-      "entry": 67.291,
-      "size_pct": 0.046000000000000006,
-      "stop": 65.60872499999999,
-      "highest_pnl": 0.0,
-      "opened_at": "2026-12-21T05:49:01.448355+00:00",
       "thesis": "REFLEX"
     },
     {
@@ -40,8 +20,18 @@
       "entry": 30.632,
       "size_pct": 0.044000000000000004,
       "stop": 31.3978,
-      "highest_pnl": 0.0,
+      "highest_pnl": 0.05089448942282584,
       "opened_at": "2026-12-21T07:13:01.398258+00:00",
+      "thesis": "REFLEX"
+    },
+    {
+      "symbol": "HYPE/USD",
+      "side": "SHORT",
+      "entry": 65.987,
+      "size_pct": 0.044000000000000004,
+      "stop": 67.636675,
+      "highest_pnl": 0.0,
+      "opened_at": "2026-12-21T16:26:01.435123+00:00",
       "thesis": "REFLEX"
     }
   ],
