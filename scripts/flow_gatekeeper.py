@@ -471,6 +471,25 @@ class HyperliquidFlowGatekeeper:
             flip_limit = max(whale_thr * 2.0, base_net * 0.45)
             abs_vol_limit = max(120_000.0, whale_thr * 6.5)
 
+            # --- VI CẤU TRÚC: KYLE'S LAMBDA + DỊCH CHUYỂN SỔ LỆNH (OFI) + TỶ SỐ ĐUÔI ---
+            obi_start = recent_15s[0].obi if recent_15s else obi_now
+            obi_shift = obi_now - obi_start  # Đo tốc độ rút/bơm tường L2 trong 15s cuối
+
+            # Kyle's Lambda: độ dịch chuyển giá (%) trên mỗi đơn vị dòng tiền cá voi
+            flow_norm = abs(cvd_15s) / max(whale_thr, 1.0)
+            kyle_lambda = abs(px_move_15s) / max(flow_norm, 0.05)
+
+            # Hạt nhân lũy thừa song song đo độ bền dòng tiền ở đuôi 15s
+            pow_buy = pow_sell = 0.0
+            if recent_15s:
+                t_end = float(recent_15s[-1].ts_sec)
+                for b in recent_15s:
+                    dt = max(0.0, t_end - float(b.ts_sec))
+                    w_pow = (1.0 + dt / 2.0) ** (-1.35)
+                    pow_buy += ((b.buy_vol_usd + 0.5 * b.whale_buy_usd) / max(whale_thr, 1.0)) * w_pow
+                    pow_sell += ((b.sell_vol_usd + 0.5 * b.whale_sell_usd) / max(whale_thr, 1.0)) * w_pow
+            tail_ratio = (pow_buy / max(h_buy, 1e-4)) if side == "LONG" else (pow_sell / max(h_sell, 1e-4))
+
             counter_wallets = set()
             whale_bar_hits = 0
             for b in recent_15s:
@@ -509,10 +528,17 @@ class HyperliquidFlowGatekeeper:
                 if obi_now < -0.75:
                     return False, f"VETO: Sổ lệnh lệch bán cực đoan (OBI = {obi_now:.2f})"
                 
+                if obi_shift <= -0.50 and obi_now < -0.20:
+                    return False, f"VETO: Bot rút tường đỡ L2 đột ngột (OBI {obi_start:+.2f} -> {obi_now:+.2f})"
+                if cvd_15s > veto_limit and kyle_lambda < 0.015:
+                    return False, f"VETO: Tường băng hấp thụ lực mua (CVD15s=+${cvd_15s:,.0f}, Kyle={kyle_lambda:.3f})"
+                if px_move_15s > 0.20 and vol_15s < (whale_thr * 1.2) and kyle_lambda > 0.45:
+                    return False, f"VETO: Quét giá thanh khoản mỏng (Kyle={kyle_lambda:.2f}, Vol15s=${vol_15s:,.0f})"
+
                 retrace_ratio = abs(cvd_15s) / max(abs(signal_whale_net), 1.0)
                 if cvd_15s <= 0 and h_buy < 0.35 and (retrace_ratio > 0.025 or h_sell >= 0.5):
                     return False, f"VETO: Xung lực mua đã nguội sau khi đóng nến (CVD15s=${cvd_15s:+,.0f}, HkBuy={h_buy:.2f})"
-                return True, f"PASS: Dòng tiền 15s ủng hộ Long (CVD15s=${cvd_15s:+,.0f}, Hk={h_buy:.2f}/{h_sell:.2f})"
+                return True, f"PASS: Dòng tiền 15s ủng hộ Long (CVD15s=${cvd_15s:+,.0f}, Hk={h_buy:.2f}/{h_sell:.2f}, Kyle={kyle_lambda:.2f}, dOBI={obi_shift:+.2f}, R={tail_ratio:.2f})"
 
             elif side == "SHORT":
                 # Chỉ FLIP_LONG khi >= 2 ví gom mạnh VÀ cường độ mua Hawkes đang tăng tốc thật sự
@@ -539,10 +565,17 @@ class HyperliquidFlowGatekeeper:
                 if obi_now > 0.75:
                     return False, f"VETO: Sổ lệnh lệch mua cực đoan (OBI = {obi_now:.2f})"
                 
+                if obi_shift >= 0.50 and obi_now > 0.20:
+                    return False, f"VETO: Bot rút tường bán & kê đỡ đáy (OBI {obi_start:+.2f} -> {obi_now:+.2f})"
+                if cvd_15s < -veto_limit and kyle_lambda < 0.015:
+                    return False, f"VETO: Tường băng đỡ cứng lực bán (CVD15s=${cvd_15s:,.0f}, Kyle={kyle_lambda:.3f})"
+                if px_move_15s < -0.20 and vol_15s < (whale_thr * 1.2) and kyle_lambda > 0.45:
+                    return False, f"VETO: Đạp giá thanh khoản mỏng (Kyle={kyle_lambda:.2f}, Vol15s=${vol_15s:,.0f})"
+
                 retrace_ratio = abs(cvd_15s) / max(abs(signal_whale_net), 1.0)
                 if cvd_15s >= 0 and h_sell < 0.35 and (retrace_ratio > 0.025 or h_buy >= 0.5):
                     return False, f"VETO: Xung lực bán đã nguội sau khi đóng nến (CVD15s=${cvd_15s:+,.0f}, HkSell={h_sell:.2f})"
-                return True, f"PASS: Dòng tiền 15s ủng hộ Short (CVD15s=${cvd_15s:+,.0f}, Hk={h_buy:.2f}/{h_sell:.2f})"
+                return True, f"PASS: Dòng tiền 15s ủng hộ Short (CVD15s=${cvd_15s:+,.0f}, Hk={h_buy:.2f}/{h_sell:.2f}, Kyle={kyle_lambda:.2f}, dOBI={obi_shift:+.2f}, R={tail_ratio:.2f})"
 
             return False, "Hướng lệnh không hợp lệ"
 
