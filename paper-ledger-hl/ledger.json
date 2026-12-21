@@ -5298,9 +5298,9 @@
    "cfg": "hl-v12",
    "src": "hyperliquid",
    "council_checked_at": 1797824075,
-   "pnl_pct": -0.605,
-   "peak_pnl_pct": 0.0,
-   "_last_oi_usd": 2087210712.37,
+   "pnl_pct": 0.488,
+   "peak_pnl_pct": 0.718,
+   "_last_oi_usd": 2036735601.35,
    "_flow_cut_strikes": 0
   },
   {
@@ -5430,9 +5430,9 @@
    "scan": "[1S-WHALE-FLOW WHALE_CLUSTER_30S] dir=SHORT vol24h=$23,240,110 mtf_score=0.86 z10s=-18.36 cvd10s=$-124,758 cvd30s=$-124,230 oi_chg=+0.2663% whales=1(net=$-122,506) smart_wallets=0 obi=-0.17\n- C\u01b0\u1eddng \u0111\u1ed9 d\u1ed3n l\u1ec7nh Hawkes: 33.61x ng\u01b0\u1ee1ng c\u00e1 voi (gia t\u1ed1c +33.60)\nL\u1ecaCH S\u1eec T\u00cdCH L\u0168Y D\u00d2NG TI\u1ec0N 30S TR\u01af\u1edaC \u0110\u00d3 (VVV):\n- [07:08:28 UTC] Z10s=-0.42 | Hk=0.14(-0.10) | CVD30s=$+185 | Whale30s=$+0 | OBI=-0.38 | \u0394Px30s=-0.02% -> Thi\u1ebfu c\u1ee5m c\u00e1 voi (Whale30s=$+0, ng\u01b0\u1ee1ng=$5,400)\n- [07:08:58 UTC] Z10s=-0.22 | Hk=0.02(-0.01) | CVD30s=$+65 | Whale30s=$+0 | OBI=-0.05 | \u0394Px30s=-0.19% -> Thi\u1ebfu c\u1ee5m c\u00e1 voi (Whale30s=$+0, ng\u01b0\u1ee1ng=$5,400)\n- [07:09:28 UTC] Z10s=-0.10 | Hk=0.02(+0.02) | CVD30s=$+144 | Whale30s=$+0 | OBI=-0.14 | \u0394Px30s=+0.00% -> Thi\u1ebfu c\u1ee5m c\u00e1 voi (Whale30s=$+0, ng\u01b0\u1ee1ng=$5,400)\n- [07:09:58 UTC] Z10s=-1.06 | Hk=0.08(-0.06) | CVD30s=$-1,439 | Whale30s=$+0 | OBI=+0.08 | \u0394Px30s=+0.07% -> Thi\u1ebfu c\u1ee5m c\u00e1 voi (Whale30s=$+0, ng\u01b0\u1ee1ng=$5,400)\n- [07:10:29 UTC] Z10s=-0.06 | Hk=0.19(-0.12) | CVD30s=$+1,835 | Whale30s=$+0 | OBI=-0.07 | \u0394Px30s=+0.02% -> Thi\u1ebfu c\u1ee5m c\u00e1 voi (Whale30s=$+0, ng\u01b0\u1ee1ng=$5,400)\n- [07:10:59 UTC] Z10s=-0.12 | Hk=0.17(-0.12) | CVD30s=$+1,747 | Whale30s=$+0 | OBI=-0.10 | \u0394Px30s=+0.02% -> Thi\u1ebfu c\u1ee5m c\u00e1 voi (Whale30s=$+0, ng\u01b0\u1ee1ng=$5,400)\n- [07:11:29 UTC] Z10s=-0.03 | Hk=0.01(-0.00) | CVD30s=$+1,428 | Whale30s=$+0 | OBI=+0.01 | \u0394Px30s=+0.06% -> Thi\u1ebfu c\u1ee5m c\u00e1 voi (Whale30s=$+0, ng\u01b0\u1ee1ng=$5,400)\n- [07:11:59 UTC] Z10s=+0.57 | Hk=0.12(+0.06) | CVD30s=$+560 | Whale30s=$+0 | OBI=-0.16 | \u0394Px30s=-0.01% -> Thi\u1ebfu c\u1ee5m c\u00e1 voi (Whale30s=$+0, ng\u01b0\u1ee1ng=$5,400)",
    "cfg": "hl-v12",
    "src": "hyperliquid",
-   "pnl_pct": -0.201,
-   "peak_pnl_pct": 0.0,
-   "_last_oi_usd": 62112815.93
+   "pnl_pct": 0.495,
+   "peak_pnl_pct": 1.52,
+   "_last_oi_usd": 61683000.5
   },
   {
    "id": "50789251753-ONDO/USD",
