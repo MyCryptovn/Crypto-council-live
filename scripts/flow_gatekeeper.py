@@ -528,8 +528,13 @@ class HyperliquidFlowGatekeeper:
                 if obi_now < -0.75:
                     return False, f"VETO: Sổ lệnh lệch bán cực đoan (OBI = {obi_now:.2f})"
                 
-                if obi_shift <= -0.50 and obi_now < -0.20:
+                if obi_shift <= -0.45 or (obi_shift <= -0.30 and obi_now < -0.15):
                     return False, f"VETO: Bot rút tường đỡ L2 đột ngột (OBI {obi_start:+.2f} -> {obi_now:+.2f})"
+                if tail_ratio < 0.45 and cvd_15s < 0:
+                    return False, f"VETO: Nến phân phối đỉnh, lực mua tắt ở đuôi (R={tail_ratio:.2f}, CVD15s=${cvd_15s:+,.0f})"
+                if h_buy < 0.12 and abs(cvd_15s) < (whale_thr * 0.05):
+                    return False, f"VETO: Thanh khoản đóng băng cuối nến, hết lực đẩy (CVD15s=${cvd_15s:+,.0f}, HkBuy={h_buy:.2f})"
+
                 if cvd_15s > veto_limit and kyle_lambda < 0.015:
                     return False, f"VETO: Tường băng hấp thụ lực mua (CVD15s=+${cvd_15s:,.0f}, Kyle={kyle_lambda:.3f})"
                 if px_move_15s > 0.20 and vol_15s < (whale_thr * 1.2) and kyle_lambda > 0.45:
@@ -565,8 +570,13 @@ class HyperliquidFlowGatekeeper:
                 if obi_now > 0.75:
                     return False, f"VETO: Sổ lệnh lệch mua cực đoan (OBI = {obi_now:.2f})"
                 
-                if obi_shift >= 0.50 and obi_now > 0.20:
+                if obi_shift >= 0.45 or (obi_shift >= 0.30 and obi_now > 0.15):
                     return False, f"VETO: Bot rút tường bán & kê đỡ đáy (OBI {obi_start:+.2f} -> {obi_now:+.2f})"
+                if tail_ratio < 0.45 and cvd_15s > 0:
+                    return False, f"VETO: Nến rút chân đáy, lực bán tắt ở đuôi (R={tail_ratio:.2f}, CVD15s=+${cvd_15s:,.0f})"
+                if h_sell < 0.12 and abs(cvd_15s) < (whale_thr * 0.05):
+                    return False, f"VETO: Thanh khoản đóng băng cuối nến, hết lực xả (CVD15s=${cvd_15s:+,.0f}, HkSell={h_sell:.2f})"
+
                 if cvd_15s < -veto_limit and kyle_lambda < 0.015:
                     return False, f"VETO: Tường băng đỡ cứng lực bán (CVD15s=${cvd_15s:,.0f}, Kyle={kyle_lambda:.3f})"
                 if px_move_15s < -0.20 and vol_15s < (whale_thr * 1.2) and kyle_lambda > 0.45:
