@@ -1,5 +1,5 @@
 # Báo cáo paper trading
-Cập nhật: 2026-12-21 07:49 UTC
+Cập nhật: 2026-12-21 08:24 UTC
 
 - Lệnh đã chốt: **34** | đang mở: 3 | HOLD đã chấm: 211
 - Thiết lập: giữ tối đa 48h, SL 2.5%, TP tắt (reversal ưu tiên), chi phí khứ hồi 0.62%
