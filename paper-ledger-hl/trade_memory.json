@@ -1,19 +1,7 @@
 {
-  "updated_at": "2026-12-21 07:49:01 UTC",
-  "total_closed": 34,
+  "updated_at": "2026-12-21 12:15:40 UTC",
+  "total_closed": 35,
   "closed_trades": [
-    {
-      "id": "45642707391-BTC/USD",
-      "symbol": "BTC/USD",
-      "pair": "BTC",
-      "action": "SELL",
-      "entry": 57929.5,
-      "exit": 59667.385,
-      "pnl_pct": -3.622,
-      "reason": "SL",
-      "closed_ts": 1795626900,
-      "closed_at": "2026-11-25 17:15:00"
-    },
     {
       "id": "45642707391-NEAR/USD",
       "symbol": "NEAR/USD",
@@ -361,6 +349,18 @@
       "reason": "HL_LOCK_PROFIT_EXIT",
       "closed_ts": 1797791851,
       "closed_at": "2026-12-20 18:37:31"
+    },
+    {
+      "id": "50715749973-HYPE/USD",
+      "symbol": "HYPE/USD",
+      "pair": "HYPE/USD",
+      "action": "BUY",
+      "entry": 67.747,
+      "exit": 66.053325,
+      "pnl_pct": -3.12,
+      "reason": "SL",
+      "closed_ts": 1797840900,
+      "closed_at": "2026-12-21 08:15:00"
     }
   ]
 }
