@@ -1,3 +1,5 @@
 {"symbol": "LIT/USD", "side": "LONG", "entry": 2.133, "exit": 2.4425, "size_pct": 0.042, "pnl_pct": 0.14510079699953113, "reason": "TRAILING_STOP", "confidence": 0.0, "regime": "unknown", "opened_at": "2026-12-13T14:31:12.379498+00:00", "closed_at": "2026-12-21T02:56:25.942583+00:00"}
 {"event": "OPEN", "symbol": "BTC/USD", "side": "SHORT", "price": 45570.0, "size_pct": 0.046000000000000006, "confidence": 0.92, "ts": "2026-12-21T02:56:26.782307+00:00", "mode": "PAPER"}
 {"event": "OPEN", "symbol": "HYPE/USD", "side": "LONG", "price": 67.747, "size_pct": 0.046000000000000006, "confidence": 0.92, "ts": "2026-12-21T03:10:26.574342+00:00", "mode": "PAPER"}
+{"symbol": "VVV/USD", "side": "SHORT", "entry": 32.048, "exit": 30.85, "size_pct": 0.041, "pnl_pct": 0.03738142785821269, "reason": "TRAILING_STOP", "confidence": 0.0, "regime": "unknown", "opened_at": "2026-12-20T15:30:02.429022+00:00", "closed_at": "2026-12-21T05:49:00.801322+00:00"}
+{"event": "OPEN", "symbol": "HYPE/USD", "side": "LONG", "price": 67.291, "size_pct": 0.046000000000000006, "confidence": 0.92, "ts": "2026-12-21T05:49:01.449655+00:00", "mode": "PAPER"}
