@@ -5340,9 +5340,9 @@
    "cfg": "hl-v12",
    "src": "hyperliquid",
    "council_checked_at": 1797927763,
-   "pnl_pct": 0.994,
+   "pnl_pct": -0.633,
    "peak_pnl_pct": 1.707,
-   "_last_oi_usd": 2102608851.64,
+   "_last_oi_usd": 2159734171.89,
    "_flow_cut_strikes": 0
   },
   {
