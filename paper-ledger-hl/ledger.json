@@ -4693,11 +4693,14 @@
    "t0": 1797747055,
    "entry": 0.129545,
    "btc0": 46543.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.0,
    "scan": "[1S-WHALE-FLOW WHALE_CLUSTER_30S] dir=LONG vol24h=$32,375,393 mtf_score=0.78 z10s=+3.71 cvd10s=$30,245 cvd30s=$54,085 oi_chg=+0.0725% whales=5(net=$36,883) smart_wallets=0 obi=-0.74\n- C\u01b0\u1eddng \u0111\u1ed9 d\u1ed3n l\u1ec7nh Hawkes: 8.79x ng\u01b0\u1ee1ng c\u00e1 voi (gia t\u1ed1c +2.64)\nL\u1ecaCH S\u1eec T\u00cdCH L\u0168Y D\u00d2NG TI\u1ec0N 30S TR\u01af\u1edaC \u0110\u00d3 (ENA):\n- [05:35:02 UTC] Z10s=+0.02 | Hk=0.05(-0.04) | CVD30s=$+1,059 | Whale30s=$+0 | OBI=-0.59 | \u0394Px30s=+0.06% -> Thi\u1ebfu c\u1ee5m c\u00e1 voi (Whale30s=$+0, ng\u01b0\u1ee1ng=$5,784)\n- [05:35:32 UTC] Z10s=-0.21 | Hk=0.14(-0.10) | CVD30s=$-807 | Whale30s=$+0 | OBI=-0.77 | \u0394Px30s=+0.02% -> Thi\u1ebfu c\u1ee5m c\u00e1 voi (Whale30s=$+0, ng\u01b0\u1ee1ng=$5,784)\n- [05:36:02 UTC] Z10s=+0.05 | Hk=0.05(-0.04) | CVD30s=$-2,065 | Whale30s=$+0 | OBI=-0.35 | \u0394Px30s=-0.12% -> Thi\u1ebfu c\u1ee5m c\u00e1 voi (Whale30s=$+0, ng\u01b0\u1ee1ng=$5,784)\n- [05:36:32 UTC] Z10s=+0.01 | Hk=0.05(+0.03) | CVD30s=$-2,256 | Whale30s=$+0 | OBI=-0.74 | \u0394Px30s=-0.05% -> Thi\u1ebfu c\u1ee5m c\u00e1 voi (Whale30s=$+0, ng\u01b0\u1ee1ng=$5,784)\n- [05:37:02 UTC] Z10s=+1.42 | Hk=3.14(+3.14) | CVD30s=$+10,581 | Whale30s=$+10,000 | OBI=-0.69 | \u0394Px30s=+0.00% -> Xung l\u1ef1c ch\u01b0a \u0111\u1ed9t bi\u1ebfn (Z10s=+1.42 < 2.80)\n- [05:37:32 UTC] Z10s=-0.01 | Hk=0.97(-0.71) | CVD30s=$+10,351 | Whale30s=$+10,000 | OBI=-0.56 | \u0394Px30s=+0.05% -> Xung l\u1ef1c ch\u01b0a \u0111\u1ed9t bi\u1ebfn (Z10s=-0.01 < 2.80)\n- [05:38:02 UTC] Z10s=-0.01 | Hk=0.91(-0.66) | CVD30s=$+10,399 | Whale30s=$+10,000 | OBI=-0.69 | \u0394Px30s=+0.02% -> Xung l\u1ef1c ch\u01b0a \u0111\u1ed9t bi\u1ebfn (Z10s=-0.01 < 2.80)\n- [05:38:32 UTC] Z10s=+1.65 | Hk=3.07(+3.06) | CVD30s=$+23,079 | Whale30s=$+16,246 | OBI=-0.65 | \u0394Px30s=+0.17% -> Xung l\u1ef1c ch\u01b0a \u0111\u1ed9t bi\u1ebfn (Z10s=+1.65 < 2.80)",
    "cfg": "hl-v12",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 0.11819,
+   "t1": 1797919855.0,
+   "move_pct": -8.765
   },
   {
    "id": "50584971613-VVV/USD",
@@ -4721,7 +4724,8 @@
    "exit": 30.242624999999997,
    "t1": 1797769800,
    "reason": "SL",
-   "mfe_pct": 0.719
+   "mfe_pct": 0.719,
+   "trail_pnl_pct": -2.88
   },
   {
    "id": "50584971613-ENA/USD",
@@ -4732,11 +4736,14 @@
    "t0": 1797747056,
    "entry": 0.129545,
    "btc0": 46543.5,
-   "status": "open",
+   "status": "closed",
    "spread": 0.0,
    "scan": "[1S-WHALE-FLOW WHALE_CLUSTER_30S] dir=LONG vol24h=$32,375,393 mtf_score=0.78 z10s=+3.71 cvd10s=$30,245 cvd30s=$54,085 oi_chg=+0.0725% whales=5(net=$36,883) smart_wallets=0 obi=-0.74\n- C\u01b0\u1eddng \u0111\u1ed9 d\u1ed3n l\u1ec7nh Hawkes: 8.79x ng\u01b0\u1ee1ng c\u00e1 voi (gia t\u1ed1c +2.64)\nL\u1ecaCH S\u1eec T\u00cdCH L\u0168Y D\u00d2NG TI\u1ec0N 30S TR\u01af\u1edaC \u0110\u00d3 (ENA):\n- [05:35:02 UTC] Z10s=+0.02 | Hk=0.05(-0.04) | CVD30s=$+1,059 | Whale30s=$+0 | OBI=-0.59 | \u0394Px30s=+0.06% -> Thi\u1ebfu c\u1ee5m c\u00e1 voi (Whale30s=$+0, ng\u01b0\u1ee1ng=$5,784)\n- [05:35:32 UTC] Z10s=-0.21 | Hk=0.14(-0.10) | CVD30s=$-807 | Whale30s=$+0 | OBI=-0.77 | \u0394Px30s=+0.02% -> Thi\u1ebfu c\u1ee5m c\u00e1 voi (Whale30s=$+0, ng\u01b0\u1ee1ng=$5,784)\n- [05:36:02 UTC] Z10s=+0.05 | Hk=0.05(-0.04) | CVD30s=$-2,065 | Whale30s=$+0 | OBI=-0.35 | \u0394Px30s=-0.12% -> Thi\u1ebfu c\u1ee5m c\u00e1 voi (Whale30s=$+0, ng\u01b0\u1ee1ng=$5,784)\n- [05:36:32 UTC] Z10s=+0.01 | Hk=0.05(+0.03) | CVD30s=$-2,256 | Whale30s=$+0 | OBI=-0.74 | \u0394Px30s=-0.05% -> Thi\u1ebfu c\u1ee5m c\u00e1 voi (Whale30s=$+0, ng\u01b0\u1ee1ng=$5,784)\n- [05:37:02 UTC] Z10s=+1.42 | Hk=3.14(+3.14) | CVD30s=$+10,581 | Whale30s=$+10,000 | OBI=-0.69 | \u0394Px30s=+0.00% -> Xung l\u1ef1c ch\u01b0a \u0111\u1ed9t bi\u1ebfn (Z10s=+1.42 < 2.80)\n- [05:37:32 UTC] Z10s=-0.01 | Hk=0.97(-0.71) | CVD30s=$+10,351 | Whale30s=$+10,000 | OBI=-0.56 | \u0394Px30s=+0.05% -> Xung l\u1ef1c ch\u01b0a \u0111\u1ed9t bi\u1ebfn (Z10s=-0.01 < 2.80)\n- [05:38:02 UTC] Z10s=-0.01 | Hk=0.91(-0.66) | CVD30s=$+10,399 | Whale30s=$+10,000 | OBI=-0.69 | \u0394Px30s=+0.02% -> Xung l\u1ef1c ch\u01b0a \u0111\u1ed9t bi\u1ebfn (Z10s=-0.01 < 2.80)\n- [05:38:32 UTC] Z10s=+1.65 | Hk=3.07(+3.06) | CVD30s=$+23,079 | Whale30s=$+16,246 | OBI=-0.65 | \u0394Px30s=+0.17% -> Xung l\u1ef1c ch\u01b0a \u0111\u1ed9t bi\u1ebfn (Z10s=+1.65 < 2.80)",
    "cfg": "hl-v12",
-   "src": "hyperliquid"
+   "src": "hyperliquid",
+   "exit": 0.11819,
+   "t1": 1797919856.0,
+   "move_pct": -8.765
   },
   {
    "id": "50584971613-ZEC/USD",
@@ -4760,7 +4767,8 @@
    "exit": 702.06,
    "t1": 1797775081.705947,
    "reason": "HL_LOCK_PROFIT_EXIT",
-   "close_reason": "HL_LOCK_PROFIT_EXIT pnl=+4.74% give=0.86% align=-0.32 hk=0.55 big=0"
+   "close_reason": "HL_LOCK_PROFIT_EXIT pnl=+4.74% give=0.86% align=-0.32 hk=0.55 big=0",
+   "trail_pnl_pct": 2.608
   },
   {
    "id": "50596333179-HYPE/USD",
@@ -5331,9 +5339,9 @@
    "cfg": "hl-v12",
    "src": "hyperliquid",
    "council_checked_at": 1797898414,
-   "pnl_pct": -0.789,
+   "pnl_pct": 0.994,
    "peak_pnl_pct": 1.707,
-   "_last_oi_usd": 2200193415.99,
+   "_last_oi_usd": 2102608851.64,
    "_flow_cut_strikes": 0
   },
   {
