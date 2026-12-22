@@ -1,19 +1,7 @@
 {
-  "updated_at": "2026-12-22 04:16:27 UTC",
-  "total_closed": 36,
+  "updated_at": "2026-12-22 08:22:44 UTC",
+  "total_closed": 37,
   "closed_trades": [
-    {
-      "id": "45601786927-SOL/USD",
-      "symbol": "SOL/USD",
-      "pair": "SOL",
-      "action": "SELL",
-      "entry": 67.7685,
-      "exit": 69.80155500000001,
-      "pnl_pct": -3.621,
-      "reason": "SL",
-      "closed_ts": 1795630500,
-      "closed_at": "2026-11-25 18:15:00"
-    },
     {
       "id": "45741861690-SOL/USD",
       "symbol": "SOL/USD",
@@ -361,6 +349,18 @@
       "reason": "HL_LOCK_PROFIT_EXIT",
       "closed_ts": 1797884590,
       "closed_at": "2026-12-21 20:23:10"
+    },
+    {
+      "id": "50844664677-HYPE/USD",
+      "symbol": "HYPE/USD",
+      "pair": "HYPE/USD",
+      "action": "SELL",
+      "entry": 65.987,
+      "exit": 65.0525,
+      "pnl_pct": 0.796,
+      "reason": "HL_GIVEBACK_EXIT",
+      "closed_ts": 1797914701,
+      "closed_at": "2026-12-22 04:45:01"
     }
   ]
 }
