@@ -1,19 +1,7 @@
 {
-  "updated_at": "2026-12-21 20:18:30 UTC",
-  "total_closed": 35,
+  "updated_at": "2026-12-22 00:13:36 UTC",
+  "total_closed": 36,
   "closed_trades": [
-    {
-      "id": "45642707391-NEAR/USD",
-      "symbol": "NEAR/USD",
-      "pair": "NEAR",
-      "action": "SELL",
-      "entry": 2.72355,
-      "exit": 2.8052565,
-      "pnl_pct": -3.624,
-      "reason": "SL",
-      "closed_ts": 1795626900,
-      "closed_at": "2026-11-25 17:15:00"
-    },
     {
       "id": "45601786927-SOL/USD",
       "symbol": "SOL/USD",
@@ -361,6 +349,18 @@
       "reason": "SL",
       "closed_ts": 1797840900,
       "closed_at": "2026-12-21 08:15:00"
+    },
+    {
+      "id": "50743434732-VVV/USD",
+      "symbol": "VVV/USD",
+      "pair": "VVV/USD",
+      "action": "SELL",
+      "entry": 30.632,
+      "exit": 29.448,
+      "pnl_pct": 3.245,
+      "reason": "HL_LOCK_PROFIT_EXIT",
+      "closed_ts": 1797884590,
+      "closed_at": "2026-12-21 20:23:10"
     }
   ]
 }
