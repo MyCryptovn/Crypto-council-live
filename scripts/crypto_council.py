@@ -16,7 +16,7 @@ GEMINI_OPENAI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/cha
 DEFAULT_MODEL_CHAIN = (
     "gemini-3.5-flash-lite",
     "gemini-3.8-flash",
-    "gemini-4-hydrogen",
+    "gemini-3.1-flash-lite",
 )
 
 # Bộ điều tiết khoảng cách tối thiểu giữa các request để tránh burst gây 503/429
