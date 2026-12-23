@@ -33,7 +33,7 @@ class HLWatchConfig:
     watch_mode: str = "close"                  # "close" | "observe"
     ledger_path: str = "paper-ledger-hl/ledger.json"
     flow_db_path: str = "hl_gatekeeper.db"     # DB 1s nếu có sẵn trong workspace
-    loop_minutes: float = 45.0                 # chạy 45 phút mỗi phiên để phủ kín giữa các cron
+    loop_minutes: float = 65.0                 # chạy 65 phút mỗi phiên để phủ kín giữa các cron
     interval_seconds: float = 30.0             # quét mỗi 30s thay vì 60s để không lỡ nhịp đảo chiều
     trade_window_seconds: float = 60.0         # cửa sổ gom lệnh khớp gần nhất
     book_top_levels: int = 10                  # số tầng sổ lệnh L2 tính imbalance
@@ -77,8 +77,8 @@ class HLWatchConfig:
     mild_loss_cut_align: float = -0.55         # sổ lệnh + dòng tiền cùng đè ngược rõ
     mild_loss_burst_align: float = -0.35       # có cá voi đánh ngược hoặc Hawkes bùng lên
     min_age_before_flow_cut_sec: float = 300.0  # 5 phút đầu mở lệnh: tránh cắt non nhiễu mở nến
-    flow_cut_confirm_rounds: int = 4           # mặc định 4 vòng (~2 phút với chu kỳ 30s)
-    fast_cut_confirm_rounds: int = 4           # chỉ cần 4 vòng (~1 phút) nếu gãy 15m + Hawkes mạnh + tụt OI
+    flow_cut_confirm_rounds: int = 6           # mặc định 6 vòng (~3 phút với chu kỳ 30s)
+    fast_cut_confirm_rounds: int = 4           # chỉ cần 4 vòng (~2 phút) nếu gãy 15m + Hawkes mạnh + tụt OI
     slow_bleed_pnl_pct: float = -1.35          # âm quá -1.35% mà chưa từng có lãi -> cắt chống cưa chân bàn
     stale_loser_age_sec: float = 3600.0        # mở quá 60 phút mà vẫn âm >= -1.0% và chưa từng có lãi -> cắt giải phóng vốn
     stale_loser_pnl_pct: float = -1.00
@@ -541,7 +541,7 @@ def evaluate_hl_exit(
                 f"align={flow.aligned_with_side:+.2f} hk={flow.hawkes_counter:.2f}",
             )
 
-        # 3b. Cắt lệnh lì quá giờ: giữ > 45 phút mà chưa từng có lãi và vẫn âm >= -1.0% khi 15m gãy hoặc dòng tiền yếu
+        # 3b. Cắt lệnh lì quá giờ: giữ > 60 phút mà chưa từng có lãi và vẫn âm >= -1.0% khi 15m gãy hoặc dòng tiền yếu
         if (
             t0 > 0
             and age_sec >= config.stale_loser_age_sec
@@ -564,11 +564,11 @@ def evaluate_hl_exit(
             or (mid_tf_broken and oi_bleeding and flow.aligned_with_side <= -0.20)
         )
 
-        # Nếu gãy 15m kèm Hawkes tăng tốc hoặc tụt OI, chỉ cần 2 vòng xác nhận thay vì 4 vòng
+        # Chỉ cắt nhanh sau 4 vòng nếu gãy cả cấu trúc 1h (EMA21); nếu 1h vẫn giữ vững thì cần 6 vòng để tránh bị quét râu
         needed_rounds = (
-            config.fast_cut_confirm_rounds
-            if (mid_tf_broken and (has_hawkes_surge or oi_bleeding or has_big_counter_burst))
-            else config.flow_cut_confirm_rounds
+            max(config.fast_cut_confirm_rounds, 4)
+            if (htf_live_broken and mid_tf_broken and (has_hawkes_surge or oi_bleeding or has_big_counter_burst))
+            else max(config.flow_cut_confirm_rounds, 6)
         )
 
         if is_severe_counter:
