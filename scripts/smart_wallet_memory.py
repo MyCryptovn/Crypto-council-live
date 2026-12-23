@@ -116,23 +116,27 @@ def evaluate_wallet_fills(fills: List[Dict[str, Any]]) -> Optional[Dict[str, Any
 
 
 class SmartWalletMemory:
-    """Bộ nhớ lưu trữ & cập nhật ngầm danh sách ví tỷ lệ thắng cao vào brain_memory."""
+    """Bộ nhớ dùng chung giữa hl-live và hl-watch để quét & lưu ví tỷ lệ thắng cao."""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self.elite_wallets: Dict[str, Dict[str, Any]] = {}
         self.checked_ts: Dict[str, float] = {}
         self._queue: List[str] = []
-        self._load_from_disk()
+        self._last_disk_mtime: float = 0.0
+        self._reload_if_newer()
         t = threading.Thread(target=self._worker_loop, daemon=True)
         t.start()
 
-    def _load_from_disk(self) -> None:
+    def _reload_if_newer(self) -> None:
         try:
             if MEMORY_DB_PATH.exists():
-                raw = json.loads(MEMORY_DB_PATH.read_text(encoding="utf-8"))
-                if isinstance(raw, dict):
-                    self.elite_wallets = raw.get("elite_wallets", raw)
+                mtime = MEMORY_DB_PATH.stat().st_mtime
+                if mtime > self._last_disk_mtime:
+                    raw = json.loads(MEMORY_DB_PATH.read_text(encoding="utf-8"))
+                    if isinstance(raw, dict):
+                        self.elite_wallets = raw.get("elite_wallets", raw)
+                        self._last_disk_mtime = mtime
         except Exception:
             pass
 
@@ -144,7 +148,7 @@ class SmartWalletMemory:
                     self.elite_wallets.items(),
                     key=lambda kv: float(kv[1].get("score", 0.0)),
                     reverse=True,
-                )[:60]
+                )[:80]
             )
             self.elite_wallets = ranked
             payload = {
@@ -152,9 +156,12 @@ class SmartWalletMemory:
                 "count": len(ranked),
                 "elite_wallets": ranked,
             }
-            MEMORY_DB_PATH.write_text(
+            tmp_path = MEMORY_DB_PATH.with_suffix(f".tmp.{os.getpid()}")
+            tmp_path.write_text(
                 json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8"
             )
+            os.replace(tmp_path, MEMORY_DB_PATH)
+            self._last_disk_mtime = MEMORY_DB_PATH.stat().st_mtime
         except Exception:
             pass
 
@@ -165,7 +172,7 @@ class SmartWalletMemory:
                 if not addr or not addr.startswith("0x"):
                     continue
                 last = self.checked_ts.get(addr, 0.0)
-                if (now - last) > 21600 and addr not in self._queue:
+                if (now - last) > 21600 and addr not in self._queue and len(self._queue) < 250:
                     self._queue.append(addr)
 
     def _worker_loop(self) -> None:
@@ -182,6 +189,7 @@ class SmartWalletMemory:
                 fills = _fetch_user_fills(addr)
                 profile = evaluate_wallet_fills(fills)
                 with self._lock:
+                    self._reload_if_newer()
                     if profile and profile["score"] >= 0.65:
                         self.elite_wallets[addr] = profile
                         self._save_to_disk()
@@ -207,16 +215,17 @@ class SmartWalletMemory:
         elite_same: List[Tuple[str, Dict[str, Any]]] = []
         elite_opp: List[Tuple[str, Dict[str, Any]]] = []
         with self._lock:
+            self._reload_if_newer()
             if isinstance(tracker_wallets, dict):
                 for addr, info in self.elite_wallets.items():
                     tracker_wallets[addr] = max(
                         float(tracker_wallets.get(addr, 0.0)),
                         float(info.get("score", 0.7)),
                     )
-            for addr in same_side_wallets:
+            for addr in set(same_side_wallets):
                 if addr in self.elite_wallets:
                     elite_same.append((addr, self.elite_wallets[addr]))
-            for addr in opp_side_wallets:
+            for addr in set(opp_side_wallets):
                 if addr in self.elite_wallets:
                     elite_opp.append((addr, self.elite_wallets[addr]))
 
@@ -226,6 +235,66 @@ class SmartWalletMemory:
 
 
 SMART_WALLET_MEM = SmartWalletMemory()
+
+
+def extract_wallets_from_trades(trades: Any, side: str) -> Tuple[List[str], List[str]]:
+    """Trích xuất địa chỉ ví mua/bán từ luồng recentTrades của watch_reversals."""
+    buyers: List[str] = []
+    sellers: List[str] = []
+    if not trades or not isinstance(trades, (list, tuple)):
+        return buyers, sellers
+
+    for t in trades[-120:]:
+        try:
+            if isinstance(t, dict):
+                users = t.get("users")
+                if isinstance(users, (list, tuple)) and len(users) >= 2:
+                    if users[0]:
+                        buyers.append(str(users[0]))
+                    if users[1]:
+                        sellers.append(str(users[1]))
+                    continue
+                b_addr = t.get("buyer") or t.get("buyer_wallet")
+                s_addr = t.get("seller") or t.get("seller_wallet")
+                if b_addr:
+                    buyers.append(str(b_addr))
+                if s_addr:
+                    sellers.append(str(s_addr))
+                u_addr = t.get("user") or t.get("wallet")
+                t_side = str(t.get("side", "")).upper()
+                if u_addr:
+                    if t_side in ("B", "BUY", "LONG"):
+                        buyers.append(str(u_addr))
+                    elif t_side in ("A", "S", "SELL", "SHORT"):
+                        sellers.append(str(u_addr))
+        except Exception:
+            continue
+
+    is_long = str(side).upper() == "LONG"
+    return (buyers, sellers) if is_long else (sellers, buyers)
+
+
+def evaluate_watch_smart_wallets(trades: Any, side: str) -> Dict[str, Any]:
+    """Quét ví mới từ watch và đối chiếu xem ví top đang ủng hộ hay đảo chiều lệnh đang mở."""
+    try:
+        same_wallets, opp_wallets = extract_wallets_from_trades(trades, side)
+        elite_same, elite_opp = SMART_WALLET_MEM.inspect_wallets(same_wallets, opp_wallets)
+        has_same = bool(elite_same)
+        has_opp = bool(elite_opp and elite_opp[0][1].get("win_rate", 0.0) >= 65.0)
+        tag = ""
+        if has_opp:
+            a, info = elite_opp[0]
+            tag = f"SW_WARN={a[:8]}..(WR={info['win_rate']}%)"
+        elif has_same:
+            a, info = elite_same[0]
+            tag = f"SW_HOLD={a[:8]}..(WR={info['win_rate']}%)"
+        return {
+            "has_elite_same": has_same,
+            "has_elite_opp": has_opp,
+            "tag": tag,
+        }
+    except Exception:
+        return {"has_elite_same": False, "has_elite_opp": False, "tag": ""}
 
 
 def check_multi_leader_wave(
