@@ -34,7 +34,7 @@ def _hard_stop(entry: float, side: Side, atr: float | None = None) -> float:
     if atr and atr > 0:
         dist = atr * 1.8
     else:
-        dist = entry * 0.025
+        dist = entry * 0.05
 
     if side == Side.BUY:
         return entry - dist
