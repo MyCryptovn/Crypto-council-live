@@ -36,7 +36,7 @@ INTERVAL_SECONDS = INTERVAL_MINUTES * 60
 HYPER_API = "https://api.hyperliquid.xyz/info"
 MODEL_USED: dict[str, str] = {} 
 CONFIDENCE_USED: dict[str, float] = {}
-MAX_SESSION_SECONDS = int(os.getenv("MAX_SESSION_SECONDS", "3300"))  # Mặc định quét live 55 phút mỗi phiên
+MAX_SESSION_SECONDS = int(os.getenv("MAX_SESSION_SECONDS", "3900"))  # Mặc định quét live 65 phút mỗi phiên
 
 
 @dataclass
@@ -863,8 +863,11 @@ def _build_rich_council_context(ticker: str, alt_sym: str) -> dict:
         and rsi_1h >= 28.0
     )
 
-    trend_long = (vol_ratio >= 0.85 and tf_15m == "UP" and tf_1h != "DOWN" and ob_imb >= -0.05)
-    trend_short = (vol_ratio >= 0.85 and tf_15m == "DOWN" and tf_1h != "UP" and ob_imb <= 0.05)
+    full_align_up = (tf_1m == "UP" and tf_5m == "UP" and tf_15m == "UP" and tf_1h == "UP" and vol_ratio >= 1.15)
+    full_align_dn = (tf_1m == "DOWN" and tf_5m == "DOWN" and tf_15m == "DOWN" and tf_1h == "DOWN" and vol_ratio >= 1.15)
+
+    trend_long = (vol_ratio >= 0.85 and tf_15m == "UP" and tf_1h != "DOWN" and ob_imb >= (-0.28 if full_align_up else -0.05))
+    trend_short = (vol_ratio >= 0.85 and tf_15m == "DOWN" and tf_1h != "UP" and ob_imb <= (0.28 if full_align_dn else 0.05))
 
     # Cửa mở riêng cho Xung lực Cá voi 1s (bắt chân sóng ngay khi 1m chạy kèm Z-Score & OI tăng, không chờ 15m đóng nến)
     whale_long = (
@@ -872,7 +875,7 @@ def _build_rich_council_context(ticker: str, alt_sym: str) -> dict:
         and z_10s >= 2.2
         and oi_chg > 0.0
         and tf_1m == "UP"
-        and ob_imb >= -0.15
+        and ob_imb >= (-0.25 if z_10s >= 5.0 else -0.15)
         and rsi_1h <= 74.0
     )
     whale_short = (
@@ -880,7 +883,7 @@ def _build_rich_council_context(ticker: str, alt_sym: str) -> dict:
         and z_10s <= -2.2
         and oi_chg > 0.0
         and tf_1m == "DOWN"
-        and ob_imb <= 0.15
+        and ob_imb <= (0.25 if z_10s <= -5.0 else 0.15)
         and rsi_1h >= 26.0
     )
 
