@@ -417,6 +417,7 @@ class HyperliquidFlowGatekeeper:
 
         return h_buy, h_sell, (h_buy - h_buy_prev), (h_sell - h_sell_prev)
 
+    
     def verify_before_execution(
         self,
         coin: str,
@@ -424,7 +425,12 @@ class HyperliquidFlowGatekeeper:
         signal_whale_net: float = 0.0,
         signal_price: float = 0.0,
     ) -> Tuple[bool, str]:
-        """TẦNG 2 (PRE-TRADE VETO & HAWKES TRAP FLIP): Quan sát 15s cuối trước khi khớp lệnh."""
+        """TẦNG 2 (PRE-TRADE VETO + SMART WALLET FOLLOW + MULTI-LEADER WAVE)."""
+        try:
+            from scripts.smart_wallet_memory import SMART_WALLET_MEM, check_multi_leader_wave
+        except ImportError:
+            from smart_wallet_memory import SMART_WALLET_MEM, check_multi_leader_wave
+
         with self._lock:
             now_sec = int(time.time())
             if (now_sec - self.boot_ts) < 15:
@@ -440,7 +446,6 @@ class HyperliquidFlowGatekeeper:
             if not history or (not is_hot_coin and len(history) < 18):
                 return False, "Thiếu dữ liệu 1s để xác minh 15s cuối"
 
-            # Chỉ lấy các bar phát sinh thực tế trong 18 giây cuối (tránh dính nến seed cũ < boot_ts)
             recent_15s = [b for b in history if b.ts_sec >= (now_sec - 18)]
             if not is_hot_coin and len(recent_15s) < 8:
                 return False, "VETO: Dữ liệu 15s cuối chưa liên tục sau khi kết nối lại"
@@ -462,7 +467,52 @@ class HyperliquidFlowGatekeeper:
             whale_thr = self._get_whale_threshold(coin)
             base_net = abs(float(signal_whale_net))
 
-            # Cường độ & gia tốc Hawkes trong 15s cuối (so với 6s trước)
+            # 1. Chặn thanh khoản 15s cuối quá mỏng
+            min_vol_15s = max(15_000.0, whale_thr * 0.50)
+            if vol_15s < min_vol_15s:
+                return False, f"VETO: Thanh khoản 15s quá mỏng (${vol_15s:,.0f} < ${min_vol_15s:,.0f})"
+
+            # 2. Bộ lọc sóng đa đầu tàu (BTC, ETH, SOL, HYPE, BNB) & hệ sinh thái
+            wave_ok, eco_boost, wave_note = check_multi_leader_wave(
+                self.bars, coin, side, now_sec
+            )
+            if not wave_ok:
+                return False, wave_note
+
+            # 3. Quét & chấm điểm ví thông minh tỷ lệ thắng cao (lưu brain_memory)
+            same_wallets_set = set()
+            opp_wallets_set = set()
+            whale_bar_hits = 0
+            for b in recent_15s:
+                b_buyers = getattr(b, "whale_buyers", None) or ()
+                b_sellers = getattr(b, "whale_sellers", None) or ()
+                if side == "LONG":
+                    same_wallets_set.update(b_buyers)
+                    opp_wallets_set.update(b_sellers)
+                    if b.delta_usd <= -whale_thr:
+                        whale_bar_hits += 1
+                else:
+                    same_wallets_set.update(b_sellers)
+                    opp_wallets_set.update(b_buyers)
+                    if b.delta_usd >= whale_thr:
+                        whale_bar_hits += 1
+
+            tracker_dict = getattr(getattr(self, "tracker", None), "smart_wallets", None)
+            elite_same, elite_opp = SMART_WALLET_MEM.inspect_wallets(
+                list(same_wallets_set), list(opp_wallets_set), tracker_dict
+            )
+
+            # Nếu ví win-rate cao (>= 65%) đang đánh ngược chiều trong 15s cuối -> VETO ngay
+            if elite_opp and elite_opp[0][1].get("win_rate", 0.0) >= 65.0:
+                top_addr, top_info = elite_opp[0]
+                return (
+                    False,
+                    f"VETO: Ví Smart Wallet win-rate cao đánh ngược chiều ({top_addr[:8]}.. WR={top_info['win_rate']}%)",
+                )
+
+            whale_counter_cnt = len(opp_wallets_set) if opp_wallets_set else whale_bar_hits
+
+            # Cường độ & gia tốc Hawkes trong 15s cuối
             h_buy, h_sell, accel_buy, accel_sell = self._compute_hawkes_metrics(
                 recent_15s, whale_thr, half_life_sec=8.0, accel_lag_sec=6.0
             )
@@ -471,15 +521,12 @@ class HyperliquidFlowGatekeeper:
             flip_limit = max(whale_thr * 2.0, base_net * 0.45)
             abs_vol_limit = max(120_000.0, whale_thr * 6.5)
 
-            # --- VI CẤU TRÚC: KYLE'S LAMBDA + DỊCH CHUYỂN SỔ LỆNH (OFI) + TỶ SỐ ĐUÔI ---
             obi_start = recent_15s[0].obi if recent_15s else obi_now
-            obi_shift = obi_now - obi_start  # Đo tốc độ rút/bơm tường L2 trong 15s cuối
+            obi_shift = obi_now - obi_start
 
-            # Kyle's Lambda: độ dịch chuyển giá (%) trên mỗi đơn vị dòng tiền cá voi
             flow_norm = abs(cvd_15s) / max(whale_thr, 1.0)
             kyle_lambda = abs(px_move_15s) / max(flow_norm, 0.05)
 
-            # Hạt nhân lũy thừa song song đo độ bền dòng tiền ở đuôi 15s
             pow_buy = pow_sell = 0.0
             if recent_15s:
                 t_end = float(recent_15s[-1].ts_sec)
@@ -490,21 +537,22 @@ class HyperliquidFlowGatekeeper:
                     pow_sell += ((b.sell_vol_usd + 0.5 * b.whale_sell_usd) / max(whale_thr, 1.0)) * w_pow
             tail_ratio = (pow_buy / max(h_buy, 1e-4)) if side == "LONG" else (pow_sell / max(h_sell, 1e-4))
 
-            counter_wallets = set()
-            whale_bar_hits = 0
-            for b in recent_15s:
-                w_attr = "whale_sellers" if side == "LONG" else "whale_buyers"
-                w_set = getattr(b, w_attr, None)
-                if w_set:
-                    counter_wallets.update(w_set)
-                if side == "LONG" and b.delta_usd <= -whale_thr:
-                    whale_bar_hits += 1
-                elif side == "SHORT" and b.delta_usd >= whale_thr:
-                    whale_bar_hits += 1
-            whale_counter_cnt = len(counter_wallets) if counter_wallets else whale_bar_hits
+            # Kiểm tra điều kiện đánh theo ví thông minh (phải thuận chỉ số thực tế)
+            smart_follow_tag = ""
+            if elite_same:
+                best_addr, best_info = elite_same[0]
+                indicators_aligned = (
+                    (side == "LONG" and px_move_15s > 0.01 and obi_now >= -0.25 and tail_ratio >= 0.50)
+                    or (side == "SHORT" and px_move_15s < -0.01 and obi_now <= 0.25 and tail_ratio >= 0.50)
+                )
+                if indicators_aligned:
+                    smart_follow_tag = (
+                        f" | SMART_FOLLOW={best_addr[:8]}..(WR={best_info['win_rate']}%,PF={best_info['profit_factor']})"
+                    )
+                    # Có ví win-rate cao dẫn hướng + chỉ số thuận -> giảm 25% ngưỡng khắt khe dòng tiền
+                    veto_limit *= 0.75
 
             if side == "LONG":
-                # Chỉ FLIP_SHORT khi >= 2 ví xả mạnh VÀ cường độ bán Hawkes đang tăng tốc thật sự
                 if (
                     whale_counter_cnt >= 2
                     and cvd_15s <= -flip_limit
@@ -515,7 +563,7 @@ class HyperliquidFlowGatekeeper:
                 ):
                     return (
                         False,
-                        f"FLIP_SHORT: Bẫy tăng ({whale_counter_cnt} ví cá voi xả ${abs(cvd_15s):,.0f}, "
+                        f"VETO: Bẫy tăng ({whale_counter_cnt} ví cá voi xả ${abs(cvd_15s):,.0f}, "
                         f"HkSell={h_sell:.2f}({accel_sell:+.2f}), giá gãy {px_now:.6g} < {signal_price:.6g})",
                     )
                 if cvd_15s < -veto_limit or (h_sell >= 1.65 and accel_sell > 0.35 and cvd_15s < -(veto_limit * 0.65)):
@@ -525,9 +573,9 @@ class HyperliquidFlowGatekeeper:
                     )
                 if vol_15s > abs_vol_limit and px_move_15s < 0.02:
                     return False, "VETO: Tường Ask đang hấp thụ toàn bộ lực mua (Absorption Trap)"
-                if obi_now < -0.75:
-                    return False, f"VETO: Sổ lệnh lệch bán cực đoan (OBI = {obi_now:.2f})"
-                
+                if obi_now < -0.45:
+                    return False, f"VETO: Sổ lệnh lệch bán mạnh (OBI = {obi_now:.2f})"
+
                 if obi_shift <= -0.45 or (obi_shift <= -0.30 and obi_now < -0.15):
                     return False, f"VETO: Bot rút tường đỡ L2 đột ngột (OBI {obi_start:+.2f} -> {obi_now:+.2f})"
                 if tail_ratio < 0.45 and cvd_15s < 0:
@@ -543,10 +591,10 @@ class HyperliquidFlowGatekeeper:
                 retrace_ratio = abs(cvd_15s) / max(abs(signal_whale_net), 1.0)
                 if cvd_15s <= 0 and h_buy < 0.35 and (retrace_ratio > 0.025 or h_sell >= 0.5):
                     return False, f"VETO: Xung lực mua đã nguội sau khi đóng nến (CVD15s=${cvd_15s:+,.0f}, HkBuy={h_buy:.2f})"
-                return True, f"PASS: Dòng tiền 15s ủng hộ Long (CVD15s=${cvd_15s:+,.0f}, Hk={h_buy:.2f}/{h_sell:.2f}, Kyle={kyle_lambda:.2f}, dOBI={obi_shift:+.2f}, R={tail_ratio:.2f})"
+                extra = f" | {wave_note}" if wave_note else ""
+                return True, f"PASS: Dòng tiền 15s ủng hộ Long (CVD15s=${cvd_15s:+,.0f}, Hk={h_buy:.2f}/{h_sell:.2f}, Kyle={kyle_lambda:.2f}, dOBI={obi_shift:+.2f}, R={tail_ratio:.2f}{smart_follow_tag}{extra})"
 
             elif side == "SHORT":
-                # Chỉ FLIP_LONG khi >= 2 ví gom mạnh VÀ cường độ mua Hawkes đang tăng tốc thật sự
                 if (
                     whale_counter_cnt >= 2
                     and cvd_15s >= flip_limit
@@ -557,7 +605,7 @@ class HyperliquidFlowGatekeeper:
                 ):
                     return (
                         False,
-                        f"FLIP_LONG: Bẫy giảm ({whale_counter_cnt} ví cá voi gom +${cvd_15s:,.0f}, "
+                        f"VETO: Bẫy giảm ({whale_counter_cnt} ví cá voi gom +${cvd_15s:,.0f}, "
                         f"HkBuy={h_buy:.2f}({accel_buy:+.2f}), giá vượt {px_now:.6g} > {signal_price:.6g})",
                     )
                 if cvd_15s > veto_limit or (h_buy >= 1.65 and accel_buy > 0.35 and cvd_15s > (veto_limit * 0.65)):
@@ -567,9 +615,9 @@ class HyperliquidFlowGatekeeper:
                     )
                 if vol_15s > abs_vol_limit and px_move_15s > -0.02:
                     return False, "VETO: Tường Bid đang đỡ giá cứng (Absorption Trap)"
-                if obi_now > 0.75:
-                    return False, f"VETO: Sổ lệnh lệch mua cực đoan (OBI = {obi_now:.2f})"
-                
+                if obi_now > 0.45:
+                    return False, f"VETO: Sổ lệnh lệch mua mạnh (OBI = {obi_now:.2f})"
+
                 if obi_shift >= 0.45 or (obi_shift >= 0.30 and obi_now > 0.15):
                     return False, f"VETO: Bot rút tường bán & kê đỡ đáy (OBI {obi_start:+.2f} -> {obi_now:+.2f})"
                 if tail_ratio < 0.45 and cvd_15s > 0:
@@ -577,7 +625,7 @@ class HyperliquidFlowGatekeeper:
                 if h_sell < 0.12 and abs(cvd_15s) < (whale_thr * 0.05):
                     return False, f"VETO: Thanh khoản đóng băng cuối nến, hết lực xả (CVD15s=${cvd_15s:+,.0f}, HkSell={h_sell:.2f})"
 
-                if cvd_15s < -veto_limit and kyle_lambda < 0.015 and obi_now < 0.05:
+                if cvd_15s < -veto_limit and kyle_lambda < 0.015 and obi_now > -0.05:
                     return False, f"VETO: Tường băng đỡ cứng lực bán (CVD15s=${cvd_15s:,.0f}, Kyle={kyle_lambda:.3f})"
                 if px_move_15s < -0.20 and vol_15s < (whale_thr * 1.2) and kyle_lambda > 0.45:
                     return False, f"VETO: Đạp giá thanh khoản mỏng (Kyle={kyle_lambda:.2f}, Vol15s=${vol_15s:,.0f})"
@@ -585,9 +633,11 @@ class HyperliquidFlowGatekeeper:
                 retrace_ratio = abs(cvd_15s) / max(abs(signal_whale_net), 1.0)
                 if cvd_15s >= 0 and h_sell < 0.35 and (retrace_ratio > 0.025 or h_buy >= 0.5):
                     return False, f"VETO: Xung lực bán đã nguội sau khi đóng nến (CVD15s=${cvd_15s:+,.0f}, HkSell={h_sell:.2f})"
-                return True, f"PASS: Dòng tiền 15s ủng hộ Short (CVD15s=${cvd_15s:+,.0f}, Hk={h_buy:.2f}/{h_sell:.2f}, Kyle={kyle_lambda:.2f}, dOBI={obi_shift:+.2f}, R={tail_ratio:.2f})"
+                extra = f" | {wave_note}" if wave_note else ""
+                return True, f"PASS: Dòng tiền 15s ủng hộ Short (CVD15s=${cvd_15s:+,.0f}, Hk={h_buy:.2f}/{h_sell:.2f}, Kyle={kyle_lambda:.2f}, dOBI={obi_shift:+.2f}, R={tail_ratio:.2f}{smart_follow_tag}{extra})"
 
             return False, "Hướng lệnh không hợp lệ"
+
 
     def _get_whale_threshold(self, coin: str) -> float:
         whale_map = getattr(self, "whale_min_usd", {})
