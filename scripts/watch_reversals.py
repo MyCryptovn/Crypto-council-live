@@ -564,13 +564,20 @@ def evaluate_hl_exit(
             or (mid_tf_broken and oi_bleeding and flow.aligned_with_side <= -0.20)
         )
 
-        # Chỉ cắt nhanh sau 4 vòng nếu gãy cả cấu trúc 1h (EMA21); nếu 1h vẫn giữ vững thì cần 6 vòng để tránh bị quét râu
+        sw_info = state.get("smart_wallet_info") or {}
+        sw_hold = bool(sw_info.get("has_elite_same"))
+        sw_warn = bool(sw_info.get("has_elite_opp"))
+
+        # Chỉ cắt nhanh sau 4 vòng nếu gãy cả cấu trúc 1h (EMA21); cộng thêm 2 vòng lì nếu có Smart Wallet đang đỡ sóng
         needed_rounds = (
             max(config.fast_cut_confirm_rounds, 4)
             if (htf_live_broken and mid_tf_broken and (has_hawkes_surge or oi_bleeding or has_big_counter_burst))
             else max(config.flow_cut_confirm_rounds, 6)
         )
-
+        if sw_hold and not sw_warn:
+            needed_rounds += 2
+        elif sw_warn and pnl_pct < 0:
+            needed_rounds = max(2, needed_rounds - 2)
         if is_severe_counter:
             strikes = int((pos_ref or {}).get("_flow_cut_strikes", 0)) + 1
             if pos_ref is not None:
@@ -936,6 +943,12 @@ def run_watch_cycle(
                 oi_delta_pct=oi_delta_pct,
                 now_ms=float(now_ms),
             )
+            try:
+                from scripts.smart_wallet_memory import evaluate_watch_smart_wallets
+            except ImportError:
+                from smart_wallet_memory import evaluate_watch_smart_wallets
+            state["smart_wallet_info"] = evaluate_watch_smart_wallets(trades, side)
+
             if reflex_reason:
                 should_exit, reason = True, f"REFLEX_{reflex_reason} pnl={cur_pnl:+.2f}%"
             else:
