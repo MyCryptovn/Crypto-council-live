@@ -910,11 +910,13 @@ def run_watch_cycle(
         reflex_reason = None
         if sys_state is not None and coin in sys_positions:
             try:
-                reflex_reason = manage_open_position(sys_positions[coin], px, sys_state)
+                raw_reflex = manage_open_position(sys_positions[coin], px, sys_state)
+                if raw_reflex and raw_reflex != "HARD_SL" and cur_pnl >= 0.50:
+                    reflex_reason = raw_reflex
                 if se is not None:
                     se.save()
             except Exception:
-                reflex_reason = None
+            reflex_reason = None
 
         # 2. Kiểm tra tiếp bằng dòng tiền thực tế L2 + recentTrades + Hawkes Process
         try:
