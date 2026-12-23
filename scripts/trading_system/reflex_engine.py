@@ -117,8 +117,8 @@ def manage_open_position(
         return CloseReason.HARD_SL.value
 
     # Trailing (only after activation threshold)
-    if highest >= cfg.TRAIL_ACTIVATE_PCT:
-        protected = highest * (1 - cfg.TRAIL_GIVEBACK)
+    if highest >= max(cfg.TRAIL_ACTIVATE_PCT, 0.018) and pnl >= 0.008:
+        protected = max(highest * (1 - cfg.TRAIL_GIVEBACK), 0.009)
         if side == Side.BUY:
             trail_stop = entry * (1 + protected)
             if current_price <= trail_stop:
