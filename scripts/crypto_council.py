@@ -14,9 +14,9 @@ GOOGLE_INTERACTIONS_BASE_URL = "https://generativelanguage.googleapis.com/v1beta
 GEMINI_OPENAI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
 
 DEFAULT_MODEL_CHAIN = (
-    "gemini-3.8-flash",
     "gemini-3.5-flash-lite",
-    "gemini-3.1-flash-lite",
+    "gemini-3.8-flash",
+    "gemini-4-hydrogen",
 )
 
 # Bộ điều tiết khoảng cách tối thiểu giữa các request để tránh burst gây 503/429
