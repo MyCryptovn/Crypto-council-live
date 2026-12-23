@@ -18,7 +18,7 @@ LEDGER = os.getenv("LEDGER_FILE", "paper-ledger-hl/ledger.json")
 MEMORY_FILE = os.path.join(os.path.dirname(LEDGER) or ".", "trade_memory.json")
 REPORT = os.path.join(os.path.dirname(LEDGER) or ".", "report.md")
 HORIZON_H = float(os.getenv("HORIZON_HOURS", "48"))       # giữ lệnh tối đa
-SL = float(os.getenv("STOP_LOSS_PCT", "2.5")) / 100        # cắt lỗ
+SL = float(os.getenv("STOP_LOSS_PCT", "5.0")) / 100        # cắt lỗ
 TP = float(os.getenv("TAKE_PROFIT_PCT", "0")) / 100        # 0 = tắt TP cứng, để reversal chốt
 FEE = float(os.getenv("FEE_PCT", "0.26"))                  # phí taker mỗi chiều (%)
 SLIP = float(os.getenv("SLIPPAGE_PCT", "0.05"))            # trượt giá mỗi chiều (%)
