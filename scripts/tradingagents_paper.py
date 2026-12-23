@@ -1056,8 +1056,8 @@ def main() -> int:
 
             # Lọc tín hiệu quá hạn (> 8s) do Hội đồng vừa bận xử lý mã trước
             latency = time.time() - signal.timestamp
-            if latency > 8.0:
-                print(f"SKIP {signal.coin}: tín hiệu trễ {latency:.1f}s > 8s")
+            if latency > 25.0:
+                print(f"SKIP {signal.coin}: tín hiệu trễ {latency:.1f}s > 25s")
                 continue
 
             symbol = f"{signal.coin}/USD"
