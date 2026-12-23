@@ -271,15 +271,14 @@ SHORT_NOTE = (
     "typical hold 15m to 4h (max 12h), tight structural stop about 1.0 to 1.8 percent. "
     "Exit on orderflow reversal, OI drop, or momentum exhaustion. "
     "BUY = LONG, SELL = SHORT, HOLD = no new position. "
-    "Prioritize capital preservation: trust Python's `anti_trap_gate` (`allow_long_abc` / `allow_short_abc`) "
-    "for multi-timeframe structure (including early 1m+5m+15m reversals where 1h may still lag) and 1s whale impulse; "
-    "focus council judgment on higher-timeframe key levels, absorption traps, and false squeezes."
+    "Prioritize capital preservation: treat Python's `anti_trap_gate` warnings as contextual guidance rather than rigid blocks; "
+    "avoid chasing exhausted trends (extreme RSI 1h), and focus council judgment on higher-timeframe key levels, peak/bottom exhaustion reversals backed by 1s whale flow, and absorption traps."
 )
 
 SHORT_RULES = (
     "LUẬT BẮT BUỘC CỦA HỘI ĐỒNG:\n"
-    "1. Cổng cấu trúc (`anti_trap_gate`): Chỉ được ra quyết định BUY khi `allow_long_abc=True` và SELL khi `allow_short_abc=True`. "
-    "Nếu cả hai đều False hoặc hướng chọn ngược với `dir` trong `1S-WHALE-FLOW` của `scan_line`, BẮT BUỘC trả về HOLD.\n"
+    "1. Cổng ngữ cảnh (`anti_trap_gate`): Chỉ khóa cứng khi `allow_long_abc=False` và `allow_short_abc=False` (do dính Cooldown 2h hoặc trần lỗ ngày). "
+    "Các cảnh báo lệch khung `15m/1h` hoặc `RSI 1h` quá mua/quá bán là thông tin tham khảo: KHÔNG đu theo xu hướng đã kéo dài cạn lực, nhưng ĐƯỢC PHÉP bắt đảo chiều đỉnh/đáy nếu dòng tiền cá voi 1s (`z10s`, `cvd`, `taker_buy`) đảo chiều mạnh rõ rệt.\n"
     "2. Lọc bẫy dòng tiền 1s trong `scan_line` (`z10s`, `cvd10s`, `cvd30s`, `oi_chg`, `whales`, `smart_wallets`, `obi`):\n"
     "   - Bẫy Squeeze (không có tiền mới): Nếu `oi_chg <= 0` (OI giảm hoặc đi ngang khi giá giật mạnh) -> trả về HOLD.\n"
     "   - Bẫy Tường hấp thụ (Absorption): Nếu BUY mà sổ lệnh lệch bán nặng (`obi <= -0.45`) hoặc SELL mà sổ lệnh đỡ mua nặng (`obi >= +0.45`) -> trả về HOLD.\n"
@@ -887,31 +886,35 @@ def _build_rich_council_context(ticker: str, alt_sym: str) -> dict:
         and rsi_1h >= 26.0
     )
 
-    long_ok = (memory_block_reason is None) and (trend_long or surge_long or early_long or whale_long)
-    short_ok = (memory_block_reason is None) and (trend_short or surge_short or early_short or whale_short)
+    long_ok = (memory_block_reason is None)
+    short_ok = (memory_block_reason is None)
 
     trap_warnings = []
     if memory_block_reason:
         trap_warnings.append(memory_block_reason)
-    if rsi_1h < 30 and tf_1m == "UP":
-        trap_warnings.append("CẢNH BÁO BẪY SHORT ĐÁY: RSI 1h quá bán (<30) nhưng 1m đã bật UP -> Nghi vấn hồi quét Short.")
-    if rsi_1h > 70 and tf_1m == "DOWN":
-        trap_warnings.append("CẢNH BÁO BẪY LONG ĐỈNH: RSI 1h quá mua (>70) nhưng 1m đã gãy DOWN -> Nghi vấn xả quét Long.")
+    if not (trend_long or surge_long or early_long or whale_long):
+        trap_warnings.append(f"LƯU Ý NGỮ CẢNH LONG: Chưa đạt chuẩn thuận khung tự động (1m={tf_1m}, 5m={tf_5m}, 15m={tf_15m}, 1h={tf_1h}, vol={vol_ratio:.2f}x) -> Hội đồng tự cân nhắc nếu bắt đáy kiệt sức có cá voi gom.")
+    if not (trend_short or surge_short or early_short or whale_short):
+        trap_warnings.append(f"LƯU Ý NGỮ CẢNH SHORT: Chưa đạt chuẩn thuận khung tự động (1m={tf_1m}, 5m={tf_5m}, 15m={tf_15m}, 1h={tf_1h}, vol={vol_ratio:.2f}x) -> Hội đồng tự cân nhắc nếu xả đỉnh kiệt sức có cá voi bán.")
+    if rsi_1h >= 68:
+        trap_warnings.append(f"CẢNH BÁO ĐÀ TĂNG KÉO DÀI: RSI 1h={rsi_1h:.1f} vùng quá mua -> Tránh FOMO đuổi LONG; ưu tiên canh tín hiệu cá voi xả chốt đỉnh để SHORT đảo chiều.")
+    if rsi_1h <= 32:
+        trap_warnings.append(f"CẢNH BÁO ĐÀ GIẢM KÉO DÀI: RSI 1h={rsi_1h:.1f} vùng quá bán -> Tránh FOMO đuổi SHORT; ưu tiên canh tín hiệu cá voi gom đáy để LONG đảo chiều.")
     if vol_ratio > 0 and vol_ratio < 0.85 and not (whale_long or whale_short):
         trap_warnings.append(f"THANH KHOẢN YẾU: volume_ratio={vol_ratio:.2f} < 0.85 -> Dễ bị trượt giá hoặc kéo râu giả.")
     if whale_long and not (trend_long or surge_long or early_long):
-        trap_warnings.append(f"KÍCH HOẠT XUNG LỰC CÁ VOI 1S LONG: Z={z_10s:+.2f}, OI={oi_chg:+.4f}%, 1m UP -> Bắt sóng sớm trước nến 15m.")
+        trap_warnings.append(f"XUNG LỰC CÁ VOI 1S LONG: Z={z_10s:+.2f}, OI={oi_chg:+.4f}%, 1m={tf_1m}.")
     elif early_long and not trend_long:
-        trap_warnings.append(f"KÍCH HOẠT CHÂN SÓNG SỚM LONG: 1m+5m+15m đồng thuận UP kèm vol {vol_ratio:.2f}x và OB {ob_imb:+.2f}.")
+        trap_warnings.append(f"CHÂN SÓNG SỚM LONG: 1m+5m+15m đồng thuận UP kèm vol {vol_ratio:.2f}x và OB {ob_imb:+.2f}.")
     elif surge_long and not trend_long:
-        trap_warnings.append(f"KÍCH HOẠT CHẾ ĐỘ SURGE LONG: Volume nổ {vol_ratio:.2f}x kèm 5m+15m UP.")
+        trap_warnings.append(f"SURGE LONG: Volume nổ {vol_ratio:.2f}x kèm 5m+15m UP.")
 
     if whale_short and not (trend_short or surge_short or early_short):
-        trap_warnings.append(f"KÍCH HOẠT XUNG LỰC CÁ VOI 1S SHORT: Z={z_10s:+.2f}, OI={oi_chg:+.4f}%, 1m DOWN -> Bắt sóng sớm trước nến 15m.")
+        trap_warnings.append(f"XUNG LỰC CÁ VOI 1S SHORT: Z={z_10s:+.2f}, OI={oi_chg:+.4f}%, 1m={tf_1m}.")
     elif early_short and not trend_short:
-        trap_warnings.append(f"KÍCH HOẠT CHÂN SÓNG SỚM SHORT: 1m+5m+15m đồng thuận DOWN kèm vol {vol_ratio:.2f}x và OB {ob_imb:+.2f}.")
+        trap_warnings.append(f"CHÂN SÓNG SỚM SHORT: 1m+5m+15m đồng thuận DOWN kèm vol {vol_ratio:.2f}x và OB {ob_imb:+.2f}.")
     elif surge_short and not trend_short:
-        trap_warnings.append(f"KÍCH HOẠT CHẾ ĐỘ SURGE SHORT: Volume nổ {vol_ratio:.2f}x kèm 5m+15m DOWN.")
+        trap_warnings.append(f"SURGE SHORT: Volume nổ {vol_ratio:.2f}x kèm 5m+15m DOWN.")
 
     context["anti_trap_gate"] = {
         "tf_1m": tf_1m,
@@ -928,9 +931,8 @@ def _build_rich_council_context(ticker: str, alt_sym: str) -> dict:
         "allow_short_abc": short_ok,
         "warnings": trap_warnings or ["KHÔNG CÓ BẪY RÕ RÀNG"],
         "mandatory_instruction": (
-            "Nếu allow_long_abc=False thì CẤM ra quyết định BUY/LONG. "
-            "Nếu allow_short_abc=False thì CẤM ra quyết định SELL/SHORT. "
-            "Khi cả hai đều False, BẮT BUỘC trả về HOLD."
+            "Chỉ CẤM vào lệnh khi allow_long_abc=False và allow_short_abc=False (khóa Cooldown/trần lỗ ngày). "
+            "Các cảnh báo trong warnings là dữ liệu tham khảo để Hội đồng tránh đu đỉnh/bắt đáy cạn lực và tự quyết định kèo thuận sóng hoặc đảo chiều có cá voi xác nhận."
         ),
     }
 
