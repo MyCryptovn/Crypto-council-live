@@ -1191,7 +1191,7 @@ def main() -> int:
                     )
 
                     # Nếu phát hiện bẫy cá voi đảo chiều (FLIP_SHORT / FLIP_LONG) khi chưa có vị thế mở
-                    if not passed and not is_open and veto_reason.startswith(("FLIP_SHORT", "FLIP_LONG")):
+                    if False and not passed and not is_open and veto_reason.startswith(("FLIP_SHORT", "FLIP_LONG")):
                         flipped_decision = "SELL" if veto_reason.startswith("FLIP_SHORT") else "BUY"
                         intended_side = "SHORT" if flipped_decision == "SELL" else "LONG"
                         item.decision = flipped_decision
@@ -1226,7 +1226,7 @@ def main() -> int:
                             )
 
                             # Cho phép lật kèo ở nhịp kiểm tra cuối nếu cá voi úp bô ngay sau khi đóng nến 1m
-                            if not passed_final and not is_open and final_veto.startswith(("FLIP_SHORT", "FLIP_LONG")):
+                            if False and not passed_final and not is_open and final_veto.startswith(("FLIP_SHORT", "FLIP_LONG")):
                                 flipped_decision = "SELL" if final_veto.startswith("FLIP_SHORT") else "BUY"
                                 new_side = "SHORT" if flipped_decision == "SELL" else "LONG"
                                 confirm_fn = globals().get("confirm_1m_price_action")
