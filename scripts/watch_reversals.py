@@ -916,7 +916,7 @@ def run_watch_cycle(
                 if se is not None:
                     se.save()
             except Exception:
-            reflex_reason = None
+                reflex_reason = None
 
         # 2. Kiểm tra tiếp bằng dòng tiền thực tế L2 + recentTrades + Hawkes Process
         try:
