@@ -67,7 +67,7 @@ class HLWatchConfig:
     # Luật thoát lệnh ưu tiên dòng tiền + Hawkes
     min_pnl_giveback: float = 0.75             # lãi tối thiểu để xét giveback (%)
     giveback_exit_pct: float = 1.35            # mức trả lại từ đỉnh lãi (%) khi dòng tiền xấu
-    giveback_min_align: float = -0.20          # aligned_with_side <= -0.20 nghĩa là phe ngược đè rõ
+    giveback_min_align: float = -0.25          # aligned_with_side <= -0.25 nghĩa là phe ngược đè rõ
 
     lock_profit_pnl_pct: float = 2.0           # vùng lãi tốt cần bảo vệ khi lực đẩy đảo chiều bùng lên
     lock_profit_giveback_pct: float = 0.85
@@ -76,11 +76,11 @@ class HLWatchConfig:
     mild_loss_floor_pct: float = -2.4          # vùng âm cần giám sát dòng tiền trước khi chạm HARD_SL
     mild_loss_cut_align: float = -0.55         # sổ lệnh + dòng tiền cùng đè ngược rõ
     mild_loss_burst_align: float = -0.35       # có cá voi đánh ngược hoặc Hawkes bùng lên
-    min_age_before_flow_cut_sec: float = 180.0  # 3 phút đầu mở lệnh: tránh cắt non nhiễu mở nến
+    min_age_before_flow_cut_sec: float = 300.0  # 5 phút đầu mở lệnh: tránh cắt non nhiễu mở nến
     flow_cut_confirm_rounds: int = 4           # mặc định 4 vòng (~2 phút với chu kỳ 30s)
-    fast_cut_confirm_rounds: int = 2           # chỉ cần 2 vòng (~1 phút) nếu gãy 15m + Hawkes mạnh + tụt OI
+    fast_cut_confirm_rounds: int = 4           # chỉ cần 4 vòng (~1 phút) nếu gãy 15m + Hawkes mạnh + tụt OI
     slow_bleed_pnl_pct: float = -1.35          # âm quá -1.35% mà chưa từng có lãi -> cắt chống cưa chân bàn
-    stale_loser_age_sec: float = 2700.0        # mở quá 45 phút mà vẫn âm >= -1.0% và chưa từng có lãi -> cắt giải phóng vốn
+    stale_loser_age_sec: float = 3600.0        # mở quá 60 phút mà vẫn âm >= -1.0% và chưa từng có lãi -> cắt giải phóng vốn
     stale_loser_pnl_pct: float = -1.00
 
     
