@@ -17,7 +17,7 @@ WS_URL = "wss://api.hyperliquid.xyz/ws"
 WINDOW_24H_SEC = 86_400
 WARMUP_LOAD_SEC = 43_200   # Nạp lại 12 giờ (43,200 giây) từ SQLite khi khởi động
 MIN_HISTORY_SEC = 15       # Tối thiểu 15 giây dữ liệu nếu chạy mới hoàn toàn chưa có DB
-DB_FLUSH_INTERVAL = 15.0    # Ghi lô xuống SQLite mỗi 15 giây
+DB_FLUSH_INTERVAL = 5.0    # Ghi lô xuống SQLite mỗi 5 giây
 
 # Danh sách chặn các mã meme biến động dị không cho chiếm suất Hot-Slot
 BLOCKED_HOT_COINS = {"USELESS", "MELANIA"}
@@ -227,7 +227,7 @@ class HyperliquidFlowGatekeeper:
             self.hot_coin_expiry[coin] = time.time() + ttl_sec
             threading.Thread(target=self.seed_baseline_from_candles, args=([coin], 15), daemon=True).start()
             self._sub_commands.put(("SUBSCRIBE", coin))
-            print(f"[Hot-Slot ADD] Nạp nóng {coin} vào quét 1s | Ngưỡng cá voi: ${dynamic_threshold:,.0f}")
+            print(f"[Hot-Slot ADD] Nạp nóng {coin} vào quét 3s | Ngưỡng cá voi: ${dynamic_threshold:,.0f}")
 
     def cleanup_expired_hot_coins(self):
         """Gỡ các altcoin đã nguội sau 2 giờ để giải phóng tài nguyên."""
@@ -246,7 +246,7 @@ class HyperliquidFlowGatekeeper:
             conn.execute("PRAGMA journal_mode=WAL;")
             conn.execute("PRAGMA synchronous=NORMAL;")
             conn.execute("""
-                CREATE TABLE IF NOT EXISTS flow_1s (
+                CREATE TABLE IF NOT EXISTS flow_3s (
                     coin TEXT,
                     ts_sec INTEGER,
                     open_px REAL,
@@ -337,7 +337,7 @@ class HyperliquidFlowGatekeeper:
         try:
             with sqlite3.connect(self.db_path) as conn:
                 conn.executemany(
-                    "INSERT OR REPLACE INTO flow_1s VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    "INSERT OR REPLACE INTO flow_3s VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     batch,
                 )
                 now_ts = int(time.time())
@@ -468,7 +468,7 @@ class HyperliquidFlowGatekeeper:
             base_net = abs(float(signal_whale_net))
 
             # 1. Chặn thanh khoản 15s cuối quá mỏng
-            min_vol_15s = max(8_000.0, whale_thr * 0.50)
+            min_vol_15s = max(8_000.0, whale_thr * 0.35)
             if vol_15s < min_vol_15s:
                 return False, f"VETO: Thanh khoản 15s quá mỏng (${vol_15s:,.0f} < ${min_vol_15s:,.0f})"
 
@@ -638,7 +638,7 @@ class HyperliquidFlowGatekeeper:
         return 5_000.0 if is_hot else 10_000.0
 
     def _build_coin_diag(self, coin: str, now_ts: float) -> dict | None:
-        """Tính toán nhanh các chỉ số 1s->30s + Hawkes và lý do cụ thể mã chưa kích hoạt Gate 1."""
+        """Tính toán nhanh các chỉ số 3s->30s + Hawkes và lý do cụ thể mã chưa kích hoạt Gate 1."""
         history = self.bars.get(coin)
         if not history:
             return None
@@ -653,7 +653,7 @@ class HyperliquidFlowGatekeeper:
         whale_thr = self._get_whale_threshold(coin)
         req_hist = 15 if is_hot else int(globals().get("MIN_HISTORY_SEC", 15))
 
-        if hist_len < 6:
+        if hist_len < 5:
             return {
                 "coin": coin,
                 "is_hot": is_hot,
@@ -665,7 +665,7 @@ class HyperliquidFlowGatekeeper:
                 "px_chg_30s": 0.0,
                 "hk_dom": 0.0,
                 "hk_accel": 0.0,
-                "reason": f"Đang khởi tạo dữ liệu 3s ({hist_len}/6s)",
+                "reason": f"Đang khởi tạo dữ liệu 3s ({hist_len}/5s)",
             }
 
         recent_30 = bars_list[-30:]
@@ -704,8 +704,8 @@ class HyperliquidFlowGatekeeper:
             reason = f"Chờ đủ nền dữ liệu ({hist_len}/{req_hist}s)"
         elif abs(whale_30s) < min_whale_net:
             reason = f"Thiếu cụm cá voi (Whale30s=${whale_30s:+,.0f}, ngưỡng=${min_whale_net:,.0f})"
-        elif abs(z_10s) < 2.8:
-            reason = f"Xung lực chưa đột biến (Z10s={z_10s:+.2f} < 2.80)"
+        elif abs(z_10s) < 2.6:
+            reason = f"Xung lực chưa đột biến (Z10s={z_10s:+.2f} < 2.60)"
         elif hk_dom < 1.05 or hk_accel < -0.25:
             reason = f"Nhịp lệnh đang nguội dần (Hk={hk_dom:.2f}, accel={hk_accel:+.2f})"
         elif (cvd_30s > 0 and obi_now < -0.35) or (cvd_30s < 0 and obi_now > 0.35):
@@ -826,7 +826,7 @@ class HyperliquidFlowGatekeeper:
                     min_usd = c_vol_coin * c_close
                     span = c_high - c_low
                     buy_ratio = (c_close - c_low) / span if span > 0 else 0.5
-                    buy_ratio = max(0.15, min(0.85, buy_ratio))
+                    buy_ratio = max(0.75, min(0.25, buy_ratio))
                     sec_buy = (min_usd / 60.0) * buy_ratio
                     sec_sell = (min_usd / 60.0) * (1.0 - buy_ratio)
 
@@ -1101,7 +1101,7 @@ class HyperliquidFlowGatekeeper:
         ):
             mode = "HOT_ALTCOIN_FAST" if not has_full_baseline else ("SMART_MONEY_FAST_10S" if use_fast_long else "WHALE_CLUSTER_30S")
             hk_bonus = min(0.06, max(0.0, accel_buy * 0.03))
-            conf = min(0.98, 0.65 + (0.15 if smart_buyers else 0.0) + min(0.15, (z_10s - 2.0) * 0.04) + hk_bonus)
+            conf = min(0.95, 0.65 + (0.15 if smart_buyers else 0.0) + min(0.15, (z_10s - 2.0) * 0.04) + hk_bonus)
             signal = FlowSignal(
                 coin=coin,
                 direction="LONG",
@@ -1132,7 +1132,7 @@ class HyperliquidFlowGatekeeper:
         ):
             mode = "HOT_ALTCOIN_FAST" if not has_full_baseline else ("SMART_MONEY_FAST_10S" if use_fast_short else "WHALE_CLUSTER_30S")
             hk_bonus = min(0.06, max(0.0, accel_sell * 0.03))
-            conf = min(0.98, 0.65 + (0.15 if smart_sellers else 0.0) + min(0.15, (abs(z_10s) - 2.0) * 0.04) + hk_bonus)
+            conf = min(0.95, 0.65 + (0.15 if smart_sellers else 0.0) + min(0.15, (abs(z_10s) - 2.0) * 0.04) + hk_bonus)
             signal = FlowSignal(
                 coin=coin,
                 direction="SHORT",
