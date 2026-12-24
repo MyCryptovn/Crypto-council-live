@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 
 from .config import STATE_FILE
@@ -26,51 +27,68 @@ def _norm_coin(sym: str) -> str:
 
 class StateEngine:
     def __init__(self, path: Path | None = None):
+        self.auto_sync_ledger = path is None
         self.path = path or STATE_FILE
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.state = SystemState.load(str(self.path))
-        self.sync_with_ledger()
+        if self.auto_sync_ledger:
+            self.sync_with_ledger()
 
     def sync_with_ledger(self) -> None:
-        """Đồng bộ danh sách vị thế đang mở với sổ lệnh của hl-watch."""
-        lp = next((p for p in LEDGER_CANDIDATES if p.exists()), None)
-        if lp is None:
+        """Đồng bộ vị thế mở với sổ lệnh ledger.json (watch_reversals) và reset PnL ngày mới."""
+        if not self.auto_sync_ledger:
             return
+        changed = False
         try:
-            raw = json.loads(lp.read_text(encoding="utf-8"))
-            trades = raw.get("trades", []) if isinstance(raw, dict) else raw
-            if not isinstance(trades, list):
-                return
-
-            open_coins = set()
-            for t in trades:
-                if not isinstance(t, dict):
-                    continue
-                status = str(t.get("status", "")).upper()
-                is_closed = bool(
-                    t.get("exit_price")
-                    or t.get("exit_time")
-                    or status in ("CLOSED", "CANCELED", "CANCELLED")
-                )
-                if not is_closed:
-                    open_coins.add(_norm_coin(t.get("symbol", "")))
-
-            before = len(self.state.open_positions)
-            self.state.open_positions = [
-                p for p in self.state.open_positions
-                if _norm_coin(p.symbol) in open_coins
-            ]
-            if len(self.state.open_positions) != before:
-                self.save()
+            if self.path.exists() and self.state.daily_pnl < 0:
+                last_day = datetime.fromtimestamp(
+                    self.path.stat().st_mtime, tz=timezone.utc
+                ).date()
+                if last_day < datetime.now(timezone.utc).date():
+                    self.state.daily_pnl = 0.0
+                    changed = True
         except Exception:
             pass
+
+        lp = next((p for p in LEDGER_CANDIDATES if p.exists()), None)
+        if lp is not None:
+            try:
+                raw = json.loads(lp.read_text(encoding="utf-8"))
+                trades = raw.get("trades", []) if isinstance(raw, dict) else raw
+                if isinstance(trades, list):
+                    open_coins = set()
+                    for t in trades:
+                        if not isinstance(t, dict):
+                            continue
+                        status = str(t.get("status", "")).upper()
+                        is_closed = bool(
+                            t.get("exit_price")
+                            or t.get("exit_time")
+                            or status in ("CLOSED", "CANCELED", "CANCELLED")
+                        )
+                        if not is_closed:
+                            open_coins.add(_norm_coin(t.get("symbol", "")))
+
+                    before = len(self.state.open_positions)
+                    self.state.open_positions = [
+                        p for p in self.state.open_positions
+                        if _norm_coin(p.symbol) in open_coins
+                    ]
+                    if len(self.state.open_positions) != before:
+                        changed = True
+            except Exception:
+                pass
+
+        if changed:
+            self.save()
 
     def save(self) -> None:
         self.state = update_drawdown(self.state)
         self.state.save(str(self.path))
 
     def snapshot(self) -> SystemState:
-        self.sync_with_ledger()
+        if self.auto_sync_ledger:
+            self.sync_with_ledger()
         return self.state
 
     def update_equity(self, new_equity: float) -> None:
