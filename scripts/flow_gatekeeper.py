@@ -1029,7 +1029,7 @@ class HyperliquidFlowGatekeeper:
 
         has_full_baseline = len(deltas_3s) >= MIN_HISTORY_SEC
         if has_full_baseline:
-            rolling_10s = np.convolve(deltas_1s, np.ones(10), mode="valid")
+            rolling_10s = np.convolve(deltas_3s, np.ones(10), mode="valid")
             mean_10s = np.mean(rolling_10s)
             std_10s = np.std(rolling_10s) + 1e-6
             z_10s = (cvd_10s - mean_10s) / std_10s
