@@ -162,6 +162,76 @@ class SmartMoneyTracker:
 
 class HyperliquidFlowGatekeeper:
     """Nút lọc đầu vào chạy ngầm, tự động lưu & nạp lại 12h dữ liệu từ SQLite khi restart."""
+    def _adaptive_gate(
+        self, coin: str, now_ts: float, w_thr: float,
+        z10: float, c10: float, c30: float,
+        px: float, oi: float, obi: float, wnet: float, absb: bool
+    ) -> tuple[bool, bool, float, float]:
+        """Tự hiệu chỉnh ngưỡng cá voi & nhận diện sóng bền 5m từ lịch sử lệnh."""
+        import json, os
+
+        cache = getattr(self, "_ac", None)
+        if not cache or (now_ts - cache[0]) > 60.0:
+            wm, wc, mc = 0.85, 42_000.0, 1.15
+            ledger_paths = (
+                "/root/bot/paper-ledger-hl/ledger.json",
+                "/root/bot_data/paper-ledger-hl/ledger.json",
+                "paper-ledger-hl/ledger.json",
+            )
+            try:
+                for lp in ledger_paths:
+                    if os.path.exists(lp):
+                        with open(lp, "r", encoding="utf-8") as f:
+                            data = json.load(f)
+                        raw = data.get("trades", []) if isinstance(data, dict) else data
+                        closed = [
+                            t for t in raw
+                            if isinstance(t, dict) and (t.get("exit_price") or t.get("exit_time"))
+                        ][-15:]
+                        if len(closed) >= 4:
+                            wins = sum(
+                                1 for t in closed
+                                if float(t.get("pnl_pct") or t.get("net_pnl_pct") or 0) > 0
+                            )
+                            wr = wins / len(closed)
+                            if wr < 0.45:
+                                wm, wc, mc = 0.90, 45_000.0, 0.85
+                            elif wr >= 0.60:
+                                wm, wc, mc = 0.75, 38_000.0, 1.25
+                        break
+            except Exception:
+                pass
+            cache = (now_ts, (wm, wc, mc))
+            self._ac = cache
+
+        wm, wc, mc = cache[1]
+        cap = min(wc, w_thr * wm)
+        if absb or oi < -0.005:
+            return False, False, mc, cap
+
+        bars = getattr(self, "bars", {}).get(coin, [])
+        b5 = [b for b in bars if (now_ts - getattr(b, "ts_sec", 0.0)) <= 300.0]
+        v5 = sum(float(getattr(b, "total_vol_usd", 0.0)) for b in b5)
+        if len(b5) < 20 or v5 <= 1_000.0:
+            return False, False, mc, cap
+
+        d5 = sum(float(getattr(b, "delta_usd", 0.0)) for b in b5)
+        is_hot = coin in getattr(self, "hot_coin_expiry", {})
+        rq = 0.08 if is_hot else 0.11
+        md = max(8_000.0, w_thr * 0.6)
+
+        trend_long = (
+            (d5 / v5) >= rq and d5 >= md
+            and c30 > 0 and c10 > 0 and z10 >= 0.85
+            and 0.08 <= px <= mc and obi >= -0.25 and wnet >= 0
+        )
+        trend_short = (
+            (d5 / v5) <= -rq and d5 <= -md
+            and c30 < 0 and c10 < 0 and z10 <= -0.85
+            and -mc <= px <= -0.08 and obi <= 0.25 and wnet <= 0
+        )
+        return trend_long, trend_short, mc, cap
+
     def __init__(
         self,
         coins: List[str],
