@@ -17,7 +17,7 @@ WS_URL = "wss://api.hyperliquid.xyz/ws"
 WINDOW_24H_SEC = 86_400
 WARMUP_LOAD_SEC = 43_200   # Nạp lại 12 giờ (43,200 giây) từ SQLite khi khởi động
 MIN_HISTORY_SEC = 15       # Tối thiểu 15 giây dữ liệu nếu chạy mới hoàn toàn chưa có DB
-DB_FLUSH_INTERVAL = 5.0    # Ghi lô xuống SQLite mỗi 5 giây
+DB_FLUSH_INTERVAL = 15.0    # Ghi lô xuống SQLite mỗi 15 giây
 
 # Danh sách chặn các mã meme biến động dị không cho chiếm suất Hot-Slot
 BLOCKED_HOT_COINS = {"USELESS", "MELANIA"}
@@ -91,7 +91,7 @@ class SecondBar:
 
 
 class SmartMoneyTracker:
-    """Theo dõi hiệu suất ví cá voi sau 15 phút để lọc nhóm Smart Money."""
+    """Theo dõi hiệu suất ví cá voi sau 10 phút để lọc nhóm Smart Money."""
     def __init__(self, db_path: str):
         self.db_path = db_path
         self.pending_evals: deque = deque()
@@ -126,7 +126,7 @@ class SmartMoneyTracker:
     def record_whale_trade(self, ts_sec: int, wallet: str, coin: str, side: str, px: float, notional: float):
         if not wallet:
             return
-        self.pending_evals.append((ts_sec + 900, wallet, coin, side, px, notional))
+        self.pending_evals.append((ts_sec + 600, wallet, coin, side, px, notional))
 
     def evaluate_matured(self, current_ts: int, current_prices: Dict[str, float]):
         changed = False
@@ -206,7 +206,7 @@ class HyperliquidFlowGatekeeper:
         atexit.register(self.stop)
 
     def add_hot_coin(self, coin: str, day_volume_usd: float, ttl_sec: int = 7200):
-        """Nạp nóng altcoin/meme thanh khoản tốt đang biến động mạnh vào luồng quét 1s."""
+        """Nạp nóng altcoin/meme thanh khoản tốt đang biến động mạnh vào luồng quét 3s."""
         if coin in BLOCKED_HOT_COINS or day_volume_usd < MIN_HOT_DAY_VOL_USD:
             return
         with self._lock:
@@ -268,7 +268,7 @@ class HyperliquidFlowGatekeeper:
             conn.execute("CREATE INDEX IF NOT EXISTS idx_flow_1s_coin_ts ON flow_1s (coin, ts_sec);")
 
     def _load_history_from_db(self):
-        """Nạp tối đa 12 giờ dữ liệu 1s gần nhất từ SQLite vào RAM khi khởi động."""
+        """Nạp tối đa 12 giờ dữ liệu 3s gần nhất từ SQLite vào RAM khi khởi động."""
         cutoff_ts = int(time.time()) - WARMUP_LOAD_SEC
         with sqlite3.connect(self.db_path) as conn:
             for coin in self.coins:
@@ -277,7 +277,7 @@ class HyperliquidFlowGatekeeper:
                     SELECT ts_sec, open_px, close_px, high_px, low_px,
                            buy_vol_usd, sell_vol_usd, whale_buy_usd, whale_sell_usd,
                            whale_buyers_json, whale_sellers_json, oi_coins, funding, obi
-                    FROM flow_1s
+                    FROM flow_3s
                     WHERE coin = ? AND ts_sec >= ?
                     ORDER BY ts_sec ASC
                     """,
@@ -327,7 +327,7 @@ class HyperliquidFlowGatekeeper:
             self._db_buffer.append(row)
 
     def _flush_db_buffer(self):
-        """Ghi toàn bộ lô dữ liệu 1s đang chờ xuống SQLite trong 1 transaction."""
+        """Ghi toàn bộ lô dữ liệu 3s đang chờ xuống SQLite trong 1 transaction."""
         with self._db_lock:
             if not self._db_buffer:
                 return
@@ -382,16 +382,16 @@ class HyperliquidFlowGatekeeper:
         accel_lag_sec: float = 8.0,
     ) -> Tuple[float, float, float, float]:
         """
-        Mô hình Hawkes Process tự kích thích trên các thanh 1s:
+        Mô hình Hawkes Process tự kích thích trên các thanh 3s:
         Trả về (hawkes_buy, hawkes_sell, accel_buy, accel_sell) tính theo bội số ngưỡng cá voi.
         """
         if not bars_window:
             return 0.0, 0.0, 0.0, 0.0
 
-        ref_ts = float(bars_window[-1].ts_sec)
+        ref_ts = float(bars_window[-3].ts_sec)
         prev_ts = ref_ts - accel_lag_sec
-        beta = math.log(2.0) / max(1.0, half_life_sec)
-        denom = max(1.0, whale_thr)
+        beta = math.log(6.0) / max(3.0, half_life_sec)
+        denom = max(3.0, whale_thr)
 
         h_buy = 0.0
         h_sell = 0.0
@@ -437,14 +437,14 @@ class HyperliquidFlowGatekeeper:
                 return False, "VETO: Dữ liệu 15s cuối chưa liên tục sau khi kết nối lại"
 
             btc_bars = self.bars.get("BTC")
-            ws_alive = bool(btc_bars and (now_sec - btc_bars[-1].ts_sec) <= 5)
+            ws_alive = bool(btc_bars and (now_sec - btc_bars[-1].ts_sec) <= 15)
             if not ws_alive:
-                return False, "VETO: Luồng WebSocket tạm gián đoạn (>5s)"
+                return False, "VETO: Luồng WebSocket tạm gián đoạn (>15s)"
 
             history = self.bars.get(coin)
             is_hot_coin = coin in self.hot_coin_expiry
             if not history or (not is_hot_coin and len(history) < 18):
-                return False, "Thiếu dữ liệu 1s để xác minh 15s cuối"
+                return False, "Thiếu dữ liệu 3s để xác minh 15s cuối"
 
             recent_15s = [b for b in history if b.ts_sec >= (now_sec - 18)]
             if not is_hot_coin and len(recent_15s) < 8:
@@ -468,7 +468,7 @@ class HyperliquidFlowGatekeeper:
             base_net = abs(float(signal_whale_net))
 
             # 1. Chặn thanh khoản 15s cuối quá mỏng
-            min_vol_15s = max(15_000.0, whale_thr * 0.50)
+            min_vol_15s = max(8_000.0, whale_thr * 0.50)
             if vol_15s < min_vol_15s:
                 return False, f"VETO: Thanh khoản 15s quá mỏng (${vol_15s:,.0f} < ${min_vol_15s:,.0f})"
 
@@ -518,8 +518,8 @@ class HyperliquidFlowGatekeeper:
             )
 
             veto_limit = max(whale_thr * 1.2, base_net * 0.25)
-            flip_limit = max(whale_thr * 2.0, base_net * 0.45)
-            abs_vol_limit = max(120_000.0, whale_thr * 6.5)
+            flip_limit = max(whale_thr * 2.0, base_net * 0.40)
+            abs_vol_limit = max(100_000.0, whale_thr * 6.5)
 
             obi_start = recent_15s[0].obi if recent_15s else obi_now
             obi_shift = obi_now - obi_start
@@ -549,8 +549,8 @@ class HyperliquidFlowGatekeeper:
                     smart_follow_tag = (
                         f" | SMART_FOLLOW={best_addr[:8]}..(WR={best_info['win_rate']}%,PF={best_info['profit_factor']})"
                     )
-                    # Có ví win-rate cao dẫn hướng + chỉ số thuận -> giảm 25% ngưỡng khắt khe dòng tiền
-                    veto_limit *= 0.75
+                    # Có ví win-rate cao dẫn hướng + chỉ số thuận -> giảm 35% ngưỡng khắt khe dòng tiền
+                    veto_limit *= 0.65
 
             if side == "LONG":
                 if (
@@ -579,7 +579,7 @@ class HyperliquidFlowGatekeeper:
                     return False, f"VETO: Quét giá thanh khoản mỏng (Kyle={kyle_lambda:.2f}, Vol15s=${vol_15s:,.0f})"
 
                 retrace_ratio = abs(cvd_15s) / max(abs(signal_whale_net), 1.0)
-                if cvd_15s < -(whale_thr * 0.35) and h_buy < 0.25 and (retrace_ratio > 0.15 or h_sell >= 0.75):
+                if cvd_15s < -(whale_thr * 0.35) and h_buy < 0.35 and (retrace_ratio > 0.15 or h_sell >= 0.65):
                     return False, f"VETO: Lực bán quay lại áp đảo sau khi đóng nến (CVD15s=${cvd_15s:+,.0f}, HkSell={h_sell:.2f})"
                 extra = f" | {wave_note}" if wave_note else ""
                 return True, f"PASS: Dòng tiền 15s ủng hộ Long (CVD15s=${cvd_15s:+,.0f}, Hk={h_buy:.2f}/{h_sell:.2f}, Kyle={kyle_lambda:.2f}, dOBI={obi_shift:+.2f}, R={tail_ratio:.2f}{smart_follow_tag}{extra})"
@@ -611,7 +611,7 @@ class HyperliquidFlowGatekeeper:
                     return False, f"VETO: Đạp giá thanh khoản mỏng (Kyle={kyle_lambda:.2f}, Vol15s=${vol_15s:,.0f})"
 
                 retrace_ratio = abs(cvd_15s) / max(abs(signal_whale_net), 1.0)
-                if cvd_15s > (whale_thr * 0.35) and h_sell < 0.25 and (retrace_ratio > 0.15 or h_buy >= 0.75):
+                if cvd_15s > (whale_thr * 0.35) and h_sell < 0.35 and (retrace_ratio > 0.15 or h_buy >= 0.65):
                     return False, f"VETO: Lực mua quay lại áp đảo sau khi đóng nến (CVD15s=+${cvd_15s:,.0f}, HkBuy={h_buy:.2f})"
                 extra = f" | {wave_note}" if wave_note else ""
                 return True, f"PASS: Dòng tiền 15s ủng hộ Short (CVD15s=${cvd_15s:+,.0f}, Hk={h_buy:.2f}/{h_sell:.2f}, Kyle={kyle_lambda:.2f}, dOBI={obi_shift:+.2f}, R={tail_ratio:.2f}{smart_follow_tag}{extra})"
@@ -635,7 +635,7 @@ class HyperliquidFlowGatekeeper:
                 return float(min(max(p95, 3_500.0), 100_000.0))
 
         is_hot = coin in getattr(self, "hot_coin_expiry", {})
-        return 6_000.0 if is_hot else 12_000.0
+        return 5_000.0 if is_hot else 10_000.0
 
     def _build_coin_diag(self, coin: str, now_ts: float) -> dict | None:
         """Tính toán nhanh các chỉ số 1s->30s + Hawkes và lý do cụ thể mã chưa kích hoạt Gate 1."""
@@ -653,7 +653,7 @@ class HyperliquidFlowGatekeeper:
         whale_thr = self._get_whale_threshold(coin)
         req_hist = 15 if is_hot else int(globals().get("MIN_HISTORY_SEC", 15))
 
-        if hist_len < 5:
+        if hist_len < 6:
             return {
                 "coin": coin,
                 "is_hot": is_hot,
@@ -665,7 +665,7 @@ class HyperliquidFlowGatekeeper:
                 "px_chg_30s": 0.0,
                 "hk_dom": 0.0,
                 "hk_accel": 0.0,
-                "reason": f"Đang khởi tạo dữ liệu 1s ({hist_len}/5s)",
+                "reason": f"Đang khởi tạo dữ liệu 3s ({hist_len}/6s)",
             }
 
         recent_30 = bars_list[-30:]
@@ -697,7 +697,7 @@ class HyperliquidFlowGatekeeper:
                 if std_b > 1e-6:
                     z_10s = (cvd_10s - mean_b) / std_b
 
-        abs_vol_limit = max(55_000.0, whale_thr * 4.5)
+        abs_vol_limit = max(50_000.0, whale_thr * 4.0)
         min_whale_net = whale_thr * 1.2
 
         if hist_len < req_hist:
@@ -864,7 +864,7 @@ class HyperliquidFlowGatekeeper:
                 continue
 
     def _rotate_bar(self, coin: str, ts_sec: int, px: float) -> SecondBar:
-        """Đóng gói nến 1s cũ khi sang giây mới, đẩy vào SQLite và kích hoạt Gate 1."""
+        """Đóng gói nến 3s cũ khi sang giây mới, đẩy vào SQLite và kích hoạt Gate 1."""
         completed_bar: Optional[SecondBar] = None
 
         with self._lock:
@@ -899,8 +899,8 @@ class HyperliquidFlowGatekeeper:
             completed_bar = cur
 
             gap = ts_sec - cur.ts_sec
-            if 1 < gap <= 15:
-                for fill_ts in range(cur.ts_sec + 1, ts_sec):
+            if 3 < gap <= 15:
+                for fill_ts in range(cur.ts_sec + 3, ts_sec):
                     flat_bar = SecondBar(
                         ts_sec=fill_ts,
                         open_px=cur.close_px,
@@ -1014,7 +1014,7 @@ class HyperliquidFlowGatekeeper:
             if (recent_30s[-1].ts_sec - recent_30s[0].ts_sec) > 32:
                 return
 
-            deltas_1s = np.array([b.delta_usd for b in history], dtype=np.float64)
+            deltas_3s = np.array([b.delta_usd for b in history], dtype=np.float64)
 
         now_ts = recent_10s[-1].ts_sec
         if now_ts - self.last_alert_ts[coin] < 25:
@@ -1027,7 +1027,7 @@ class HyperliquidFlowGatekeeper:
         total_10s = buy_10s + sell_10s
         vol_15s = sum(b.total_vol_usd for b in recent_30s[-15:])
 
-        has_full_baseline = len(deltas_1s) >= MIN_HISTORY_SEC
+        has_full_baseline = len(deltas_3s) >= MIN_HISTORY_SEC
         if has_full_baseline:
             rolling_10s = np.convolve(deltas_1s, np.ones(10), mode="valid")
             mean_10s = np.mean(rolling_10s)
@@ -1073,7 +1073,7 @@ class HyperliquidFlowGatekeeper:
         whale_net = sum(b.whale_buy_usd - b.whale_sell_usd for b in window)
         obi_now = recent_10s[-1].obi
 
-        abs_vol_limit = max(55_000.0, whale_thr * 4.5)
+        abs_vol_limit = max(50_000.0, whale_thr * 4.0)
         is_absorbed = (vol_15s > abs_vol_limit) and (abs(px_pct) < 0.08)
 
         min_whale_net = whale_thr * (1.0 if not has_full_baseline else 1.2)
@@ -1097,7 +1097,7 @@ class HyperliquidFlowGatekeeper:
             and oi_pct > 0.015
             and whale_net >= min_whale_net
             and not is_absorbed
-            and not (obi_now > 0.70 and cvd_10s < 0)
+            and not (obi_now > 0.65 and cvd_10s < 0)
         ):
             mode = "HOT_ALTCOIN_FAST" if not has_full_baseline else ("SMART_MONEY_FAST_10S" if use_fast_long else "WHALE_CLUSTER_30S")
             hk_bonus = min(0.06, max(0.0, accel_buy * 0.03))
@@ -1128,7 +1128,7 @@ class HyperliquidFlowGatekeeper:
             and oi_pct > 0.015
             and whale_net <= -min_whale_net
             and not is_absorbed
-            and not (obi_now < -0.70 and cvd_10s > 0)
+            and not (obi_now < -0.65 and cvd_10s > 0)
         ):
             mode = "HOT_ALTCOIN_FAST" if not has_full_baseline else ("SMART_MONEY_FAST_10S" if use_fast_short else "WHALE_CLUSTER_30S")
             hk_bonus = min(0.06, max(0.0, accel_sell * 0.03))
