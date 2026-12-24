@@ -1,8 +1,8 @@
-"""Connect the 1s HyperliquidFlowGatekeeper (Gate 1/Gate 2) & Hot-Slot radar to TradingAgents council analysis for paper-only evaluation.
+"""Connect the 3s HyperliquidFlowGatekeeper (Gate 1/Gate 2) & Hot-Slot radar to TradingAgents council analysis for paper-only evaluation.
 
 Data sources:
-- Hyperliquid perp: 1s WebSocket trades & wallet bursts, l2Book (OBI), HTTP metaAndAssetCtxs (open interest, funding, 24h volume), 1m candle baseline, SQLite 1s flow DB, and the paper outcome evaluator.
-- Liquidity & flow context in the prompt: SCAN_INFO (1s/10s/30s Z-score, CVD, whale net flow, OBI, OI%, and rolling 30s flow history).
+- Hyperliquid perp: 3s WebSocket trades & wallet bursts, l2Book (OBI), HTTP metaAndAssetCtxs (open interest, funding, 24h volume), 1m candle baseline, SQLite 3s flow DB, and the paper outcome evaluator.
+- Liquidity & flow context in the prompt: SCAN_INFO (3s/10s/30s Z-score, CVD, whale net flow, OBI, OI%, and rolling 30s flow history).
 
 The pinned TradingAgents council analysis source remains unchanged. BUY=LONG/SELL=SHORT are paper decisions only;
 live orders stay disabled.
@@ -213,7 +213,7 @@ def _get_open_symbols() -> list[str]:
 
 
 def build_flow_scan_line(signal: FlowSignal, day_vol_usd: float = 0.0) -> str:
-    """Format dữ liệu dòng tiền 1s + vol24h chuẩn cho Hội đồng, Bridge và is_small_alt()."""
+    """Format dữ liệu dòng tiền 3s + vol24h chuẩn cho Hội đồng, Bridge và is_small_alt()."""
     vol_part = f"vol24h=${day_vol_usd:,.0f} " if day_vol_usd > 0 else ""
     return (
         f"[1S-WHALE-FLOW {signal.trigger_mode}] dir={signal.direction} "
@@ -272,7 +272,7 @@ SHORT_NOTE = (
     "Exit on orderflow reversal, OI drop, or momentum exhaustion. "
     "BUY = LONG, SELL = SHORT, HOLD = no new position. "
     "Prioritize capital preservation: treat Python's `anti_trap_gate` warnings as contextual guidance rather than rigid blocks; "
-    "avoid chasing exhausted trends (extreme RSI 1h), and focus council judgment on higher-timeframe key levels, peak/bottom exhaustion reversals backed by 1s whale flow, and absorption traps."
+    "avoid chasing exhausted trends (extreme RSI 1h), and focus council judgment on higher-timeframe key levels, peak/bottom exhaustion reversals backed by 3s whale flow, and absorption traps."
 )
 
 SHORT_RULES = (
@@ -716,7 +716,7 @@ def wait_for_pending_candles(decisions: list[Decision]) -> None:
 
 
 def _build_rich_council_context(ticker: str, alt_sym: str) -> dict:
-    """Gộp đầy đủ dữ liệu 1s Whale Flow + Orderbook + Funding + OI + Nến + Luật vào cho Hội đồng."""
+    """Gộp đầy đủ dữ liệu 3s Whale Flow + Orderbook + Funding + OI + Nến + Luật vào cho Hội đồng."""
     norm = alt_sym.upper()
     row = SCAN_ROWS.get(norm) or SCAN_ROWS.get(ticker.replace("-", "/").upper()) or {}
     scan_line = SCAN_INFO.get(norm) or SCAN_INFO.get(ticker.replace("-", "/").upper()) or ""
@@ -875,7 +875,7 @@ def _build_rich_council_context(ticker: str, alt_sym: str) -> dict:
         and oi_chg > 0.0
         and tf_1m == "UP"
         and ob_imb >= (-0.25 if z_10s >= 5.0 else -0.15)
-        and rsi_1h <= 74.0
+        and rsi_1h <= 68.0
     )
     whale_short = (
         whale_dir == "SHORT"
@@ -883,7 +883,7 @@ def _build_rich_council_context(ticker: str, alt_sym: str) -> dict:
         and oi_chg > 0.0
         and tf_1m == "DOWN"
         and ob_imb <= (0.25 if z_10s <= -5.0 else 0.15)
-        and rsi_1h >= 26.0
+        and rsi_1h >= 32.0
     )
 
     long_ok = (memory_block_reason is None)
@@ -903,14 +903,14 @@ def _build_rich_council_context(ticker: str, alt_sym: str) -> dict:
     if vol_ratio > 0 and vol_ratio < 0.85 and not (whale_long or whale_short):
         trap_warnings.append(f"THANH KHOẢN YẾU: volume_ratio={vol_ratio:.2f} < 0.85 -> Dễ bị trượt giá hoặc kéo râu giả.")
     if whale_long and not (trend_long or surge_long or early_long):
-        trap_warnings.append(f"XUNG LỰC CÁ VOI 1S LONG: Z={z_10s:+.2f}, OI={oi_chg:+.4f}%, 1m={tf_1m}.")
+        trap_warnings.append(f"XUNG LỰC CÁ VOI 3S LONG: Z={z_10s:+.2f}, OI={oi_chg:+.4f}%, 1m={tf_1m}.")
     elif early_long and not trend_long:
         trap_warnings.append(f"CHÂN SÓNG SỚM LONG: 1m+5m+15m đồng thuận UP kèm vol {vol_ratio:.2f}x và OB {ob_imb:+.2f}.")
     elif surge_long and not trend_long:
         trap_warnings.append(f"SURGE LONG: Volume nổ {vol_ratio:.2f}x kèm 5m+15m UP.")
 
     if whale_short and not (trend_short or surge_short or early_short):
-        trap_warnings.append(f"XUNG LỰC CÁ VOI 1S SHORT: Z={z_10s:+.2f}, OI={oi_chg:+.4f}%, 1m={tf_1m}.")
+        trap_warnings.append(f"XUNG LỰC CÁ VOI 3S SHORT: Z={z_10s:+.2f}, OI={oi_chg:+.4f}%, 1m={tf_1m}.")
     elif early_short and not trend_short:
         trap_warnings.append(f"CHÂN SÓNG SỚM SHORT: 1m+5m+15m đồng thuận DOWN kèm vol {vol_ratio:.2f}x và OB {ob_imb:+.2f}.")
     elif surge_short and not trend_short:
@@ -1030,7 +1030,7 @@ def main() -> int:
     radar.start()
 
     MAX_OPEN_POSITIONS = 5
-    COOLDOWN_PER_COIN_SEC = 300  # Không phân tích lại cùng 1 mã trong 15 phút
+    COOLDOWN_PER_COIN_SEC = 300  # Không phân tích lại cùng 1 mã khi thanh khoản yếu trong 5 phút
     last_council_ts: dict[str, float] = {}
     decisions: list[Decision] = []
 
@@ -1318,7 +1318,7 @@ def main() -> int:
                 print(f"PAPER WIN RATE: {len(wins) / len(measured):.2%}")
 
     except KeyboardInterrupt:
-        print("\n[SHUTDOWN] Đang dừng hệ thống và lưu dữ liệu 1s xuống SQLite...")
+        print("\n[SHUTDOWN] Đang dừng hệ thống và lưu dữ liệu 3s xuống SQLite...")
     finally:
         radar.stop()
         gatekeeper.stop()
