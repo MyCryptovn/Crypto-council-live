@@ -96,10 +96,16 @@ def _history(symbol: str) -> pd.DataFrame:
 
 
 @lru_cache(maxsize=256)
+_LIVE_MARKET_CACHE: dict[str, tuple[float, dict]] = {}
 def _live_market(symbol: str) -> dict:
     coin = _hl_coin_name(symbol)
     if ":" in coin:
         raise RuntimeError(f"HIP-3 market {coin}: no live context from this endpoint")
+    now_ts = time.time()
+    cached = _LIVE_MARKET_CACHE.get(coin)
+    if cached and (now_ts - cached[0]) < 15.0:
+        return cached[1]
+
     data = _hl_retry(lambda: hyper_post({"type": "metaAndAssetCtxs"}))
     names = [u["name"] for u in data[0]["universe"]]
     if coin not in names:
@@ -107,7 +113,7 @@ def _live_market(symbol: str) -> dict:
     ctx = data[1][names.index(coin)]
     mark = float(ctx["markPx"])
     oi_units = float(ctx["openInterest"])
-    return {
+    result = {
         "name": coin,
         "current_price": mark,
         "open_interest_usd": oi_units * mark,
@@ -115,6 +121,8 @@ def _live_market(symbol: str) -> dict:
         "funding": float(ctx["funding"]),
         "premium": ctx.get("premium"),
     }
+    _LIVE_MARKET_CACHE[coin] = (now_ts, result)
+    return result
 
 
 def _indicators(df: pd.DataFrame) -> pd.DataFrame:
