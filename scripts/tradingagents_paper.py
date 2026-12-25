@@ -1032,7 +1032,7 @@ def run_with_retry(ticker: str, trade_date: str) -> tuple[str, float]:
                 if REASONS[ticker]:
                     print(f"REASON {ticker}: {REASONS[ticker][:400]}")
 
-                # Lấy confidence từ council; nếu chưa có thì lấy từ điểm Gatekeeper (thang 0-1) hoặc scanner cũ (thang 0-100)
+                # Lấy confidence từ council; nếu chưa có thì lấy từ điểm Gatekeeper (thang 0-100)
                 raw_conf = res.get("confidence")
                 if raw_conf is not None:
                     conf = float(raw_conf)
@@ -1121,7 +1121,7 @@ def main() -> int:
                 break
 
             # TẦNG 1: Chờ tín hiệu bơm/xả thật từ FlowGatekeeper
-            signal = gatekeeper.poll_signal(timeout=1.0)
+            signal = gatekeeper.poll_signal(timeout=3.0)
             if signal is None:
                 if time.time() - last_diag_ts >= 30.0:
                     gatekeeper.report_30s_diagnostics()
