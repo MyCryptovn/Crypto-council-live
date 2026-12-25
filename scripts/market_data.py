@@ -95,8 +95,9 @@ def _history(symbol: str) -> pd.DataFrame:
         raise RuntimeError(f"No Hyperliquid price history for {symbol}") from exc
 
 
-@lru_cache(maxsize=256)
 _LIVE_MARKET_CACHE: dict[str, tuple[float, dict]] = {}
+
+
 def _live_market(symbol: str) -> dict:
     coin = _hl_coin_name(symbol)
     if ":" in coin:
