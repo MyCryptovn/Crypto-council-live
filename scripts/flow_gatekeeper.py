@@ -335,7 +335,7 @@ class HyperliquidFlowGatekeeper:
                     PRIMARY KEY (coin, ts_sec)
                 )
             """)
-            conn.execute("CREATE INDEX IF NOT EXISTS idx_flow_1s_coin_ts ON flow_1s (coin, ts_sec);")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_flow_3s_coin_ts ON flow_3s (coin, ts_sec);")
 
     def _load_history_from_db(self):
         """Nạp tối đa 12 giờ dữ liệu 3s gần nhất từ SQLite vào RAM khi khởi động."""
