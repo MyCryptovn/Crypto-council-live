@@ -18,3 +18,15 @@ __pycache__/
 # Kết quả run sinh ra tự động (nếu chỉ muốn lưu artifact hoặc commit sổ riêng)
 tradingagents-council-paper-results/
 bridge-council-results/
+
+# Dữ liệu sổ cái, bộ nhớ, DB & môi trường chạy trực tiếp trên VPS
+paper-ledger-hl/
+brain_memory/
+data/fills/
+scripts/trading_system/data/
+hl_gatekeeper.db*
+*.db-shm
+*.db-wal
+.web_auth
+venv/
+safe_web.py*
