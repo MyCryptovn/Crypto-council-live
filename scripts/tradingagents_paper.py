@@ -216,7 +216,7 @@ def build_flow_scan_line(signal: FlowSignal, day_vol_usd: float = 0.0) -> str:
     """Format dữ liệu dòng tiền 3s + vol24h chuẩn cho Hội đồng, Bridge và is_small_alt()."""
     vol_part = f"vol24h=${day_vol_usd:,.0f} " if day_vol_usd > 0 else ""
     return (
-        f"[1S-WHALE-FLOW {signal.trigger_mode}] dir={signal.direction} "
+        f"[3S-WHALE-FLOW {signal.trigger_mode}] dir={signal.direction} "
         f"{vol_part}mtf_score={signal.confidence_score:.2f} z10s={signal.z_score_10s:+.2f} "
         f"cvd10s=${signal.cvd_10s_usd:,.0f} cvd30s=${signal.cvd_30s_usd:,.0f} "
         f"oi_chg={signal.oi_change_pct:+.4f}% whales={signal.whale_count}(net=${signal.whale_net_usd:,.0f}) "
@@ -267,7 +267,7 @@ REQUIRE_DIRECTION = os.getenv("REQUIRE_DIRECTION", "1") == "1"
 SCAN_ROWS = {}
 REASONS = {}
 SHORT_NOTE = (
-    "TRADING HORIZON: intraday momentum perp triggered by 1s-30s whale orderflow, "
+    "TRADING HORIZON: intraday momentum perp triggered by 3s-30s whale orderflow, "
     "typical hold 15m to 4h (max 12h), tight structural stop about 1.0 to 1.8 percent. "
     "Exit on orderflow reversal, OI drop, or momentum exhaustion. "
     "BUY = LONG, SELL = SHORT, HOLD = no new position. "
@@ -278,8 +278,8 @@ SHORT_NOTE = (
 SHORT_RULES = (
     "LUẬT BẮT BUỘC CỦA HỘI ĐỒNG:\n"
     "1. Cổng ngữ cảnh (`anti_trap_gate`): Chỉ khóa cứng khi `allow_long_abc=False` và `allow_short_abc=False` (do dính Cooldown 2h hoặc trần lỗ ngày). "
-    "Các cảnh báo lệch khung `15m/1h` hoặc `RSI 1h` quá mua/quá bán là thông tin tham khảo: KHÔNG đu theo xu hướng đã kéo dài cạn lực, nhưng ĐƯỢC PHÉP bắt đảo chiều đỉnh/đáy nếu dòng tiền cá voi 1s (`z10s`, `cvd`, `taker_buy`) đảo chiều mạnh rõ rệt.\n"
-    "2. Lọc bẫy dòng tiền 1s trong `scan_line` (`z10s`, `cvd10s`, `cvd30s`, `oi_chg`, `whales`, `smart_wallets`, `obi`):\n"
+    "Các cảnh báo lệch khung `15m/1h` hoặc `RSI 1h` quá mua/quá bán là thông tin tham khảo: KHÔNG đu theo xu hướng đã kéo dài cạn lực, nhưng ĐƯỢC PHÉP bắt đảo chiều đỉnh/đáy nếu dòng tiền cá voi 3s (`z10s`, `cvd`, `taker_buy`) đảo chiều mạnh rõ rệt.\n"
+    "2. Lọc bẫy dòng tiền 3s trong `scan_line` (`z10s`, `cvd10s`, `cvd30s`, `oi_chg`, `whales`, `smart_wallets`, `obi`):\n"
     "   - Bẫy Squeeze (không có tiền mới): Nếu `oi_chg <= 0` (OI giảm hoặc đi ngang khi giá giật mạnh) -> trả về HOLD.\n"
     "   - Bẫy Tường hấp thụ (Absorption): Nếu BUY mà sổ lệnh lệch bán nặng (`obi <= -0.45`) hoặc SELL mà sổ lệnh đỡ mua nặng (`obi >= +0.45`) -> trả về HOLD.\n"
     "   - Bẫy Hụt hơi / Quay xe: Nếu `cvd10s` đã đảo dấu ngược chiều với `cvd30s` (cá voi vừa ngừng đẩy hoặc chốt ngược trong 10s cuối) -> trả về HOLD.\n"
@@ -313,51 +313,122 @@ def hl_perp_note(symbol: str) -> str:
     )
 
 
+ACTIVE_GATEKEEPER = None
+
+
+def _pull_live_flowgate(coin: str) -> dict:
+    """Lấy trực tiếp snapshot dòng tiền & giá live mới nhất từ FlowGatekeeper."""
+    gk = ACTIVE_GATEKEEPER
+    if gk is None:
+        return {}
+    snap = {}
+    for meth in ("get_live_snapshot", "get_coin_snapshot", "get_snapshot", "snapshot", "get_metrics"):
+        fn = getattr(gk, meth, None)
+        if callable(fn):
+            try:
+                res = fn(coin)
+                if isinstance(res, dict) and res:
+                    snap.update(res)
+                    break
+            except Exception:
+                pass
+    if not snap:
+        for attr in ("latest_metrics", "metrics", "live_state", "coin_state", "states", "flow_state"):
+            box = getattr(gk, attr, None)
+            if isinstance(box, dict):
+                item = box.get(coin) or box.get(coin.upper()) or box.get(f"{coin}/USD")
+                if isinstance(item, dict):
+                    snap.update(item)
+                    break
+                elif hasattr(item, "__dict__"):
+                    snap.update({k: v for k, v in vars(item).items() if not k.startswith("_")})
+                    break
+    if snap:
+        snap["_source"] = "FLOWGATE_LIVE_3S"
+        snap["_fetched_at_ts"] = round(time.time(), 2)
+    return snap
+
+
 def run_tradingagents(ticker: str, trade_date: str) -> str:
     """Run crypto-native multi-agent council over Hyperliquid market context."""
     from scripts.crypto_council import run_crypto_council
-    from scripts.market_data import crypto_identity
+    import re
 
     norm = ticker.replace("-", "/").strip().upper()
     alt_sym = norm if "/" in norm else f"{norm}/USD"
-    scan_ctx = (
-        SCAN_INFO.get(norm)
-        or SCAN_INFO.get(alt_sym)
-        or SCAN_ROWS.get(norm)
-        or SCAN_ROWS.get(alt_sym)
-        or {}
-    )
-    if isinstance(scan_ctx, dict):
-        context: dict | str = {**scan_ctx, "identity": crypto_identity(alt_sym)}
-    else:
-        context = f"{scan_ctx}\n{crypto_identity(alt_sym)}"
+    coin_only = alt_sym.split("/")[0]
 
-    # Gộp thêm dữ liệu nến & dòng tiền chuyên sâu của Hyperliquid nếu có kèm báo cáo
-    for fn_import in (
-        ("scripts.candle_note", "candle_note"),
-        ("scripts.hl_note", "hl_note"),
-        ("scripts.hl_rich_note", "hl_rich_note"),
-        ("scripts.hl_feeder", "hl_feeder")
-    ):
-        try:
-            mod = __import__(fn_import[0], fromlist=[fn_import[1]])
-            note = getattr(mod, fn_import[1])(ticker)
-            if note:
-                if isinstance(context, dict):
-                    context[fn_import[1]] = note
-                else:
-                    context = f"{context}\n{note}"
-        except Exception:
-            pass
+    # Dùng trực tiếp context đầy đủ (identity, 4 hàm note và anti_trap_gate)
+    context = _build_rich_council_context(ticker, alt_sym)
+
+    # Bổ sung thêm snapshot dòng tiền live trực tiếp từ FlowGatekeeper nếu có
+    live_fg = _pull_live_flowgate(coin_only)
+    if live_fg and isinstance(context, dict):
+        context["flowgate_live"] = live_fg
 
     res = run_crypto_council(
         symbol=alt_sym,
         trade_date=trade_date,
         market_context=context,
     )
-    REASONS[ticker] = str(res.get("judge_verdict", ""))[:1500]
+    decision = str(res.get("decision", "HOLD")).strip().upper()
+    verdict = str(res.get("judge_verdict", ""))
+
+    # Chốt chặn cứng chống bắt đỉnh/đáy ngược sóng khi 15m và 1h vẫn đồng thuận
+    try:
+        def _norm_dir(val: object) -> str | None:
+            s = str(val or "").strip().upper()
+            if s in {"UP", "BULL", "BULLISH", "LONG"}:
+                return "UP"
+            if s in {"DOWN", "BEAR", "BEARISH", "SHORT"}:
+                return "DOWN"
+            return None
+
+        t15m = t1h = None
+        rsi1h: float | None = None
+
+        if isinstance(context, dict):
+            gate = context.get("anti_trap_gate") if isinstance(context.get("anti_trap_gate"), dict) else {}
+            t15m = _norm_dir(gate.get("tf_15m"))
+            t1h = _norm_dir(gate.get("tf_1h"))
+            if gate.get("rsi_1h") is not None:
+                try:
+                    rsi1h = float(gate["rsi_1h"])
+                except Exception:
+                    pass
+
+        if t15m is None or t1h is None or rsi1h is None:
+            raw_ctx = json.dumps(context, ensure_ascii=False) if isinstance(context, dict) else str(context)
+            if t15m is None:
+                m15 = re.search(r'(?:trend[_]?15m|tf[_]?15m|15m)\s*[:=]\s*["\']?(UP|DOWN|BULL|BEAR|LONG|SHORT)', raw_ctx, re.I)
+                if m15:
+                    t15m = _norm_dir(m15.group(1))
+            if t1h is None:
+                m1h = re.search(r'(?:trend[_]?1h|tf[_]?1h|1h)\s*[:=]\s*["\']?(UP|DOWN|BULL|BEAR|LONG|SHORT)', raw_ctx, re.I)
+                if m1h:
+                    t1h = _norm_dir(m1h.group(1))
+            if rsi1h is None:
+                m_rsi = re.search(r'(?:rsi[_]?1h|rsi14[_]?1h|RSI\s*1h)\s*[:=]?\s*([0-9]+(?:\.[0-9]+)?)', raw_ctx, re.I)
+                if m_rsi:
+                    rsi1h = float(m_rsi.group(1))
+
+        veto_msg = ""
+        if decision in {"SELL", "UNDERWEIGHT"} and t1h == "UP" and t15m == "UP" and (rsi1h is None or rsi1h < 74.0):
+            rsi_txt = f"{rsi1h:.1f}" if rsi1h is not None else "?"
+            veto_msg = f"[Chốt chặn 15m/1h]: VETO SELL ngược sóng (15m=UP, 1h=UP, RSI1h={rsi_txt} < 74)"
+        elif decision in {"BUY", "OVERWEIGHT"} and t1h == "DOWN" and t15m == "DOWN" and (rsi1h is None or rsi1h > 26.0):
+            rsi_txt = f"{rsi1h:.1f}" if rsi1h is not None else "?"
+            veto_msg = f"[Chốt chặn 15m/1h]: VETO BUY ngược sóng (15m=DOWN, 1h=DOWN, RSI1h={rsi_txt} > 26)"
+
+        if veto_msg:
+            decision = "HOLD"
+            verdict = f"{veto_msg}\n{verdict}"
+    except Exception:
+        pass
+
+    REASONS[ticker] = verdict[:1500]
     print(f"REASON {ticker}: {REASONS[ticker][:600]}")
-    return res["decision"]
+    return decision
 
 def is_small_alt(symbol: str) -> bool:
     """Nhận diện altcoin nhỏ dựa trên volume 24h từ scanner."""
@@ -524,9 +595,9 @@ def confirm_1m_price_action(
     decision: str,
     initial_price: float,
     gatekeeper=None,
-    wait_sec: int = 45,
+    wait_sec: int = 60,
 ) -> tuple[bool, float, str]:
-    """Giám sát luồng sống 1s theo trọn nhịp cây nến 1m và soi riêng 12s cuối trước khi đóng nến."""
+    """Giám sát luồng sống 3s theo trọn nhịp cây nến 1m và soi riêng 12s cuối trước khi đóng nến."""
     if decision not in {"BUY", "OVERWEIGHT", "SELL", "UNDERWEIGHT"}:
         return True, initial_price, "NON_EXECUTABLE"
 
@@ -700,7 +771,7 @@ def confirm_3m_price_action(
     gatekeeper=None,
     wait_sec: int = 45,
 ) -> tuple[bool, float, str]:
-    """Wrapper tương thích ngược: chuyển tiếp sang xác nhận luồng sống 1s theo đóng nến 1m."""
+    """Wrapper tương thích ngược: chuyển tiếp sang xác nhận luồng sống 3s theo đóng nến 1m."""
     return confirm_1m_price_action(
         symbol=symbol,
         decision=decision,
@@ -875,7 +946,7 @@ def _build_rich_council_context(ticker: str, alt_sym: str) -> dict:
         and oi_chg > 0.0
         and tf_1m == "UP"
         and ob_imb >= (-0.25 if z_10s >= 5.0 else -0.15)
-        and rsi_1h <= 68.0
+        and rsi_1h <= 72.0
     )
     whale_short = (
         whale_dir == "SHORT"
@@ -883,7 +954,7 @@ def _build_rich_council_context(ticker: str, alt_sym: str) -> dict:
         and oi_chg > 0.0
         and tf_1m == "DOWN"
         and ob_imb <= (0.25 if z_10s <= -5.0 else 0.15)
-        and rsi_1h >= 32.0
+        and rsi_1h >= 28.0
     )
 
     long_ok = (memory_block_reason is None)
@@ -896,9 +967,9 @@ def _build_rich_council_context(ticker: str, alt_sym: str) -> dict:
         trap_warnings.append(f"LƯU Ý NGỮ CẢNH LONG: Chưa đạt chuẩn thuận khung tự động (1m={tf_1m}, 5m={tf_5m}, 15m={tf_15m}, 1h={tf_1h}, vol={vol_ratio:.2f}x) -> Hội đồng tự cân nhắc nếu bắt đáy kiệt sức có cá voi gom.")
     if not (trend_short or surge_short or early_short or whale_short):
         trap_warnings.append(f"LƯU Ý NGỮ CẢNH SHORT: Chưa đạt chuẩn thuận khung tự động (1m={tf_1m}, 5m={tf_5m}, 15m={tf_15m}, 1h={tf_1h}, vol={vol_ratio:.2f}x) -> Hội đồng tự cân nhắc nếu xả đỉnh kiệt sức có cá voi bán.")
-    if rsi_1h >= 68:
+    if rsi_1h >= 74:
         trap_warnings.append(f"CẢNH BÁO ĐÀ TĂNG KÉO DÀI: RSI 1h={rsi_1h:.1f} vùng quá mua -> Tránh FOMO đuổi LONG; ưu tiên canh tín hiệu cá voi xả chốt đỉnh để SHORT đảo chiều.")
-    if rsi_1h <= 32:
+    if rsi_1h <= 26:
         trap_warnings.append(f"CẢNH BÁO ĐÀ GIẢM KÉO DÀI: RSI 1h={rsi_1h:.1f} vùng quá bán -> Tránh FOMO đuổi SHORT; ưu tiên canh tín hiệu cá voi gom đáy để LONG đảo chiều.")
     if vol_ratio > 0 and vol_ratio < 0.85 and not (whale_long or whale_short):
         trap_warnings.append(f"THANH KHOẢN YẾU: volume_ratio={vol_ratio:.2f} < 0.85 -> Dễ bị trượt giá hoặc kéo râu giả.")
@@ -924,8 +995,8 @@ def _build_rich_council_context(ticker: str, alt_sym: str) -> dict:
         "orderbook_imbalance": round(ob_imb, 4),
         "volume_ratio_confirmation": round(vol_ratio, 4),
         "rsi_1h": round(rsi_1h, 2),
-        "whale_1s_z10s": round(z_10s, 2),
-        "whale_1s_oi_chg": round(oi_chg, 4),
+        "whale_3s_z10s": round(z_10s, 2),
+        "whale_3s_oi_chg": round(oi_chg, 4),
         "daily_pnl_pct": round(daily_pnl_pct, 2),
         "allow_long_abc": long_ok,
         "allow_short_abc": short_ok,
@@ -1016,7 +1087,7 @@ def main() -> int:
         sc = row.get("scores") or {}
         return max(float(sc.get("long_score", 0)), float(sc.get("short_score", 0)))
   
-    # Khởi chạy bộ quét cá voi 1s (tự nạp lại 12h từ SQLite) + Radar toàn sàn
+    # Khởi chạy bộ quét cá voi 3s (tự nạp lại 12h từ SQLite) + Radar toàn sàn
     gatekeeper = HyperliquidFlowGatekeeper(
         coins=WATCHLIST_CORE,
         whale_min_usd=WHALE_THRESHOLDS,
@@ -1025,17 +1096,18 @@ def main() -> int:
     )
     gatekeeper.seed_baseline_from_candles(WATCHLIST_CORE, lookback_minutes=15)
     gatekeeper.start_background()
+    globals()["ACTIVE_GATEKEEPER"] = gatekeeper
 
     radar = HyperliquidMarketRadar(gatekeeper=gatekeeper, max_hot_slots=10, poll_interval=5.0)
     radar.start()
 
     MAX_OPEN_POSITIONS = 5
-    COOLDOWN_PER_COIN_SEC = 300  # Không phân tích lại cùng 1 mã khi thanh khoản yếu trong 5 phút
+    COOLDOWN_PER_COIN_SEC = 180  # Không phân tích lại cùng 1 mã khi thanh khoản yếu trong 3 phút
     last_council_ts: dict[str, float] = {}
     decisions: list[Decision] = []
 
-    print("TRADINGAGENTS LIVE 1S-GATEKEEPER PAPER")
-    print("DATA: HYPERLIQUID WEBSOCKET (1s trades/wallets/oi/book + 12h SQLite baseline)")
+    print("TRADINGAGENTS LIVE 3S-GATEKEEPER PAPER")
+    print("DATA: HYPERLIQUID WEBSOCKET (3s trades/wallets/oi/book + 24h SQLite baseline)")
     print("AI: IN CRYPTO_COUNCIL(SUBAGENTS)")
     print(f"LLM PROVIDER: {provider}")
     print("PAPER BUY/SELL: ENABLED | REAL ORDERS: DISABLED")
@@ -1079,7 +1151,7 @@ def main() -> int:
 
             trade_date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
 
-            # Bơm dữ liệu dòng tiền 1s + vol24h + Hawkes vào SCAN_INFO để Hội đồng và is_small_alt đọc được
+            # Bơm dữ liệu dòng tiền 3s + vol24h + Hawkes vào SCAN_INFO để Hội đồng và is_small_alt đọc được
             hk_val = getattr(signal, "hawkes_intensity", 0.0)
             hk_acc = getattr(signal, "hawkes_accel", 0.0)
             day_vol = radar.latest_day_vol.get(signal.coin, 0.0)
