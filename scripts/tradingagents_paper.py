@@ -1253,6 +1253,37 @@ def main() -> int:
                 intended_side = "LONG" if item.decision in {"BUY", "OVERWEIGHT"} else "SHORT"
                 coin_hl = hl_coin_from_symbol(symbol)
 
+                has_open_pos = False
+                try:
+                    for _cand in ("/root/bot/paper-ledger-hl/ledger.json", "paper-ledger-hl/ledger.json"):
+                        if os.path.exists(_cand):
+                            with open(_cand, "r", encoding="utf-8") as _f:
+                                _ld = json.load(_f)
+                            _trs = _ld.get("trades", _ld) if isinstance(_ld, dict) else _ld
+                            for _t in _trs:
+                                if not isinstance(_t, dict):
+                                    continue
+                                _st = str(_t.get("status", "")).lower()
+                                _ac = str(_t.get("action") or _t.get("decision") or "").upper()
+                                _sy = str(_t.get("symbol") or _t.get("pair") or "").upper()
+                                if _ac in {"BUY", "SELL"} and _st not in {"closed", "settled", "cancelled"}:
+                                    if hl_coin_from_symbol(_sy) == coin_hl:
+                                        has_open_pos = True
+                                        break
+                            break
+                    else:
+                        has_open_pos = coin_hl in globals().get("SESSION_OPENED_SYMBOLS", set())
+                except Exception:
+                    has_open_pos = coin_hl in globals().get("SESSION_OPENED_SYMBOLS", set())
+
+                if not has_open_pos:
+                    globals().get("SESSION_OPENED_SYMBOLS", set()).discard(coin_hl)
+
+                if has_open_pos:
+                    print(f"{rank:02d} {symbol:12} -> SKIP (Đang có vị thế mở {coin_hl}, chống mở 2 đầu)")
+                    item.decision = "HOLD"
+                    conf = 0.0
+
                 if coin_hl in globals().get("SESSION_OPENED_SYMBOLS", set()):
                     print(f"{rank:02d} {symbol:12} -> SKIP (Đã mở lệnh {coin_hl} trong phiên này, chống mở 2 đầu)")
                     item.decision = "HOLD"
