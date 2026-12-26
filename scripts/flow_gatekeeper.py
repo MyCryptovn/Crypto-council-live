@@ -28,12 +28,12 @@ class FlowSignal:
     """Gói dữ liệu chuẩn hóa truyền từ Gatekeeper sang module phân tích."""
     coin: str
     direction: str                  # "LONG" hoặc "SHORT"
-    trigger_mode: str               # "SMART_MONEY_FAST_10S" hoặc "WHALE_CLUSTER_30S"
+    trigger_mode: str               # "SMART_MONEY_FAST_15S" hoặc "WHALE_CLUSTER_30S"
     timestamp: int
     price: float
     px_change_pct: float
     z_score_10s: float
-    cvd_10s_usd: float
+    cvd_15s_usd: float
     cvd_30s_usd: float
     oi_change_pct: float
     obi: float
@@ -172,7 +172,7 @@ class HyperliquidFlowGatekeeper:
 
         cache = getattr(self, "_ac", None)
         if not cache or (now_ts - cache[0]) > 60.0:
-            wm, wc, mc = 0.85, 42_000.0, 1.15
+            wm, wc, mc = 0.85, 35_000.0, 1.15
             ledger_paths = (
                 "/root/bot/paper-ledger-hl/ledger.json",
                 "/root/bot_data/paper-ledger-hl/ledger.json",
@@ -197,7 +197,7 @@ class HyperliquidFlowGatekeeper:
                             if wr < 0.45:
                                 wm, wc, mc = 0.90, 45_000.0, 0.85
                             elif wr >= 0.60:
-                                wm, wc, mc = 0.75, 38_000.0, 1.25
+                                wm, wc, mc = 0.75, 32_000.0, 1.25
                         break
             except Exception:
                 pass
@@ -222,12 +222,12 @@ class HyperliquidFlowGatekeeper:
 
         trend_long = (
             (d5 / v5) >= rq and d5 >= md
-            and c30 > 0 and c10 > 0 and z10 >= 0.85
+            and c30 > 0 and c10 > 0 and z10 >= 0.75
             and 0.08 <= px <= mc and obi >= -0.25 and wnet >= 0
         )
         trend_short = (
             (d5 / v5) <= -rq and d5 <= -md
-            and c30 < 0 and c10 < 0 and z10 <= -0.85
+            and c30 < 0 and c10 < 0 and z10 <= -0.75
             and -mc <= px <= -0.08 and obi <= 0.25 and wnet <= 0
         )
         return trend_long, trend_short, mc, cap
