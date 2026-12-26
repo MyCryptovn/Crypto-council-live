@@ -131,7 +131,7 @@ def parse_decisions():
 
     try:
         raw = subprocess.check_output(
-            ["journalctl", "-u", "hl-live", "--since", "today", "--grep", "REASON|->|^[0-9]{1,2} ", "--no-pager"],
+            ["journalctl", "-u", "hl-live", "-n", "5000", "--no-pager"],
             text=True,
             stderr=subprocess.STDOUT,
         )
