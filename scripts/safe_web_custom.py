@@ -111,9 +111,14 @@ def parse_ledger():
     return all_closed, vps_closed, opened
 
 
+_DEC_CACHE = {"ts": 0.0, "data": []}
+
 def parse_decisions():
-    import datetime, json, re, subprocess
+    import datetime, json, re, subprocess, time
     from pathlib import Path
+
+    if time.time() - _DEC_CACHE["ts"] < 10.0 and _DEC_CACHE["data"]:
+        return _DEC_CACHE["data"]
 
     out = []
     reasons_by_sym, side_rsn, prev_rsn = {}, {}, {}
@@ -126,7 +131,7 @@ def parse_decisions():
 
     try:
         raw = subprocess.check_output(
-            ["journalctl", "-u", "hl-live", "-n", "2000", "--no-pager"],
+            ["journalctl", "-u", "hl-live", "--since", "today", "--grep", "REASON|->|^[0-9]{1,2} ", "--no-pager"],
             text=True,
             stderr=subprocess.STDOUT,
         )
@@ -338,6 +343,11 @@ def parse_decisions():
     return out
 
 
+    _DEC_CACHE["ts"] = time.time()
+    _DEC_CACHE["data"] = out
+    return out
+
+
 def fmt_pnl(t):
     for k in ("pnl_pct", "net_pnl_pct", "return_pct", "roe_pct"):
         if t.get(k) is not None:
@@ -494,7 +504,7 @@ def render_home(scope="vps"):
 class H(SimpleHTTPRequestHandler):
     def send_html(self, body):
         if False:
-            body = body.replace("</body>", "<script>\n(function(){\n  if (window.__hlAutoInit) return;\n  window.__hlAutoInit = true;\n  let ar = localStorage.getItem('ar') !== '0';\n  function updBtn(){\n    let b = document.getElementById('ar-btn');\n    if (b){\n      b.textContent = ar ? 'Auto: 5s' : 'Tam dung';\n      b.style.color = ar ? '#3fb950' : '#8b949e';\n      b.style.borderColor = ar ? '#3fb950' : '#30363d';\n    }\n  }\n  window.toggleAR = function(){\n    ar = !ar;\n    localStorage.setItem('ar', ar ? '1' : '0');\n    updBtn();\n  };\n  updBtn();\n  setInterval(async () => {\n    if (!ar || document.hidden) return;\n    try {\n      let r = await fetch(location.href, {cache: 'no-store'});\n      if (!r.ok) return;\n      let d = new DOMParser().parseFromString(await r.text(), 'text/html');\n      let a = document.getElementById('app'), n = d.getElementById('app');\n      if (a && n) {\n        a.innerHTML = n.innerHTML;\n      } else if (d.body && document.body) {\n        let sy = window.scrollY;\n        document.body.innerHTML = d.body.innerHTML;\n        updBtn();\n        window.scrollTo(0, sy);\n      }\n    } catch (e) {}\n  }, 5000);\n})();\n</script></body>", 1)
+            body = body.replace("</body>", "<script>\n(function(){\n  if (window.__hlAutoInit) return;\n  window.__hlAutoInit = true;\n  let ar = localStorage.getItem('ar') !== '0';\n  function updBtn(){\n    let b = document.getElementById('ar-btn');\n    if (b){\n      b.textContent = ar ? 'Auto: 10s' : 'Tam dung';\n      b.style.color = ar ? '#3fb950' : '#8b949e';\n      b.style.borderColor = ar ? '#3fb950' : '#30363d';\n    }\n  }\n  window.toggleAR = function(){\n    ar = !ar;\n    localStorage.setItem('ar', ar ? '1' : '0');\n    updBtn();\n  };\n  updBtn();\n  setInterval(async () => {\n    if (!ar || document.hidden) return;\n    try {\n      let r = await fetch(location.href, {cache: 'no-store'});\n      if (!r.ok) return;\n      let d = new DOMParser().parseFromString(await r.text(), 'text/html');\n      let a = document.getElementById('app'), n = d.getElementById('app');\n      if (a && n) {\n        a.innerHTML = n.innerHTML;\n      } else if (d.body && document.body) {\n        let sy = window.scrollY;\n        document.body.innerHTML = d.body.innerHTML;\n        updBtn();\n        window.scrollTo(0, sy);\n      }\n    } catch (e) {}\n  }, 10000);\n})();\n</script></body>", 1)
         d = body.encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Type", "text/html;charset=utf-8")
