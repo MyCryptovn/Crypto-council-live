@@ -217,8 +217,8 @@ def build_flow_scan_line(signal: FlowSignal, day_vol_usd: float = 0.0) -> str:
     vol_part = f"vol24h=${day_vol_usd:,.0f} " if day_vol_usd > 0 else ""
     return (
         f"[3S-WHALE-FLOW {signal.trigger_mode}] dir={signal.direction} "
-        f"{vol_part}mtf_score={signal.confidence_score:.2f} z10s={signal.z_score_10s:+.2f} "
-        f"cvd10s=${signal.cvd_10s_usd:,.0f} cvd30s=${signal.cvd_30s_usd:,.0f} "
+        f"{vol_part}mtf_score={signal.confidence_score:.2f} z15s={signal.z_score_15s:+.2f} "
+        f"cvd15s=${signal.cvd_15s_usd:,.0f} cvd30s=${signal.cvd_30s_usd:,.0f} "
         f"oi_chg={signal.oi_change_pct:+.4f}% whales={signal.whale_count}(net=${signal.whale_net_usd:,.0f}) "
         f"smart_wallets={len(signal.smart_wallets_involved)} obi={signal.obi:+.2f}"
     )
@@ -285,7 +285,7 @@ SHORT_RULES = (
     "   - Bẫy Hụt hơi / Quay xe: Nếu `cvd10s` đã đảo dấu ngược chiều với `cvd30s` (cá voi vừa ngừng đẩy hoặc chốt ngược trong 10s cuối) -> trả về HOLD.\n"
     "   - Cản khung lớn: Từ chối vào lệnh nếu giá đang đâm thẳng vào kháng cự/hỗ trợ cứng khung 4h/1d mà chưa phá vỡ.\n"
     "3. Chấm điểm CONFIDENCE & Kỷ luật vốn:\n"
-    "   - Nếu vượt qua các bộ lọc trên, mạnh dạn chốt BUY/SELL; tăng CONFIDENCE (0.80–0.95) khi có `smart_wallets >= 1`, `|z10s| >= 3.0` và `oi_chg` tăng rõ rệt.\n"
+    "   - Nếu vượt qua các bộ lọc trên, mạnh dạn chốt BUY/SELL; tăng CONFIDENCE (0.80–0.95) khi có `smart_wallets >= 1`, `|z15s| >= 3.0` và `oi_chg` tăng rõ rệt.\n"
     "   - Tuyệt đối tuân thủ trạng thái Cooldown 2h (cấm vào lại mã vừa cắt lỗ) và trần lỗ ngày < 10%."
 )
 
