@@ -126,7 +126,7 @@ def parse_decisions():
 
     try:
         raw = subprocess.check_output(
-            ["journalctl", "-u", "hl-live", "--since", "today", "--no-pager"],
+            ["journalctl", "-u", "hl-live", "-n", "2000", "--no-pager"],
             text=True,
             stderr=subprocess.STDOUT,
         )
@@ -284,7 +284,7 @@ def parse_decisions():
                 pnl_s = f" | PnL={float(pnl):+.2f}$" if isinstance(pnl, (int, float)) else ""
                 orig = t.get("entry_reason") or t.get("reason") or side_rsn.get((sym, get_side(t))) or f"Đã khớp {get_side(t)} @ {ep}"
                 lat = reasons_by_sym.get(sym, "")
-                rsn = f"Lý do mở lệnh: {orig}" + (f"\n[Quét mới nhất]: {lat}" if lat and lat != orig else "")
+                rsn = f"Lý do mở lệnh: {orig}"
                 out.append({
                     "symbol": f"[DANG MO - OPEN] {sym}" + (f" ({ot})" if ot else ""),
                     "decision": f"{get_side(t)} | ENTRY={ep}{pnl_s}",
@@ -323,7 +323,7 @@ def parse_decisions():
                 lat = reasons_by_sym.get(sym, "")
                 ex = t.get("exit_reason") or ""
                 if is_open:
-                    rsn = f"Lý do mở lệnh: {orig or f'Đã khớp {get_side(t)} @ {ep}'}" + (f"\n[Quét mới nhất]: {lat}" if lat and lat != orig else "")
+                    rsn = f"Lý do mở lệnh: {orig or f'Đã khớp {get_side(t)} @ {ep}'}"
                 else:
                     rsn = f"Lý do chốt: {ex}\nLý do mở gốc: {orig}" if (ex and orig and ex != orig) else (ex or orig or "Lệnh đã chốt")
                 out.append({
@@ -493,7 +493,7 @@ def render_home(scope="vps"):
 
 class H(SimpleHTTPRequestHandler):
     def send_html(self, body):
-        if isinstance(body, str) and "ar-btn" in body and "</body>" in body:
+        if False:(body, str) and "ar-btn" in body and "</body>" in body:
             body = body.replace("</body>", "<script>\n(function(){\n  if (window.__hlAutoInit) return;\n  window.__hlAutoInit = true;\n  let ar = localStorage.getItem('ar') !== '0';\n  function updBtn(){\n    let b = document.getElementById('ar-btn');\n    if (b){\n      b.textContent = ar ? 'Auto: 5s' : 'Tam dung';\n      b.style.color = ar ? '#3fb950' : '#8b949e';\n      b.style.borderColor = ar ? '#3fb950' : '#30363d';\n    }\n  }\n  window.toggleAR = function(){\n    ar = !ar;\n    localStorage.setItem('ar', ar ? '1' : '0');\n    updBtn();\n  };\n  updBtn();\n  setInterval(async () => {\n    if (!ar || document.hidden) return;\n    try {\n      let r = await fetch(location.href, {cache: 'no-store'});\n      if (!r.ok) return;\n      let d = new DOMParser().parseFromString(await r.text(), 'text/html');\n      let a = document.getElementById('app'), n = d.getElementById('app');\n      if (a && n) {\n        a.innerHTML = n.innerHTML;\n      } else if (d.body && document.body) {\n        let sy = window.scrollY;\n        document.body.innerHTML = d.body.innerHTML;\n        updBtn();\n        window.scrollTo(0, sy);\n      }\n    } catch (e) {}\n  }, 5000);\n})();\n</script></body>", 1)
         d = body.encode("utf-8")
         self.send_response(200)
@@ -518,7 +518,7 @@ class H(SimpleHTTPRequestHandler):
                     raw_act = str(x.get("action") or x.get("raw") or "").upper()
                     sym = x.get("symbol") or x.get("pair") or "?"
                     px = x.get("price") or x.get("entry") or x.get("mid") or "-"
-                    rsn = get_reason(x) or "HOLD tai vong loc / Hoi dong"
+                    rsn = (get_reason(x) or "HOLD tai vong loc / Hoi dong").replace("$", "").replace("\\text{", "").replace("_{", "").replace("}", "").replace("\\", "")
                     if act.startswith("BUY/SELL"):
                         continue
                     if ("DA CHOT HOM NAY" in sym) or ("HOLD" in act) or ("SKIP" in act) or (raw_act in ("HOLD", "SKIP")):
@@ -531,7 +531,7 @@ class H(SimpleHTTPRequestHandler):
                 if open_out:
                     sections.append(f"=== VI THE DANG MO ({len(open_out)} LENH) ===\n" + "\n".join(open_out))
                 if trades_out:
-                    sections.append("=== TIN HIEU BUY / SELL DUOC DUYET ===\n" + "\n".join(trades_out))
+                    sections.append("=== DE XUAT BUY / SELL TU HOI DONG ===\n" + "\n".join(trades_out))
                 if holds_out:
                     sections.append("=== LENH CHOT & TIN HIEU HOLD / SKIP ===\n" + "\n".join(holds_out))
                 txt = "\n\n".join(sections) if sections else "Chua co quyet dinh Hoi dong nao."
