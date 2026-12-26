@@ -3,7 +3,7 @@ Bridge: Kết nối pipeline hội đồng (crypto_council) hiện tại
 với hệ thống BRAIN + REFLEX mới.
 
 Luồng chuẩn:
-  Scanner → Filter → Council (BRAIN) → Signal → Reflex + Risk Gate → PaperGate
+  Gatekeeper → Filter → Council (BRAIN) → Signal → Reflex + Risk Gate → PaperGate
 """
 
 from __future__ import annotations
@@ -64,7 +64,7 @@ def council_to_signal(
     # Confidence: ưu tiên số từ council, fallback theo strength/mtf
     conf = max(0.0, min(1.0, float(confidence)))
     if conf <= 0 and strength > 0:
-        conf = min(0.95, strength / 100.0)
+        conf = min(0.85, strength / 100.0)
 
     reg = Regime(regime) if isinstance(regime, str) and regime in Regime._value2member_map_ else Regime.UNKNOWN
 
@@ -168,10 +168,10 @@ def check_smart_cooldown(
 ) -> tuple[bool, str]:
     """
     Khóa thông minh chống vào lại ngay đáy/đỉnh hồi, nhưng vẫn mở cửa cho sóng 2:
-    - Nếu lệnh gần nhất của mã này bị CẮT LỖ (pnl < 0): khóa cứng 45 phút.
+    - Nếu lệnh gần nhất của mã này bị CẮT LỖ (pnl < 0): khóa cứng 30 phút.
     - Nếu lệnh gần nhất CHỐT LỜI (pnl >= 0):
-      + Khóa tối thiểu 12 phút đầu để tránh nhiễu ngay sau khi Watch đóng lệnh.
-      + Từ phút 12 đến phút 45: mở khóa ngay nếu giá phá tiếp vùng đóng lệnh cũ >= 0.25% (xác nhận sóng 2).
+      + Khóa tối thiểu 10 phút đầu để tránh nhiễu ngay sau khi Watch đóng lệnh.
+      + Từ phút 10 đến phút 30: mở khóa ngay nếu giá phá tiếp vùng đóng lệnh cũ >= 0.25% (xác nhận sóng 2).
     """
     now_ts = now_ts or time.time()
     path = Path(ledger_path)
@@ -216,7 +216,7 @@ def check_smart_cooldown(
     closed_ts = 0.0
     if isinstance(closed_raw, (int, float)):
         closed_ts = float(closed_raw)
-        if closed_ts > 1e12:  # mili-giây
+        if closed_ts > 1e10:  # mili-giây
             closed_ts /= 1000.0
     elif isinstance(closed_raw, str) and closed_raw.strip():
         try:
@@ -229,22 +229,22 @@ def check_smart_cooldown(
         return True, "NO_VALID_CLOSE_TIMESTAMP"
 
     elapsed_min = (now_ts - closed_ts) / 60.0
-    if elapsed_min >= 45.0:
-        return True, "COOLDOWN_EXPIRED_45M"
+    if elapsed_min >= 30.0:
+        return True, "COOLDOWN_EXPIRED_30M"
 
     pnl_pct = float(last_trade.get("pnl_pct") or last_trade.get("net_pnl_pct") or last_trade.get("pnl") or 0.0)
     exit_px = float(last_trade.get("exit_price") or last_trade.get("close_price") or 0.0)
     prev_side = str(last_trade.get("side") or last_trade.get("direction") or "").upper()
 
-    # Trường hợp 1: Lệnh trước bị thua / cắt lỗ -> khóa đủ 45 phút tránh gỡ gạc
+    # Trường hợp 1: Lệnh trước bị thua / cắt lỗ -> khóa đủ 30 phút tránh gỡ gạc
     if pnl_pct < 0:
-        return False, f"LOSS_COOLDOWN_ACTIVE({elapsed_min:.1f}m/45m,prev_pnl={pnl_pct:+.2f}%)"
+        return False, f"LOSS_COOLDOWN_ACTIVE({elapsed_min:.1f}m/30m,prev_pnl={pnl_pct:+.2f}%)"
 
-    # Trường hợp 2: Lệnh trước chốt lời -> khóa cứng 12 phút đầu chống nhiễu
-    if elapsed_min < 12.0:
-        return False, f"PROFIT_COOLING_12M({elapsed_min:.1f}m/12m)"
+    # Trường hợp 2: Lệnh trước chốt lời -> khóa cứng 10 phút đầu chống nhiễu
+    if elapsed_min < 10.0:
+        return False, f"PROFIT_COOLING_10M({elapsed_min:.1f}m/10m)"
 
-    # Từ phút 12 đến 45: kiểm tra phá vỡ tiếp diễn sóng 2 nếu đánh cùng chiều
+    # Từ phút 10 đến 30: kiểm tra phá vỡ tiếp diễn sóng 2 nếu đánh cùng chiều
     if exit_px > 0 and current_price > 0 and clean_side == prev_side:
         if clean_side in ("BUY", "LONG") and current_price >= exit_px * 1.0025:
             return True, f"WAVE2_BREAKOUT_LONG(px={current_price}>exit={exit_px})"
@@ -357,7 +357,7 @@ def process_decisions_file(
     scan_info: dict | None = None,
 ) -> list[dict]:
     """
-    Đọc file decisions.json của pipeline cũ,
+    Đọc file decisions.json của pipeline cũ và mới,
     chạy qua Reflex + Risk cho từng lệnh BUY/SELL.
     """
     path = Path(decisions_path)
@@ -384,7 +384,7 @@ def process_decisions_file(
         conf = float(item.get("confidence", 0) or 0)
         strength = 0.0
         if scan_info and symbol in scan_info:
-            # có thể parse thêm từ scan line
+            # có thể parse thêm từ scan line hoặc gatekeeper
             pass
 
         thesis = item.get("error") or ""
