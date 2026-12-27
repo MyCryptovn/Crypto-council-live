@@ -1,11 +1,14 @@
 from datetime import datetime, timezone, timedelta
-import html, json, os, socketserver, subprocess
+import html, json, os, re, socketserver, subprocess, time
 from http.server import SimpleHTTPRequestHandler
+from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 os.chdir("/root/bot")
 ALLOWED = {"/", "/paper-ledger-hl/ledger.json", "/tradingagents-council-paper-results/decisions.json"}
-VPS_START_TS = datetime(2026, 12, 22, 0, 0, tzinfo=timezone(timedelta(hours=7))).timestamp()
+VN_TZ = timezone(timedelta(hours=7))
+VPS_START_TS = datetime(2026, 12, 22, 0, 0, tzinfo=VN_TZ).timestamp()
+
 NAV = (
     "<div style='background:#161b22;padding:10px;text-align:center;position:sticky;top:0;z-index:99;"
     "border-bottom:1px solid #30363d;font-family:sans-serif'>"
@@ -34,32 +37,65 @@ def is_alive(pat):
         return False
 
 
-def get_ts(d):
-    if not isinstance(d, dict):
+def _parse_ts_val(v):
+    if v is None or isinstance(v, bool):
         return None
-    for k in ("exit_time", "closed_at", "entry_time", "opened_at", "timestamp", "time", "t0", "created_at", "updated_at"):
-        v = d.get(k)
-        if v is None:
-            continue
-        if isinstance(v, (int, float)) and v > 0:
-            return float(v) / 1000.0 if v > 1e11 else float(v)
-        if isinstance(v, str) and v.strip():
-            s = v.strip()
+    if isinstance(v, (int, float)) and v > 1e8:
+        return float(v) / 1000.0 if v > 1e11 else float(v)
+    if isinstance(v, str) and len(v.strip()) >= 8:
+        s = v.strip()
+        try:
+            num = float(s)
+            if num > 1e8:
+                return num / 1000.0 if num > 1e11 else num
+        except ValueError:
+            pass
+        try:
+            dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+            return dt.timestamp()
+        except ValueError:
+            pass
+        for fmt in ("%Y-%m-%d %H:%M:%S", "%d/%m/%Y %H:%M:%S", "%Y/%m/%d %H:%M:%S"):
             try:
-                num = float(s)
-                if num > 0:
-                    return num / 1000.0 if num > 1e11 else num
-            except Exception:
-                pass
-            try:
-                return datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp()
-            except Exception:
+                return datetime.strptime(s[:19], fmt).replace(tzinfo=timezone.utc).timestamp()
+            except ValueError:
                 pass
     return None
 
 
+def get_ts(d, prefer_close=True):
+    if not isinstance(d, dict):
+        return None
+    close_keys = ("exit_time", "closed_at", "close_time", "closed_ts", "close_ts", "exit_ts", "closed_at_iso", "exit_at", "scored_at", "updated_at")
+    open_keys = ("entry_time", "opened_at", "open_time", "opened_ts", "open_ts", "entry_ts", "opened_at_iso", "created_at", "timestamp", "time", "t0", "ts")
+    keys = (close_keys + open_keys) if prefer_close else (open_keys + close_keys)
+    for k in keys:
+        ts = _parse_ts_val(d.get(k))
+        if ts is not None:
+            return ts
+    skip_words = ("hold", "duration", "age", "minute", "sec", "timeout", "interval")
+    for k, v in d.items():
+        kl = str(k).lower()
+        if any(sw in kl for sw in skip_words):
+            continue
+        if any(w in kl for w in ("close", "exit", "time", "ts", "_at", "date")):
+            ts = _parse_ts_val(v)
+            if ts is not None:
+                return ts
+    return None
+
+
+def fmt_vn_ts(d, prefer_close=True):
+    ts = get_ts(d, prefer_close=prefer_close)
+    if ts and ts > 0:
+        return datetime.fromtimestamp(ts, tz=VN_TZ).strftime("%d/%m %H:%M")
+    return ""
+
+
 def is_vps(d):
-    ts = get_ts(d)
+    ts = get_ts(d, prefer_close=True)
     return True if ts is None else (ts >= VPS_START_TS)
 
 
@@ -96,7 +132,8 @@ def all_ledger_items(raw):
 def parse_ledger():
     raw = load_json("paper-ledger-hl/ledger.json")
     all_closed, opened = [], []
-    valid = {"BUY", "SELL", "LONG", "SHORT", "OVERWEIGHT", "UNDERWEIGHT"}
+    seen_open = set()
+    valid = {"B", "A", "S", "BUY", "SELL", "LONG", "SHORT", "OVERWEIGHT", "UNDERWEIGHT"}
     for x in all_ledger_items(raw):
         act = str(x.get("action") or x.get("decision") or x.get("side") or "").upper()
         if act not in valid:
@@ -106,18 +143,19 @@ def parse_ledger():
         if is_c:
             all_closed.append(x)
         elif is_vps(x):
-            opened.append(x)
+            key = (str(x.get("symbol") or x.get("pair") or ""), act, str(x.get("entry_price") or x.get("entry") or ""))
+            if key not in seen_open:
+                seen_open.add(key)
+                opened.append(x)
     vps_closed = [x for x in all_closed if is_vps(x)]
     return all_closed, vps_closed, opened
 
 
 _DEC_CACHE = {"ts": 0.0, "data": []}
 
-def parse_decisions():
-    import datetime, json, re, subprocess, time
-    from pathlib import Path
 
-    if time.time() - _DEC_CACHE["ts"] < 3.0 and _DEC_CACHE["data"]:
+def parse_decisions():
+    if time.time() - _DEC_CACHE["ts"] < 4.0 and _DEC_CACHE["data"]:
         return _DEC_CACHE["data"]
 
     out = []
@@ -131,7 +169,7 @@ def parse_decisions():
 
     try:
         raw = subprocess.check_output(
-            ["journalctl", "-u", "hl-live", "-n", "3000", "--no-pager"],
+            ["journalctl", "-u", "hl-live", "-n", "1500", "--no-pager"],
             text=True,
             stderr=subprocess.STDOUT,
         )
@@ -177,7 +215,7 @@ def parse_decisions():
                         out[idx]["reason"] = f"{out[idx]['reason']}\n[Chốt chặn]: {veto}"
                     else:
                         tag = f"#{pending_num} {pending_sym} ({pending_ts})" if pending_ts else f"#{pending_num} {pending_sym}"
-                        out.append({"symbol": tag, "decision": "HOLD (VETO)", "price": "-", "reason": veto})
+                        out.append({"symbol": tag, "decision": "HOLD (VETO)", "price": "-", "reason": veto, "kind": "hold"})
                     pending_sym = None
                     continue
 
@@ -193,11 +231,13 @@ def parse_decisions():
                         prev_rsn[(pending_sym, sn)] = side_rsn.get((pending_sym, sn))
                         side_rsn[(pending_sym, sn)] = rsn
                     tag = f"#{pending_num} {pending_sym} ({pending_ts})" if pending_ts else f"#{pending_num} {pending_sym}"
+                    kind = "hold" if act in ("HOLD", "SKIP") else "council"
                     out.append({
                         "symbol": tag,
                         "decision": f"{act} ({meta})" if meta else act,
                         "price": px,
                         "reason": rsn,
+                        "kind": kind,
                     })
                     idx = len(out) - 1
                     last_idx_by_key[(pending_num, pending_sym)] = idx
@@ -210,31 +250,24 @@ def parse_decisions():
                 if gap > 5:
                     pending_sym = None
     except Exception as e:
-        out.append({"symbol": "SYSTEM", "decision": "ERR", "price": "-", "reason": str(e)})
+        out.append({"symbol": "SYSTEM", "decision": "ERR", "price": "-", "reason": str(e), "kind": "hold"})
 
     lp = Path("/root/bot/paper-ledger-hl/ledger.json")
     if lp.exists():
         try:
-            now_dt = datetime.datetime.now()
-            today_iso = now_dt.date().isoformat()
-            today_start_ts = datetime.datetime.combine(now_dt.date(), datetime.time.min).timestamp()
             doc = json.loads(lp.read_text(encoding="utf-8"))
-
             open_pos_list = []
-            has_open_bucket = False
             if isinstance(doc, dict):
                 for pk in ("open_positions", "positions"):
-                    if pk in doc:
-                        has_open_bucket = True
-                        val = doc.get(pk)
-                        if isinstance(val, list):
-                            open_pos_list.extend([x for x in val if isinstance(x, dict)])
-                        elif isinstance(val, dict):
-                            for k_sym, v_pos in val.items():
-                                if isinstance(v_pos, dict):
-                                    item = dict(v_pos)
-                                    item.setdefault("symbol", k_sym)
-                                    open_pos_list.append(item)
+                    val = doc.get(pk)
+                    if isinstance(val, list):
+                        open_pos_list.extend([x for x in val if isinstance(x, dict)])
+                    elif isinstance(val, dict):
+                        for k_sym, v_pos in val.items():
+                            if isinstance(v_pos, dict):
+                                item = dict(v_pos)
+                                item.setdefault("symbol", k_sym)
+                                open_pos_list.append(item)
 
             trades_list = doc.get("trades", []) if isinstance(doc, dict) else (doc if isinstance(doc, list) else [])
 
@@ -253,111 +286,65 @@ def parse_decisions():
                         return "SELL (SHORT)"
                 for k in ("size", "qty", "amount", "contracts"):
                     v = t.get(k)
-                    if isinstance(v, (int, float)) and v != 0:
+                    if isinstance(v, (int, float)) and not isinstance(v, bool) and v != 0:
                         return "BUY (LONG)" if v > 0 else "SELL (SHORT)"
                 return "BUY/SELL"
 
-            def is_from_today(t):
-                for v in t.values():
-                    if isinstance(v, str) and today_iso in v:
-                        return True
-                for k in ("closed_ts", "close_ts", "exit_ts", "opened_ts", "open_ts", "entry_ts", "ts", "timestamp", "time", "close_time", "exit_time"):
-                    v = t.get(k)
-                    if isinstance(v, (int, float)) and v > 1e8:
-                        sec = v / 1000.0 if v > 1e11 else float(v)
-                        if sec >= today_start_ts:
-                            return True
-                return False
+            for t in open_pos_list:
+                sym = str(t.get("symbol") or t.get("pair") or t.get("coin") or "?").replace("-", "/").upper()
+                ep = fmt_px(t.get("entry_price") or t.get("entry_px") or t.get("entry") or t.get("avg_price"))
+                ot = fmt_vn_ts(t, prefer_close=False)
+                pnl = t.get("unrealized_pnl") if t.get("unrealized_pnl") is not None else t.get("pnl")
+                pnl_s = f" | PnL={float(pnl):+.2f}$" if isinstance(pnl, (int, float)) and not isinstance(pnl, bool) else ""
+                orig = t.get("entry_reason") or t.get("reason") or side_rsn.get((sym, get_side(t))) or f"Đã khớp {get_side(t)} @ {ep}"
+                out.append({
+                    "symbol": f"[DANG MO - OPEN] {sym}" + (f" ({ot})" if ot else ""),
+                    "decision": f"{get_side(t)} | ENTRY={ep}{pnl_s}",
+                    "price": ep,
+                    "reason": f"Lý do mở lệnh: {orig}",
+                    "kind": "open",
+                })
 
-    def _parse_any_ts(t, prefer_close=True):
-        from datetime import datetime as _dt, timezone as _tz, timedelta as _td
-        close_keys = ("closed_ts", "close_ts", "exit_ts", "closed_at", "close_time", "exit_time", "closed_at_iso", "exit_at", "updated_at")
-        open_keys = ("opened_ts", "open_ts", "entry_ts", "opened_at", "open_time", "entry_time", "opened_at_iso", "created_at", "timestamp", "time", "ts")
-        keys = (close_keys + open_keys) if prefer_close else (open_keys + close_keys)
-        candidates = [t.get(k) for k in keys if t.get(k) not in (None, "")]
-        for k, v in t.items():
-            kl = str(k).lower()
-            if any(w in kl for w in ("close", "exit", "time", "ts", "_at", "date")):
-                candidates.append(v)
-        for v in candidates:
-            if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 1e8:
-                return v / 1000.0 if v > 1e11 else float(v)
-            if isinstance(v, str) and len(v.strip()) >= 8:
-                s = v.strip()
+            closed_only = [
+                t for t in trades_list
+                if isinstance(t, dict) and str(t.get("status") or t.get("state") or "").upper() != "OPEN"
+            ]
+            closed_sorted = [
+                t for _, t in sorted(
+                    enumerate(closed_only),
+                    key=lambda item: (get_ts(item[1], prefer_close=True) or 0.0, item[0]),
+                )
+            ]
+            for t in closed_sorted[-3:]:
                 try:
-                    num = float(s)
-                    if num > 1e8:
-                        return num / 1000.0 if num > 1e11 else num
-                except ValueError:
+                    sym = str(t.get("symbol") or t.get("pair") or t.get("coin") or "?").replace("-", "/").upper()
+                    ep = fmt_px(t.get("entry_price") or t.get("entry_px") or t.get("entry") or t.get("price"))
+                    xp = fmt_px(t.get("exit_price") or t.get("exit_px") or t.get("close_price"))
+                    pnl_pct = t.get("pnl_pct")
+                    pnl_usd = t.get("pnl_usd") if t.get("pnl_usd") is not None else (t.get("realized_pnl") if t.get("realized_pnl") is not None else t.get("pnl"))
+                    pnl_parts = []
+                    if isinstance(pnl_pct, (int, float)) and not isinstance(pnl_pct, bool):
+                        pnl_parts.append(f"{float(pnl_pct):+.2f}%")
+                    if isinstance(pnl_usd, (int, float)) and not isinstance(pnl_usd, bool):
+                        pnl_parts.append(f"{float(pnl_usd):+.2f}$")
+                    pnl_s = f" | PnL={' / '.join(pnl_parts)}" if pnl_parts else ""
+                    exit_s = f" -> EXIT={xp}" if xp != "-" else ""
+                    ts_show = fmt_vn_ts(t, prefer_close=True)
+                    lbl = f"DA CHOT {ts_show}" if ts_show else "DA CHOT"
+                    orig = t.get("entry_reason") or t.get("reason") or side_rsn.get((sym, get_side(t))) or ""
+                    ex = t.get("exit_reason") or ""
+                    rsn = f"Lý do chốt: {ex}\nLý do mở gốc: {orig}" if (ex and orig and ex != orig) else (ex or orig or "Lệnh đã chốt")
+                    out.append({
+                        "symbol": f"[{lbl}] {sym}",
+                        "decision": f"{get_side(t)} | ENTRY={ep}{exit_s}{pnl_s}",
+                        "price": ep,
+                        "reason": str(rsn),
+                        "kind": "closed",
+                    })
+                except Exception:
                     pass
-                try:
-                    dt = _dt.fromisoformat(s.replace("Z", "+00:00"))
-                    if dt.tzinfo is None:
-                        dt = dt.replace(tzinfo=_tz.utc)
-                    return dt.timestamp()
-                except ValueError:
-                    pass
-        return 0.0
-
-    def fmt_ts(t, prefer_close=True):
-        from datetime import datetime as _dt, timezone as _tz, timedelta as _td
-        sec = _parse_any_ts(t, prefer_close=prefer_close)
-        if sec > 0:
-            return _dt.fromtimestamp(sec, tz=_tz(_td(hours=7))).strftime("%d/%m %H:%M")
-        return ""
-
-    for t in open_pos_list:
-        sym = str(t.get("symbol") or t.get("pair") or t.get("coin") or "?").replace("-", "/").upper()
-        ep = fmt_px(t.get("entry_price") or t.get("entry_px") or t.get("entry") or t.get("avg_price"))
-        ot = fmt_ts(t, prefer_close=False)
-        pnl = t.get("unrealized_pnl") if t.get("unrealized_pnl") is not None else t.get("pnl")
-        pnl_s = f" | PnL={float(pnl):+.2f}$" if isinstance(pnl, (int, float)) else ""
-        orig = t.get("entry_reason") or t.get("reason") or side_rsn.get((sym, get_side(t))) or f"Đã khớp {get_side(t)} @ {ep}"
-        out.append({
-            "symbol": f"[DANG MO - OPEN] {sym}" + (f" ({ot})" if ot else ""),
-            "decision": f"{get_side(t)} | ENTRY={ep}{pnl_s}",
-            "price": ep,
-            "reason": f"Lý do mở lệnh: {orig}",
-        })
-
-    closed_only = [
-        t for t in trades_list
-        if isinstance(t, dict) and str(t.get("status") or t.get("state") or "").upper() != "OPEN"
-    ]
-    closed_sorted = [
-        t for _, t in sorted(
-            enumerate(closed_only),
-            key=lambda item: (_parse_any_ts(item[1], prefer_close=True), item[0]),
-        )
-    ]
-    for t in closed_sorted[-3:]:
-        try:
-            sym = str(t.get("symbol") or t.get("pair") or t.get("coin") or "?").replace("-", "/").upper()
-            ep = fmt_px(t.get("entry_price") or t.get("entry_px") or t.get("entry") or t.get("price"))
-            xp = fmt_px(t.get("exit_price") or t.get("exit_px") or t.get("close_price"))
-            pnl_pct = t.get("pnl_pct")
-            pnl_usd = t.get("pnl_usd") if t.get("pnl_usd") is not None else t.get("realized_pnl") if t.get("realized_pnl") is not None else t.get("pnl")
-            pnl_parts = []
-            if isinstance(pnl_pct, (int, float)) and not isinstance(pnl_pct, bool):
-                pnl_parts.append(f"{float(pnl_pct):+.2f}%")
-            if isinstance(pnl_usd, (int, float)) and not isinstance(pnl_usd, bool):
-                pnl_parts.append(f"{float(pnl_usd):+.2f}$")
-            pnl_s = f" | PnL={' / '.join(pnl_parts)}" if pnl_parts else ""
-            exit_s = f" -> EXIT={xp}" if xp != "-" else ""
-            ts_show = fmt_ts(t, prefer_close=True)
-            lbl = f"DA CHOT {ts_show}" if ts_show else "DA CHOT"
-            orig = t.get("entry_reason") or t.get("reason") or side_rsn.get((sym, get_side(t))) or ""
-            ex = t.get("exit_reason") or ""
-            rsn = f"Lý do chốt: {ex}\nLý do mở gốc: {orig}" if (ex and orig and ex != orig) else (ex or orig or "Lệnh đã chốt")
-            out.append({
-                "symbol": f"[{lbl}] {sym}",
-                "decision": f"{get_side(t)} | ENTRY={ep}{exit_s}{pnl_s}",
-                "price": ep,
-                "reason": str(rsn),
-            })
         except Exception:
             pass
-
 
     _DEC_CACHE["ts"] = time.time()
     _DEC_CACHE["data"] = out
@@ -383,7 +370,7 @@ def fmt_pnl(t):
         if ent > 0 and ext > 0:
             side = str(t.get("side") or t.get("direction") or t.get("action") or "").upper()
             raw_r = (ext - ent) / ent * 100.0
-            return raw_r if side in ("BUY", "LONG", "OVERWEIGHT") else -raw_r
+            return raw_r if side in ("B", "BUY", "LONG", "OVERWEIGHT") else -raw_r
     except Exception:
         pass
     return 0.0
@@ -393,9 +380,10 @@ def render_home(scope="vps"):
     all_closed, vps_closed, opened = parse_ledger()
     target_closed = vps_closed if scope == "vps" else all_closed
     decs = parse_decisions()
+    council_decs = [d for d in decs if d.get("kind") in ("council", "hold")]
     live_ok = is_alive("tradingagents_paper")
     watch_ok = is_alive("watch_reversals")
-    vn_now = datetime.now(timezone(timedelta(hours=7))).strftime("%H:%M:%S")
+    vn_now = datetime.now(VN_TZ).strftime("%H:%M:%S")
 
     pnls = [fmt_pnl(t) for t in target_closed]
     total_pnl = sum(pnls)
@@ -411,18 +399,20 @@ def render_home(scope="vps"):
             sym = html.escape(str(p.get("symbol") or p.get("pair") or "?"))
             side = html.escape(str(p.get("side") or p.get("direction") or p.get("action") or "").upper())
             ent = html.escape(str(p.get("entry_price") or p.get("entry") or "-"))
-            open_html += f"<div style='display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #21262d'><b>{sym} <span style='color:#58a6ff'>{side}</span></b><span>Entry: {ent}</span></div>"
+            ot = fmt_vn_ts(p, prefer_close=False)
+            ot_s = f" <span style='color:#8b949e;font-size:11px'>({ot})</span>" if ot else ""
+            open_html += f"<div style='display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #21262d'><b>{sym} <span style='color:#58a6ff'>{side}</span>{ot_s}</b><span>Entry: {ent}</span></div>"
 
     sig_html = ""
-    for d in decs[-10:][::-1]:
+    for d in council_decs[-10:][::-1]:
         sym = html.escape(str(d.get("symbol") or d.get("pair") or "?"))
         act = html.escape(str(d.get("decision") or d.get("action") or "HOLD").upper())
         px = html.escape(str(d.get("price") or d.get("entry") or d.get("mid") or "-"))
         conf = d.get("confidence")
         conf_s = f"{float(conf)*100:.0f}%" if isinstance(conf, (int, float)) and conf <= 1 else (f"{conf}%" if conf is not None else "--")
         rsn_raw = get_reason(d) or "HOLD tại vòng lọc / Hội đồng"
-        rsn = html.escape(rsn_raw[:180])
-        bg = "#1f6feb" if act in ("BUY", "LONG") else ("#da3633" if act in ("SELL", "SHORT") else "#30363d")
+        rsn = html.escape(rsn_raw[:200])
+        bg = "#1f6feb" if act.startswith(("BUY", "LONG")) else ("#da3633" if act.startswith(("SELL", "SHORT")) else "#30363d")
         sig_html += (
             f"<div style='padding:8px 0;border-bottom:1px solid #21262d'>"
             f"<div style='display:flex;justify-content:space-between;align-items:center'>"
@@ -433,49 +423,19 @@ def render_home(scope="vps"):
     if not sig_html:
         sig_html = "<div style='color:#8b949e;text-align:center;padding:12px'>Chưa có quyết định Hội đồng nào ngoài nhịp quét nền.</div>"
 
-    def _close_ts(t):
-        close_keys = ("closed_ts", "close_ts", "exit_ts", "closed_at", "close_time", "exit_time", "closed_at_iso", "exit_at", "updated_at")
-        open_keys = ("opened_ts", "open_ts", "entry_ts", "opened_at", "open_time", "entry_time", "opened_at_iso", "created_at", "timestamp", "time", "ts")
-        candidates = [t.get(k) for k in (close_keys + open_keys) if t.get(k) not in (None, "")]
-        for k, v in t.items():
-            kl = str(k).lower()
-            if any(w in kl for w in ("close", "exit", "time", "ts", "_at", "date")):
-                candidates.append(v)
-        for v in candidates:
-            if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 1e8:
-                return v / 1000.0 if v > 1e11 else float(v)
-            if isinstance(v, str) and len(v.strip()) >= 8:
-                s = v.strip()
-                try:
-                    num = float(s)
-                    if num > 1e8:
-                        return num / 1000.0 if num > 1e11 else num
-                except ValueError:
-                    pass
-                try:
-                    dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
-                    if dt.tzinfo is None:
-                        dt = dt.replace(tzinfo=timezone.utc)
-                    return dt.timestamp()
-                except ValueError:
-                    pass
-        return 0.0
-
-    vn_tz = timezone(timedelta(hours=7))
     sorted_closed = [
         t for _, t in sorted(
             enumerate(target_closed),
-            key=lambda item: (_close_ts(item[1]), item[0]),
+            key=lambda item: (get_ts(item[1], prefer_close=True) or 0.0, item[0]),
             reverse=True,
         )
     ]
     hist_html = ""
-    for t in sorted_closed[:10]:
+    for t in sorted_closed[:15]:
         sym = html.escape(str(t.get("symbol") or t.get("pair") or "?"))
         side = html.escape(str(t.get("side") or t.get("direction") or t.get("action") or "").upper())
         rsn = html.escape(str(t.get("exit_reason") or t.get("close_reason") or get_reason(t) or "-"))
-        ts_num = _close_ts(t)
-        ts_str = datetime.fromtimestamp(ts_num, tz=vn_tz).strftime("%d/%m %H:%M") if ts_num > 0 else ""
+        ts_str = fmt_vn_ts(t, prefer_close=True)
         ts_div = f"<div style='color:#8b949e;font-size:11px;margin-top:2px'>{ts_str}</div>" if ts_str else ""
         tag = "<span style='background:#12263a;color:#58a6ff;padding:1px 5px;border-radius:4px;font-size:10px'>VPS</span>" if is_vps(t) else "<span style='background:#21262d;color:#8b949e;padding:1px 5px;border-radius:4px;font-size:10px'>Cũ</span>"
         p = fmt_pnl(t)
@@ -509,7 +469,7 @@ def render_home(scope="vps"):
     </div>
     <div style='background:#0d1117;border:1px solid #21262d;border-radius:8px;padding:10px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center'>
       <div><b>2. Hội đồng AI (Council)</b><div style='color:#8b949e;font-size:12px'>3.5-Flash-Lite + 4-Hydrogen</div></div>
-      <span style='background:#132e21;color:#3fb950;padding:4px 10px;border-radius:12px;font-size:12px'>{len(decs)} quyết định</span>
+      <span style='background:#132e21;color:#3fb950;padding:4px 10px;border-radius:12px;font-size:12px'>{len(council_decs)} quyết định</span>
     </div>
     <div style='background:#0d1117;border:1px solid #21262d;border-radius:8px;padding:10px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center'>
       <div><b>3. Bridge & Risk Gate</b><div style='color:#8b949e;font-size:12px'>Khóa 5% vị thế / 3% lỗ ngày</div></div>
@@ -554,13 +514,11 @@ def render_home(scope="vps"):
     <b style='color:#8b949e;font-size:12px'>QUYẾT ĐỊNH HỘI ĐỒNG & BRIDGE GẦN NHẤT</b>
     <div style='margin-top:8px'>{sig_html}</div>
   </div>
-</div></div><script>let ar=localStorage.getItem('ar')!=='0';function updBtn(){{let b=document.getElementById('ar-btn');if(b){{b.textContent=ar?'Auto: 5s':'Tam dung';b.style.color=ar?'#3fb950':'#8b949e';b.style.borderColor=ar?'#3fb950':'#30363d';}}}}function toggleAR(){{ar=!ar;localStorage.setItem('ar',ar?'1':'0');updBtn();}}updBtn();setInterval(async()=>{{if(!ar||document.hidden)return;try{{let r=await fetch(location.href,{{cache:'no-store'}});if(!r.ok)return;let d=new DOMParser().parseFromString(await r.text(),'text/html');let a=document.getElementById('app'),n=d.getElementById('app');if(a&&n)a.innerHTML=n.innerHTML;}}catch(e){{}}}},5000);</script></body></html>"""
+</div></div><script>let ar=localStorage.getItem('ar')!=='0';function updBtn(){{let b=document.getElementById('ar-btn');if(b){{b.textContent=ar?'Auto: 5s':'Tam dung';b.style.color=ar?'#3fb950':'#8b949e';b.style.borderColor=ar?'#3fb950':'#30363d';}}}}function toggleAR(){{ar=!ar;localStorage.setItem('ar',ar?'1':'0');updBtn();}}updBtn();setInterval(async()=>{{if(!ar||document.hidden)return;try{{let r=await fetch(location.href,{{cache:'no-store'}});if(!r.ok)return;let d=new DOMParser().parseFromString(await r.text(),'text/html');let a=document.getElementById('app'),n=d.getElementById('app');if(a&&n){{a.innerHTML=n.innerHTML;updBtn();}}}}catch(e){{}}}},5000);</script></body></html>"""
 
 
 class H(SimpleHTTPRequestHandler):
     def send_html(self, body):
-        if False:
-            body = body.replace("</body>", "<script>\n(function(){\n  if (window.__hlAutoInit) return;\n  window.__hlAutoInit = true;\n  let ar = localStorage.getItem('ar') !== '0';\n  function updBtn(){\n    let b = document.getElementById('ar-btn');\n    if (b){\n      b.textContent = ar ? 'Auto: 5s' : 'Tam dung';\n      b.style.color = ar ? '#3fb950' : '#8b949e';\n      b.style.borderColor = ar ? '#3fb950' : '#30363d';\n    }\n  }\n  window.toggleAR = function(){\n    ar = !ar;\n    localStorage.setItem('ar', ar ? '1' : '0');\n    updBtn();\n  };\n  updBtn();\n  setInterval(async () => {\n    if (!ar || document.hidden) return;\n    try {\n      let r = await fetch(location.href, {cache: 'no-store'});\n      if (!r.ok) return;\n      let d = new DOMParser().parseFromString(await r.text(), 'text/html');\n      let a = document.getElementById('app'), n = d.getElementById('app');\n      if (a && n) {\n        a.innerHTML = n.innerHTML;\n      } else if (d.body && document.body) {\n        let sy = window.scrollY;\n        document.body.innerHTML = d.body.innerHTML;\n        updBtn();\n        window.scrollTo(0, sy);\n      }\n    } catch (e) {}\n  }, 5000);\n})();\n</script></body>", 1)
         d = body.encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Type", "text/html;charset=utf-8")
@@ -577,29 +535,33 @@ class H(SimpleHTTPRequestHandler):
         if u.path == "/logs":
             m = q.get("m", ["live"])[0]
             if m == "dec":
-                decs = parse_decisions()[-50:][::-1]
-                open_out, trades_out, holds_out = [], [], []
+                decs = parse_decisions()[-40:][::-1]
+                open_out, closed_out, trades_out, holds_out = [], [], [], []
                 for x in decs:
+                    kind = x.get("kind") or ""
                     act = str(x.get("decision") or x.get("action") or "HOLD").upper()
-                    raw_act = str(x.get("action") or x.get("raw") or "").upper()
-                    sym = x.get("symbol") or x.get("pair") or "?"
+                    sym = str(x.get("symbol") or x.get("pair") or "?")
                     px = x.get("price") or x.get("entry") or x.get("mid") or "-"
                     rsn = (get_reason(x) or "HOLD tai vong loc / Hoi dong").replace("$", "").replace("\\text{", "").replace("_{", "").replace("}", "").replace("\\", "")
                     if act.startswith("BUY/SELL"):
                         continue
-                    if ("DA CHOT HOM NAY" in sym) or ("HOLD" in act) or ("SKIP" in act) or (raw_act in ("HOLD", "SKIP")):
+                    if kind == "open" or "DANG MO - OPEN" in sym:
+                        open_out.append(f"[{act}] {sym}\n{rsn}\n" + "-" * 40)
+                    elif kind == "closed" or sym.startswith("[DA CHOT"):
+                        closed_out.append(f"[{act}] {sym}\n{rsn}\n" + "-" * 40)
+                    elif kind == "hold" or "HOLD" in act or "SKIP" in act:
                         holds_out.append(f"[{act}] {sym} | Gia xet: {px}\nLy do: {rsn}\n" + "-" * 40)
-                    elif ("DANG MO - OPEN" in act) or ("DANG MO - OPEN" in sym):
-                        open_out.append(f"[{act}] {sym} | Gia xet: {px}\nLy do: {rsn}\n" + "-" * 40)
                     else:
                         trades_out.append(f"[{act}] {sym} | Gia xet: {px}\nLy do: {rsn}\n" + "-" * 40)
                 sections = []
                 if open_out:
                     sections.append(f"=== VI THE DANG MO ({len(open_out)} LENH) ===\n" + "\n".join(open_out))
+                if closed_out:
+                    sections.append(f"=== 3 LENH DA CHOT GAN NHAT ===\n" + "\n".join(closed_out))
                 if trades_out:
                     sections.append("=== DE XUAT BUY / SELL TU HOI DONG ===\n" + "\n".join(trades_out))
                 if holds_out:
-                    sections.append("=== LENH CHOT & TIN HIEU HOLD / SKIP ===\n" + "\n".join(holds_out))
+                    sections.append("=== TIN HIEU HOLD / SKIP / VETO ===\n" + "\n".join(holds_out))
                 txt = "\n\n".join(sections) if sections else "Chua co quyet dinh Hoi dong nao."
             else:
                 try:
@@ -610,7 +572,7 @@ class H(SimpleHTTPRequestHandler):
                     txt = "\n".join(lines)
                 except Exception as e:
                     txt = str(e)
-            return self.send_html(f"<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'></head><body style='margin:0;background:#0d1117;color:#c9d1d9;font-family:monospace'>{NAV}<div id='app'><pre style='padding:12px;white-space:pre-wrap;font-size:12px'>{html.escape(txt)}</pre></div><script>let ar=localStorage.getItem('ar')!=='0';function updBtn(){{let b=document.getElementById('ar-btn');if(b){{b.textContent=ar?'Auto: 5s':'Tam dung';b.style.color=ar?'#3fb950':'#8b949e';b.style.borderColor=ar?'#3fb950':'#30363d';}}}}function toggleAR(){{ar=!ar;localStorage.setItem('ar',ar?'1':'0');updBtn();}}updBtn();setInterval(async()=>{{if(!ar||document.hidden)return;try{{let r=await fetch(location.href,{{cache:'no-store'}});if(!r.ok)return;let d=new DOMParser().parseFromString(await r.text(),'text/html');let a=document.getElementById('app'),n=d.getElementById('app');if(a&&n)a.innerHTML=n.innerHTML;}}catch(e){{}}}},5000);</script></body></html>")
+            return self.send_html(f"<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'></head><body style='margin:0;background:#0d1117;color:#c9d1d9;font-family:monospace'>{NAV}<div id='app'><pre style='padding:12px;white-space:pre-wrap;font-size:12px'>{html.escape(txt)}</pre></div><script>let ar=localStorage.getItem('ar')!=='0';function updBtn(){{let b=document.getElementById('ar-btn');if(b){{b.textContent=ar?'Auto: 5s':'Tam dung';b.style.color=ar?'#3fb950':'#8b949e';b.style.borderColor=ar?'#3fb950':'#30363d';}}}}function toggleAR(){{ar=!ar;localStorage.setItem('ar',ar?'1':'0');updBtn();}}updBtn();setInterval(async()=>{{if(!ar||document.hidden)return;try{{let r=await fetch(location.href,{{cache:'no-store'}});if(!r.ok)return;let d=new DOMParser().parseFromString(await r.text(),'text/html');let a=document.getElementById('app'),n=d.getElementById('app');if(a&&n){{a.innerHTML=n.innerHTML;updBtn();}}}}catch(e){{}}}},5000);</script></body></html>")
         if u.path not in ALLOWED:
             return self.send_error(403)
         return super().do_GET()
@@ -626,5 +588,5 @@ class ThreadedHTTPServer(socketserver.ThreadingTCPServer):
         return sock, addr
 
 
-with ThreadedHTTPServer(("100.100.154.100",8080),H) as s:
+with ThreadedHTTPServer(("0.0.0.0", 8080), H) as s:
     s.serve_forever()
