@@ -164,7 +164,7 @@ class HyperliquidFlowGatekeeper:
     """Nút lọc đầu vào chạy ngầm, tự động lưu & nạp lại 12h dữ liệu từ SQLite khi restart."""
     def _adaptive_gate(
         self, coin: str, now_ts: float, w_thr: float,
-        z10: float, c10: float, c30: float,
+        z30: float, c15: float, c30: float,
         px: float, oi: float, obi: float, wnet: float, absb: bool
     ) -> tuple[bool, bool, float, float]:
         """Tự hiệu chỉnh ngưỡng cá voi & nhận diện sóng bền 5m từ lịch sử lệnh."""
@@ -222,7 +222,7 @@ class HyperliquidFlowGatekeeper:
 
         trend_long = (
             (d5 / v5) >= rq and d5 >= md
-            and c30 > 0 and c10 > 0 and z10 >= 0.75
+            and c30 > 0 and c15 > 0 and z30 >= 0.75
             and 0.08 <= px <= mc and obi >= -0.25 and wnet >= 0
         )
         trend_short = (
@@ -537,9 +537,9 @@ class HyperliquidFlowGatekeeper:
             whale_thr = self._get_whale_threshold(coin)
             base_net = abs(float(signal_whale_net))
 
-            # 1. Chặn thanh khoản 15s cuối quá mỏng
+            # 1. Chặn thanh khoản 15s đầu quá mỏng
             min_vol_15s = max(8_000.0, whale_thr * 0.35)
-            if vol_15s < min_vol_15s:
+            if vol_15s > min_vol_15s:
                 return False, f"VETO: Thanh khoản 15s quá mỏng (${vol_15s:,.0f} < ${min_vol_15s:,.0f})"
 
             # 2. Bộ lọc sóng đa đầu tàu (BTC, ETH, SOL, HYPE, BNB) & hệ sinh thái
@@ -728,7 +728,7 @@ class HyperliquidFlowGatekeeper:
                 "coin": coin,
                 "is_hot": is_hot,
                 "hot_rem_sec": hot_rem_sec,
-                "z_10s": 0.0,
+                "z_30s": 0.0,
                 "cvd_30s": 0.0,
                 "whale_30s": 0.0,
                 "obi": 0.0,
@@ -748,7 +748,7 @@ class HyperliquidFlowGatekeeper:
         obi_now = recent_30[-1].obi
 
         h_buy, h_sell, accel_buy, accel_sell = self._compute_hawkes_metrics(
-            recent_30, whale_thr, half_life_sec=10.0, accel_lag_sec=8.0
+            recent_30, whale_thr, half_life_sec=15.0, accel_lag_sec=8.0
         )
         if cvd_30s >= 0:
             hk_dom, hk_accel = h_buy, accel_buy
@@ -756,7 +756,7 @@ class HyperliquidFlowGatekeeper:
             hk_dom, hk_accel = h_sell, accel_sell
 
         win = bars_list[-300:]
-        cvd_10s = sum(b.delta_usd for b in win[-10:])
+        cvd_15s = sum(b.delta_usd for b in win[-15:])
         z_10s = 0.0
         if len(win) >= 25:
             buckets = [sum(b.delta_usd for b in win[i : i + 10]) for i in range(0, len(win) - 9, 5)]
@@ -774,8 +774,8 @@ class HyperliquidFlowGatekeeper:
             reason = f"Chờ đủ nền dữ liệu ({hist_len}/{req_hist}s)"
         elif abs(whale_30s) < min_whale_net:
             reason = f"Thiếu cụm cá voi (Whale30s=${whale_30s:+,.0f}, ngưỡng=${min_whale_net:,.0f})"
-        elif abs(z_10s) < 2.6:
-            reason = f"Xung lực chưa đột biến (Z10s={z_10s:+.2f} < 2.60)"
+        elif abs(z_30s) < 2.6:
+            reason = f"Xung lực chưa đột biến (Z10s={z_30s:+.2f} < 2.60)"
         elif hk_dom < 1.05 or hk_accel < -0.25:
             reason = f"Nhịp lệnh đang nguội dần (Hk={hk_dom:.2f}, accel={hk_accel:+.2f})"
         elif (cvd_30s > 0 and obi_now < -0.35) or (cvd_30s < 0 and obi_now > 0.35):
@@ -787,13 +787,13 @@ class HyperliquidFlowGatekeeper:
         elif abs(px_chg_30s) > 1.35:
             reason = f"Tránh đuổi đỉnh sóng giật quá nóng (ΔPx={px_chg_30s:+.2f}%)"
         else:
-            reason = f"Chờ đồng thuận OI/bước sóng cuối (Z10s={z_10s:+.2f}, Hk={hk_dom:.2f})"
+            reason = f"Chờ đồng thuận OI/bước sóng cuối (Z10s={z_30s:+.2f}, Hk={hk_dom:.2f})"
 
         return {
             "coin": coin,
             "is_hot": is_hot,
             "hot_rem_sec": hot_rem_sec,
-            "z_10s": z_10s,
+            "z_30s": z_30s,
             "cvd_30s": cvd_30s,
             "whale_30s": whale_30s,
             "obi": obi_now,
@@ -820,7 +820,7 @@ class HyperliquidFlowGatekeeper:
 
                 hist_q = self._diag_history.setdefault(coin, [])
                 hist_q.append(
-                    f"- [{ts_str} UTC] Z10s={d['z_10s']:+.2f} | Hk={d['hk_dom']:.2f}({d['hk_accel']:+.2f}) | "
+                    f"- [{ts_str} UTC] Z30s={d['z_30s']:+.2f} | Hk={d['hk_dom']:.2f}({d['hk_accel']:+.2f}) | "
                     f"CVD30s=${d['cvd_30s']:+,.0f} | Whale30s=${d['whale_30s']:+,.0f} | "
                     f"OBI={d['obi']:+.2f} | ΔPx30s={d['px_chg_30s']:+.2f}% -> {d['reason']}"
                 )
@@ -833,15 +833,15 @@ class HyperliquidFlowGatekeeper:
             hot_diags = [d for d in all_diags if d["is_hot"]]
             core_diags = sorted(
                 [d for d in all_diags if not d["is_hot"]],
-                key=lambda x: (abs(x["z_10s"]), x["hk_dom"], abs(x["cvd_30s"])),
+                key=lambda x: (abs(x["z_30s"]), x["hk_dom"], abs(x["cvd_30s"])),
                 reverse=True,
-            )[:2]
+            )[:3]
 
             print(f"[SCAN 30S | {ts_str} UTC] Đang quét {len(all_diags)} mã ({len(hot_diags)} Hot-Slot):")
             for d in hot_diags + core_diags:
                 tag = f"HOT còn {d['hot_rem_sec']//60}m{d['hot_rem_sec']%60:02d}s" if d["is_hot"] else "CORE"
                 print(
-                    f"  • {d['coin']:6} [{tag}] Z10s={d['z_10s']:+.2f} | Hk={d['hk_dom']:.2f}({d['hk_accel']:+.2f}) | "
+                    f"  • {d['coin']:6} [{tag}] Z30s={d['z_30s']:+.2f} | Hk={d['hk_dom']:.2f}({d['hk_accel']:+.2f}) | "
                     f"CVD30s=${d['cvd_30s']:+,.0f} | Whale30s=${d['whale_30s']:+,.0f} | "
                     f"OBI={d['obi']:+.2f} | ΔPx={d['px_chg_30s']:+.2f}% => {d['reason']}"
                 )
@@ -1076,7 +1076,7 @@ class HyperliquidFlowGatekeeper:
                 return
 
             recent_30s = list(history)[-30:]
-            recent_10s = recent_30s[-10:]
+            recent_15s = recent_30s[-15:]
 
             # DOWNTIME GAP GUARD: Đảm bảo cửa sổ kích hoạt là dữ liệu live sau khi bot khởi động
             if recent_30s[0].ts_sec < self.boot_ts:
@@ -1086,48 +1086,48 @@ class HyperliquidFlowGatekeeper:
 
             deltas_3s = np.array([b.delta_usd for b in history], dtype=np.float64)
 
-        now_ts = recent_10s[-1].ts_sec
+        now_ts = recent_15s[-1].ts_sec
         if now_ts - self.last_alert_ts[coin] < 25:
             return
 
-        cvd_10s = sum(b.delta_usd for b in recent_10s)
+        cvd_15s = sum(b.delta_usd for b in recent_15s)
         cvd_30s = sum(b.delta_usd for b in recent_30s)
-        buy_10s = sum(b.buy_vol_usd for b in recent_10s)
-        sell_10s = sum(b.sell_vol_usd for b in recent_10s)
-        total_10s = buy_10s + sell_10s
+        buy_15s = sum(b.buy_vol_usd for b in recent_15s)
+        sell_15s = sum(b.sell_vol_usd for b in recent_15s)
+        total_15s = buy_15s + sell_15s
         vol_15s = sum(b.total_vol_usd for b in recent_30s[-15:])
 
         has_full_baseline = len(deltas_3s) >= MIN_HISTORY_SEC
         if has_full_baseline:
-            rolling_10s = np.convolve(deltas_3s, np.ones(10), mode="valid")
-            mean_10s = np.mean(rolling_10s)
-            std_10s = np.std(rolling_10s) + 1e-6
-            z_10s = (cvd_10s - mean_10s) / std_10s
-            buy_dominance = (buy_10s / total_10s) if total_10s > 0 else 0.5
+            rolling_15s = np.convolve(deltas_3s, np.ones(15), mode="valid")
+            mean_15s = np.mean(rolling_15s)
+            std_15s = np.std(rolling_15s) + 1e-6
+            z_30s = (cvd_30s - mean_30s) / std_30s
+            buy_dominance = (buy_15s / total_15s) if total_15s > 0 else 0.5
         else:
-            buy_dominance = (buy_10s / total_10s) if total_10s > 0 else 0.5
-            z_10s = (buy_dominance - 0.5) * 10.0 if total_10s > 0 else 0.0
+            buy_dominance = (buy_15s / total_15s) if total_15s > 0 else 0.5
+            z_30s = (buy_dominance - 0.5) * 30.0 if total_30s > 0 else 0.0
 
         whale_thr = self._get_whale_threshold(coin)
         h_buy, h_sell, accel_buy, accel_sell = self._compute_hawkes_metrics(
             recent_30s, whale_thr, half_life_sec=10.0, accel_lag_sec=8.0
         )
 
-        buyers_10s = set().union(*(b.whale_buyers for b in recent_10s))
-        sellers_10s = set().union(*(b.whale_sellers for b in recent_10s))
-        smart_buyers = [w for w in buyers_10s if w in self.tracker.smart_wallets]
-        smart_sellers = [w for w in sellers_10s if w in self.tracker.smart_wallets]
+        buyers_15s = set().union(*(b.whale_buyers for b in recent_15s))
+        sellers_15s = set().union(*(b.whale_sellers for b in recent_15s))
+        smart_buyers = [w for w in buyers_15s if w in self.tracker.smart_wallets]
+        smart_sellers = [w for w in sellers_15s if w in self.tracker.smart_wallets]
 
         # Hawkes bảo vệ nhánh 10s khỏi cú quét đơn lẻ đã nguội (accel < -0.15)
         hawkes_fast_long = (h_buy >= 1.15 and accel_buy >= -0.15) or (h_buy >= 2.0 and accel_buy > 0.25)
         hawkes_fast_short = (h_sell >= 1.15 and accel_sell >= -0.15) or (h_sell >= 2.0 and accel_sell > 0.25)
 
         use_fast_long = (
-            ((len(smart_buyers) >= 1 and z_10s >= 2.2) or (not has_full_baseline and buy_dominance >= 0.72))
+            ((len(smart_buyers) >= 1 and z_30s >= 2.2) or (not has_full_baseline and buy_dominance >= 0.72))
             and hawkes_fast_long
         )
         use_fast_short = (
-            ((len(smart_sellers) >= 1 and z_10s <= -2.2) or (not has_full_baseline and buy_dominance <= 0.28))
+            ((len(smart_sellers) >= 1 and z_30s <= -2.2) or (not has_full_baseline and buy_dominance <= 0.28))
             and hawkes_fast_short
         )
 
@@ -1162,16 +1162,16 @@ class HyperliquidFlowGatekeeper:
         signal: Optional[FlowSignal] = None
 
         if (
-            (use_fast_long or (z_10s >= 2.8 and has_whale_long and hawkes_cluster_long))
+            (use_fast_long or (z_30s >= 2.8 and has_whale_long and hawkes_cluster_long))
             and 0.12 <= px_pct <= 1.35
             and oi_pct > 0.015
             and whale_net >= min_whale_net
             and not is_absorbed
-            and not (obi_now > 0.65 and cvd_10s < 0)
+            and not (obi_now > 0.65 and cvd_30s < 0)
         ):
-            mode = "HOT_ALTCOIN_FAST" if not has_full_baseline else ("SMART_MONEY_FAST_10S" if use_fast_long else "WHALE_CLUSTER_30S")
+            mode = "HOT_ALTCOIN_FAST" if not has_full_baseline else ("SMART_MONEY_FAST_15S" if use_fast_long else "WHALE_CLUSTER_30S")
             hk_bonus = min(0.06, max(0.0, accel_buy * 0.03))
-            conf = min(0.95, 0.65 + (0.15 if smart_buyers else 0.0) + min(0.15, (z_10s - 2.0) * 0.04) + hk_bonus)
+            conf = min(0.95, 0.65 + (0.15 if smart_buyers else 0.0) + min(0.15, (z_30s - 2.0) * 0.04) + hk_bonus)
             signal = FlowSignal(
                 coin=coin,
                 direction="LONG",
@@ -1179,8 +1179,8 @@ class HyperliquidFlowGatekeeper:
                 timestamp=now_ts,
                 price=px_now,
                 px_change_pct=round(px_pct, 3),
-                z_score_10s=round(z_10s, 2),
-                cvd_10s_usd=round(cvd_10s, 1),
+                z_score_30s=round(z_30s, 2),
+                cvd_15s_usd=round(cvd_15s, 1),
                 cvd_30s_usd=round(cvd_30s, 1),
                 oi_change_pct=round(oi_pct, 4),
                 obi=round(obi_now, 3),
@@ -1193,16 +1193,16 @@ class HyperliquidFlowGatekeeper:
             )
 
         elif (
-            (use_fast_short or (z_10s <= -2.8 and has_whale_short and hawkes_cluster_short))
+            (use_fast_short or (z_30s <= -2.8 and has_whale_short and hawkes_cluster_short))
             and -1.35 <= px_pct <= -0.12
             and oi_pct > 0.015
             and whale_net <= -min_whale_net
             and not is_absorbed
-            and not (obi_now < -0.65 and cvd_10s > 0)
+            and not (obi_now < -0.65 and cvd_30s > 0)
         ):
-            mode = "HOT_ALTCOIN_FAST" if not has_full_baseline else ("SMART_MONEY_FAST_10S" if use_fast_short else "WHALE_CLUSTER_30S")
+            mode = "HOT_ALTCOIN_FAST" if not has_full_baseline else ("SMART_MONEY_FAST_15S" if use_fast_short else "WHALE_CLUSTER_30S")
             hk_bonus = min(0.06, max(0.0, accel_sell * 0.03))
-            conf = min(0.95, 0.65 + (0.15 if smart_sellers else 0.0) + min(0.15, (abs(z_10s) - 2.0) * 0.04) + hk_bonus)
+            conf = min(0.95, 0.65 + (0.15 if smart_sellers else 0.0) + min(0.15, (abs(z_30s) - 2.0) * 0.04) + hk_bonus)
             signal = FlowSignal(
                 coin=coin,
                 direction="SHORT",
