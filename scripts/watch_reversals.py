@@ -76,12 +76,12 @@ class HLWatchConfig:
     mild_loss_floor_pct: float = -2.4          # vùng âm cần giám sát dòng tiền trước khi chạm HARD_SL
     mild_loss_cut_align: float = -0.55         # sổ lệnh + dòng tiền cùng đè ngược rõ
     mild_loss_burst_align: float = -0.35       # có cá voi đánh ngược hoặc Hawkes bùng lên
-    min_age_before_flow_cut_sec: float = 300.0  # 5 phút đầu mở lệnh: tránh cắt non nhiễu mở nến
-    flow_cut_confirm_rounds: int = 6           # mặc định 6 vòng (~3 phút với chu kỳ 30s)
-    fast_cut_confirm_rounds: int = 4           # chỉ cần 4 vòng (~2 phút) nếu gãy 15m + Hawkes mạnh + tụt OI
+    min_age_before_flow_cut_sec: float = 480.0  # 8 phút đầu mở lệnh: tránh cắt non nhiễu mở nến
+    flow_cut_confirm_rounds: int = 8           # mặc định 8 vòng (~4 phút với chu kỳ 30s)
+    fast_cut_confirm_rounds: int = 6           # chỉ cần 6 vòng (~3 phút) nếu gãy 15m + Hawkes mạnh + tụt OI
     slow_bleed_pnl_pct: float = -1.35          # âm quá -1.35% mà chưa từng có lãi -> cắt chống cưa chân bàn
-    stale_loser_age_sec: float = 3600.0        # mở quá 60 phút mà vẫn âm >= -1.0% và chưa từng có lãi -> cắt giải phóng vốn
-    stale_loser_pnl_pct: float = -1.00
+    stale_loser_age_sec: float = 3600.0        # mở quá 60 phút mà vẫn âm >= -0.85% và chưa từng có lãi -> cắt giải phóng vốn
+    stale_loser_pnl_pct: float = -0.85
 
     
     @classmethod
@@ -253,7 +253,7 @@ def _load_db_fallback_trades(
     cutoff_ms: float,
     now_ms: float,
 ) -> list[dict[str, Any]]:
-    """Đọc bổ sung các thanh 1s gần nhất từ hl_gatekeeper.db nếu có sẵn và còn tươi (< 3 phút)."""
+    """Đọc bổ sung các thanh 15s gần nhất từ hl_gatekeeper.db nếu có sẵn và còn tươi (< 3 phút)."""
     p = Path(db_path)
     if not p.exists():
         return []
@@ -527,9 +527,9 @@ def evaluate_hl_exit(
                 f"NEW_TRADE_WARMUP({remain_min}m_left) pnl={pnl_pct:+.2f}% align={flow.aligned_with_side:+.2f}",
             )
 
-        never_profited = peak_pnl <= 0.15
+        never_profited = peak_pnl <= 0.10
 
-        # 3a. Chống cưa chân bàn: chưa từng có lãi (peak <= 0.15%), âm quá -1.35% và gãy 15m+1m hoặc gãy live 1h EMA21
+        # 3a. Chống cưa chân bàn: chưa từng có lãi (peak <= 0.15%), âm quá -1.20% và gãy 15m+1m hoặc gãy live 1h EMA21
         if (
             pnl_pct <= config.slow_bleed_pnl_pct
             and never_profited
@@ -554,6 +554,14 @@ def evaluate_hl_exit(
                 True,
                 f"HL_STALE_LOSER_CUT age={mins_open}m pnl={pnl_pct:+.2f}% peak={peak_pnl:+.2f}% "
                 f"align={flow.aligned_with_side:+.2f}",
+            )
+
+        # 3c. Trần thời gian tối đa: giữ quá 4 tiếng mà vẫn âm <= -0.85% -> đóng dứt khoát (chống gồng 26h)
+        if t0 > 0 and age_sec >= 14460.0 and pnl_pct <= -0.65:
+            mins_open = int(age_sec // 60)
+            return (
+                True,
+                f"HL_MAX_HOLD_CUT age={mins_open}m pnl={pnl_pct:+.2f}% peak={peak_pnl:+.2f}%",
             )
 
         oi_bleeding = flow.oi_delta_pct <= -0.15
