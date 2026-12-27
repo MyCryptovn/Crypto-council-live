@@ -953,7 +953,7 @@ def _build_rich_council_context(ticker: str, alt_sym: str) -> dict:
         and z_30s <= -2.2
         and oi_chg > 0.0
         and tf_1m == "DOWN"
-        and ob_imb <= (0.25 if z_10s <= -5.0 else 0.15)
+        and ob_imb <= (0.25 if z_30s <= -5.0 else 0.15)
         and rsi_1h >= 28.0
     )
 
@@ -1181,7 +1181,7 @@ def main() -> int:
                     "long_score": signal.confidence_score if signal.direction == "LONG" else 0.0,
                     "short_score": signal.confidence_score if signal.direction == "SHORT" else 0.0,
                     "orderbook_imbalance": signal.obi,
-                    "z_score_10s": signal.z_score_10s,
+                    "z_score_30s": signal.z_score_30s,
                     "oi_change_pct": signal.oi_change_pct,
                     "hawkes_intensity": hk_val,
                     "hawkes_accel": hk_acc,
