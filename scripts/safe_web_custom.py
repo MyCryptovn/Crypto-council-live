@@ -269,71 +269,92 @@ def parse_decisions():
                             return True
                 return False
 
-            def fmt_ts(t):
-                for k in ("closed_at", "close_time", "exit_time", "opened_at", "open_time", "entry_time", "created_at", "timestamp", "time"):
-                    v = t.get(k)
-                    if isinstance(v, str) and v:
-                        return v
-                for k in ("closed_ts", "close_ts", "exit_ts", "opened_ts", "open_ts", "entry_ts", "ts", "timestamp"):
-                    v = t.get(k)
-                    if isinstance(v, (int, float)) and v > 1e8:
-                        sec = v / 1000.0 if v > 1e11 else float(v)
-                        return datetime.datetime.fromtimestamp(sec).strftime("%Y-%m-%d %H:%M:%S")
-                return ""
+    def _parse_any_ts(t, prefer_close=True):
+        from datetime import datetime as _dt, timezone as _tz, timedelta as _td
+        close_keys = ("closed_ts", "close_ts", "exit_ts", "closed_at", "close_time", "exit_time", "closed_at_iso", "exit_at", "updated_at")
+        open_keys = ("opened_ts", "open_ts", "entry_ts", "opened_at", "open_time", "entry_time", "opened_at_iso", "created_at", "timestamp", "time", "ts")
+        keys = (close_keys + open_keys) if prefer_close else (open_keys + close_keys)
+        candidates = [t.get(k) for k in keys if t.get(k) not in (None, "")]
+        for k, v in t.items():
+            kl = str(k).lower()
+            if any(w in kl for w in ("close", "exit", "time", "ts", "_at", "date")):
+                candidates.append(v)
+        for v in candidates:
+            if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 1e8:
+                return v / 1000.0 if v > 1e11 else float(v)
+            if isinstance(v, str) and len(v.strip()) >= 8:
+                s = v.strip()
+                try:
+                    num = float(s)
+                    if num > 1e8:
+                        return num / 1000.0 if num > 1e11 else num
+                except ValueError:
+                    pass
+                try:
+                    dt = _dt.fromisoformat(s.replace("Z", "+00:00"))
+                    if dt.tzinfo is None:
+                        dt = dt.replace(tzinfo=_tz.utc)
+                    return dt.timestamp()
+                except ValueError:
+                    pass
+        return 0.0
 
-            for t in open_pos_list:
-                sym = str(t.get("symbol") or t.get("pair") or t.get("coin") or "?").replace("-", "/").upper()
-                ep = fmt_px(t.get("entry_price") or t.get("entry_px") or t.get("entry") or t.get("avg_price"))
-                ot = fmt_ts(t)
-                pnl = t.get("unrealized_pnl") if t.get("unrealized_pnl") is not None else t.get("pnl")
-                pnl_s = f" | PnL={float(pnl):+.2f}$" if isinstance(pnl, (int, float)) else ""
-                orig = t.get("entry_reason") or t.get("reason") or side_rsn.get((sym, get_side(t))) or f"Đã khớp {get_side(t)} @ {ep}"
-                lat = reasons_by_sym.get(sym, "")
-                rsn = f"Lý do mở lệnh: {orig}"
-                out.append({
-                    "symbol": f"[DANG MO - OPEN] {sym}" + (f" ({ot})" if ot else ""),
-                    "decision": f"{get_side(t)} | ENTRY={ep}{pnl_s}",
-                    "price": ep,
-                    "reason": str(rsn),
-                })
+    def fmt_ts(t, prefer_close=True):
+        from datetime import datetime as _dt, timezone as _tz, timedelta as _td
+        sec = _parse_any_ts(t, prefer_close=prefer_close)
+        if sec > 0:
+            return _dt.fromtimestamp(sec, tz=_tz(_td(hours=7))).strftime("%d/%m %H:%M")
+        return ""
 
-            for t in trades_list[-20:]:
-                if not isinstance(t, dict):
-                    continue
-                if has_open_bucket:
-                    is_open = False
-                else:
-                    st_raw = str(t.get("status") or t.get("state") or "").upper()
-                    has_exit = any(t.get(k) not in (None, "", False) for k in ("closed_at", "close_time", "exit_time", "exit_ts", "closed_ts", "close_ts", "exit_price", "exit_px", "close_price", "exit_reason", "realized_pnl", "pnl_pct", "pnl_usd", "pnl"))
-                    is_open = (st_raw == "OPEN") or (st_raw == "" and not has_exit)
+    for t in open_pos_list:
+        sym = str(t.get("symbol") or t.get("pair") or t.get("coin") or "?").replace("-", "/").upper()
+        ep = fmt_px(t.get("entry_price") or t.get("entry_px") or t.get("entry") or t.get("avg_price"))
+        ot = fmt_ts(t, prefer_close=False)
+        pnl = t.get("unrealized_pnl") if t.get("unrealized_pnl") is not None else t.get("pnl")
+        pnl_s = f" | PnL={float(pnl):+.2f}$" if isinstance(pnl, (int, float)) else ""
+        orig = t.get("entry_reason") or t.get("reason") or side_rsn.get((sym, get_side(t))) or f"Đã khớp {get_side(t)} @ {ep}"
+        out.append({
+            "symbol": f"[DANG MO - OPEN] {sym}" + (f" ({ot})" if ot else ""),
+            "decision": f"{get_side(t)} | ENTRY={ep}{pnl_s}",
+            "price": ep,
+            "reason": f"Lý do mở lệnh: {orig}",
+        })
 
-                sym = str(t.get("symbol") or t.get("pair") or t.get("coin") or "?").replace("-", "/").upper()
-                ep = fmt_px(t.get("entry_price") or t.get("entry_px") or t.get("entry") or t.get("price"))
-                xp = fmt_px(t.get("exit_price") or t.get("exit_px") or t.get("close_price"))
-                pnl_pct = t.get("pnl_pct")
-                pnl_usd = t.get("pnl_usd") if t.get("pnl_usd") is not None else t.get("realized_pnl") if t.get("realized_pnl") is not None else t.get("pnl")
-                pnl_parts = []
-                if isinstance(pnl_pct, (int, float)):
-                    pnl_parts.append(f"{float(pnl_pct):+.2f}%")
-                if isinstance(pnl_usd, (int, float)):
-                    pnl_parts.append(f"{float(pnl_usd):+.2f}$")
-                pnl_s = f" | PnL={' / '.join(pnl_parts)}" if pnl_parts else ""
-                exit_s = f" -> EXIT={xp}" if xp != "-" else ""
-                ts_show = fmt_ts(t)
-                lbl = "DANG MO - OPEN" if is_open else "DA CHOT HOM NAY"
-                orig = t.get("entry_reason") or t.get("reason") or side_rsn.get((sym, get_side(t))) or ""
-                lat = reasons_by_sym.get(sym, "")
-                ex = t.get("exit_reason") or ""
-                if is_open:
-                    rsn = f"Lý do mở lệnh: {orig or f'Đã khớp {get_side(t)} @ {ep}'}"
-                else:
-                    rsn = f"Lý do chốt: {ex}\nLý do mở gốc: {orig}" if (ex and orig and ex != orig) else (ex or orig or "Lệnh đã chốt")
-                out.append({
-                    "symbol": f"[{lbl}] {sym}" + (f" ({ts_show})" if ts_show else ""),
-                    "decision": f"{get_side(t)} | ENTRY={ep}{exit_s}{pnl_s}",
-                    "price": ep,
-                    "reason": str(rsn),
-                })
+    closed_only = [
+        t for t in trades_list
+        if isinstance(t, dict) and str(t.get("status") or t.get("state") or "").upper() != "OPEN"
+    ]
+    closed_sorted = [
+        t for _, t in sorted(
+            enumerate(closed_only),
+            key=lambda item: (_parse_any_ts(item[1], prefer_close=True), item[0]),
+        )
+    ]
+    for t in closed_sorted[-3:]:
+        try:
+            sym = str(t.get("symbol") or t.get("pair") or t.get("coin") or "?").replace("-", "/").upper()
+            ep = fmt_px(t.get("entry_price") or t.get("entry_px") or t.get("entry") or t.get("price"))
+            xp = fmt_px(t.get("exit_price") or t.get("exit_px") or t.get("close_price"))
+            pnl_pct = t.get("pnl_pct")
+            pnl_usd = t.get("pnl_usd") if t.get("pnl_usd") is not None else t.get("realized_pnl") if t.get("realized_pnl") is not None else t.get("pnl")
+            pnl_parts = []
+            if isinstance(pnl_pct, (int, float)) and not isinstance(pnl_pct, bool):
+                pnl_parts.append(f"{float(pnl_pct):+.2f}%")
+            if isinstance(pnl_usd, (int, float)) and not isinstance(pnl_usd, bool):
+                pnl_parts.append(f"{float(pnl_usd):+.2f}$")
+            pnl_s = f" | PnL={' / '.join(pnl_parts)}" if pnl_parts else ""
+            exit_s = f" -> EXIT={xp}" if xp != "-" else ""
+            ts_show = fmt_ts(t, prefer_close=True)
+            lbl = f"DA CHOT {ts_show}" if ts_show else "DA CHOT"
+            orig = t.get("entry_reason") or t.get("reason") or side_rsn.get((sym, get_side(t))) or ""
+            ex = t.get("exit_reason") or ""
+            rsn = f"Lý do chốt: {ex}\nLý do mở gốc: {orig}" if (ex and orig and ex != orig) else (ex or orig or "Lệnh đã chốt")
+            out.append({
+                "symbol": f"[{lbl}] {sym}",
+                "decision": f"{get_side(t)} | ENTRY={ep}{exit_s}{pnl_s}",
+                "price": ep,
+                "reason": str(rsn),
+            })
         except Exception:
             pass
 
@@ -413,24 +434,41 @@ def render_home(scope="vps"):
         sig_html = "<div style='color:#8b949e;text-align:center;padding:12px'>Chưa có quyết định Hội đồng nào ngoài nhịp quét nền.</div>"
 
     def _close_ts(t):
-        for k in ("closed_ts", "close_ts", "exit_ts", "opened_ts", "ts", "timestamp"):
-            v = t.get(k)
-            if isinstance(v, (int, float)) and v > 1e8:
+        close_keys = ("closed_ts", "close_ts", "exit_ts", "closed_at", "close_time", "exit_time", "closed_at_iso", "exit_at", "updated_at")
+        open_keys = ("opened_ts", "open_ts", "entry_ts", "opened_at", "open_time", "entry_time", "opened_at_iso", "created_at", "timestamp", "time", "ts")
+        candidates = [t.get(k) for k in (close_keys + open_keys) if t.get(k) not in (None, "")]
+        for k, v in t.items():
+            kl = str(k).lower()
+            if any(w in kl for w in ("close", "exit", "time", "ts", "_at", "date")):
+                candidates.append(v)
+        for v in candidates:
+            if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 1e8:
                 return v / 1000.0 if v > 1e11 else float(v)
-        for k in ("closed_at", "close_time", "exit_time", "opened_at", "timestamp", "time"):
-            v = t.get(k)
-            if isinstance(v, str) and v:
+            if isinstance(v, str) and len(v.strip()) >= 8:
+                s = v.strip()
                 try:
-                    dt = datetime.fromisoformat(v.replace("Z", "+00:00"))
+                    num = float(s)
+                    if num > 1e8:
+                        return num / 1000.0 if num > 1e11 else num
+                except ValueError:
+                    pass
+                try:
+                    dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
                     if dt.tzinfo is None:
                         dt = dt.replace(tzinfo=timezone.utc)
                     return dt.timestamp()
-                except Exception:
+                except ValueError:
                     pass
         return 0.0
 
     vn_tz = timezone(timedelta(hours=7))
-    sorted_closed = sorted(target_closed, key=_close_ts, reverse=True)
+    sorted_closed = [
+        t for _, t in sorted(
+            enumerate(target_closed),
+            key=lambda item: (_close_ts(item[1]), item[0]),
+            reverse=True,
+        )
+    ]
     hist_html = ""
     for t in sorted_closed[:10]:
         sym = html.escape(str(t.get("symbol") or t.get("pair") or "?"))
@@ -443,6 +481,7 @@ def render_home(scope="vps"):
         p = fmt_pnl(t)
         col = "#3fb950" if p > 0 else ("#f85149" if p < 0 else "#8b949e")
         hist_html += f"<tr style='border-bottom:1px solid #21262d'><td style='padding:8px 4px'><b>{sym}</b> {side}<div>{tag}</div>{ts_div}</td><td style='padding:8px 4px;color:#8b949e'>{rsn}</td><td style='padding:8px 4px;text-align:right;color:{col};font-weight:bold'>{p:+.2f}%</td></tr>"
+
     if not hist_html:
         hist_html = "<tr><td colspan='3' style='color:#8b949e;text-align:center;padding:12px'>Sổ cái chưa có lệnh đóng nào.</td></tr>"
 
