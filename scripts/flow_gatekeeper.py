@@ -513,11 +513,11 @@ class HyperliquidFlowGatekeeper:
 
             history = self.bars.get(coin)
             is_hot_coin = coin in self.hot_coin_expiry
-            if not history or (not is_hot_coin and len(history) < 18):
+            if not history or (not is_hot_coin and len(history) < 30):
                 return False, "Thiếu dữ liệu 3s để xác minh 15s cuối"
 
-            recent_15s = [b for b in history if b.ts_sec >= (now_sec - 18)]
-            if not is_hot_coin and len(recent_15s) < 8:
+            recent_15s = [b for b in history if b.ts_sec >= (now_sec - 30)]
+            if not is_hot_coin and len(recent_15s) < 10:
                 return False, "VETO: Dữ liệu 15s cuối chưa liên tục sau khi kết nối lại"
 
             cvd_15s = sum(b.delta_usd for b in recent_15s)
@@ -539,7 +539,7 @@ class HyperliquidFlowGatekeeper:
 
             # 1. Chặn thanh khoản 15s đầu quá mỏng
             min_vol_15s = max(8_000.0, whale_thr * 0.35)
-            if vol_15s > min_vol_15s:
+            if vol_15s < min_vol_15s:
                 return False, f"VETO: Thanh khoản 15s quá mỏng (${vol_15s:,.0f} < ${min_vol_15s:,.0f})"
 
             # 2. Bộ lọc sóng đa đầu tàu (BTC, ETH, SOL, HYPE, BNB) & hệ sinh thái
