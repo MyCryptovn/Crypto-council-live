@@ -513,7 +513,7 @@ class HyperliquidFlowGatekeeper:
 
             history = self.bars.get(coin)
             is_hot_coin = coin in self.hot_coin_expiry
-            if not history or (not is_hot_coin and len(history) < 30):
+            if not history or (not is_hot_coin and len(history) < 10):
                 return False, "Thiếu dữ liệu 3s để xác minh 15s cuối"
 
             recent_15s = [b for b in history if b.ts_sec >= (now_sec - 30)]
