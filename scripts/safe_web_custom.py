@@ -117,7 +117,7 @@ def parse_decisions():
     import datetime, json, re, subprocess, time
     from pathlib import Path
 
-    if time.time() - _DEC_CACHE["ts"] < 10.0 and _DEC_CACHE["data"]:
+    if time.time() - _DEC_CACHE["ts"] < 3.0 and _DEC_CACHE["data"]:
         return _DEC_CACHE["data"]
 
     out = []
@@ -131,7 +131,7 @@ def parse_decisions():
 
     try:
         raw = subprocess.check_output(
-            ["journalctl", "-u", "hl-live", "-n", "5000", "--no-pager"],
+            ["journalctl", "-u", "hl-live", "-n", "3000", "--no-pager"],
             text=True,
             stderr=subprocess.STDOUT,
         )
@@ -307,9 +307,6 @@ def parse_decisions():
                     has_exit = any(t.get(k) not in (None, "", False) for k in ("closed_at", "close_time", "exit_time", "exit_ts", "closed_ts", "close_ts", "exit_price", "exit_px", "close_price", "exit_reason", "realized_pnl", "pnl_pct", "pnl_usd", "pnl"))
                     is_open = (st_raw == "OPEN") or (st_raw == "" and not has_exit)
 
-                if not is_open and not is_from_today(t):
-                    continue
-
                 sym = str(t.get("symbol") or t.get("pair") or t.get("coin") or "?").replace("-", "/").upper()
                 ep = fmt_px(t.get("entry_price") or t.get("entry_px") or t.get("entry") or t.get("price"))
                 xp = fmt_px(t.get("exit_price") or t.get("exit_px") or t.get("close_price"))
@@ -339,8 +336,6 @@ def parse_decisions():
                 })
         except Exception:
             pass
-
-    return out
 
 
     _DEC_CACHE["ts"] = time.time()
@@ -417,15 +412,37 @@ def render_home(scope="vps"):
     if not sig_html:
         sig_html = "<div style='color:#8b949e;text-align:center;padding:12px'>Chưa có quyết định Hội đồng nào ngoài nhịp quét nền.</div>"
 
+    def _close_ts(t):
+        for k in ("closed_ts", "close_ts", "exit_ts", "opened_ts", "ts", "timestamp"):
+            v = t.get(k)
+            if isinstance(v, (int, float)) and v > 1e8:
+                return v / 1000.0 if v > 1e11 else float(v)
+        for k in ("closed_at", "close_time", "exit_time", "opened_at", "timestamp", "time"):
+            v = t.get(k)
+            if isinstance(v, str) and v:
+                try:
+                    dt = datetime.fromisoformat(v.replace("Z", "+00:00"))
+                    if dt.tzinfo is None:
+                        dt = dt.replace(tzinfo=timezone.utc)
+                    return dt.timestamp()
+                except Exception:
+                    pass
+        return 0.0
+
+    vn_tz = timezone(timedelta(hours=7))
+    sorted_closed = sorted(target_closed, key=_close_ts, reverse=True)
     hist_html = ""
-    for t in all_closed[-10:][::-1]:
+    for t in sorted_closed[:10]:
         sym = html.escape(str(t.get("symbol") or t.get("pair") or "?"))
         side = html.escape(str(t.get("side") or t.get("direction") or t.get("action") or "").upper())
         rsn = html.escape(str(t.get("exit_reason") or t.get("close_reason") or get_reason(t) or "-"))
+        ts_num = _close_ts(t)
+        ts_str = datetime.fromtimestamp(ts_num, tz=vn_tz).strftime("%d/%m %H:%M") if ts_num > 0 else ""
+        ts_div = f"<div style='color:#8b949e;font-size:11px;margin-top:2px'>{ts_str}</div>" if ts_str else ""
         tag = "<span style='background:#12263a;color:#58a6ff;padding:1px 5px;border-radius:4px;font-size:10px'>VPS</span>" if is_vps(t) else "<span style='background:#21262d;color:#8b949e;padding:1px 5px;border-radius:4px;font-size:10px'>Cũ</span>"
         p = fmt_pnl(t)
         col = "#3fb950" if p > 0 else ("#f85149" if p < 0 else "#8b949e")
-        hist_html += f"<tr style='border-bottom:1px solid #21262d'><td style='padding:8px 4px'><b>{sym}</b> {side}<div>{tag}</div></td><td style='padding:8px 4px;color:#8b949e'>{rsn}</td><td style='padding:8px 4px;text-align:right;color:{col};font-weight:bold'>{p:+.2f}%</td></tr>"
+        hist_html += f"<tr style='border-bottom:1px solid #21262d'><td style='padding:8px 4px'><b>{sym}</b> {side}<div>{tag}</div>{ts_div}</td><td style='padding:8px 4px;color:#8b949e'>{rsn}</td><td style='padding:8px 4px;text-align:right;color:{col};font-weight:bold'>{p:+.2f}%</td></tr>"
     if not hist_html:
         hist_html = "<tr><td colspan='3' style='color:#8b949e;text-align:center;padding:12px'>Sổ cái chưa có lệnh đóng nào.</td></tr>"
 
@@ -448,7 +465,7 @@ def render_home(scope="vps"):
   <div style='background:#161b22;border:1px solid #30363d;border-radius:12px;padding:12px;margin-bottom:14px'>
     <div style='display:flex;justify-content:space-between;margin-bottom:10px'><b style='color:#8b949e;font-size:12px'>LUỒNG KẾT NỐI HỆ THỐNG</b><span style='background:#12263a;color:#58a6ff;padding:2px 8px;border-radius:10px;font-size:11px'>PAPER MODE</span></div>
     <div style='background:#0d1117;border:1px solid #21262d;border-radius:8px;padding:10px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center'>
-      <div><b>1. Hyperliquid Scanner</b><div style='color:#8b949e;font-size:12px'>Quét L2 Book, OI, Funding & MTF</div></div>
+      <div><b>1. Hyperliquid Flowgate</b><div style='color:#8b949e;font-size:12px'>Quét L2 Book, OI, Funding & MTF</div></div>
       <span style='background:{s_scan[1]};color:{s_scan[2]};padding:4px 10px;border-radius:12px;font-size:12px'>{s_scan[0]}</span>
     </div>
     <div style='background:#0d1117;border:1px solid #21262d;border-radius:8px;padding:10px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center'>
@@ -460,7 +477,7 @@ def render_home(scope="vps"):
       <span style='background:#132e21;color:#3fb950;padding:4px 10px;border-radius:12px;font-size:12px'>Đã kiểm duyệt</span>
     </div>
     <div style='background:#0d1117;border:1px solid #21262d;border-radius:8px;padding:10px;display:flex;justify-content:space-between;align-items:center'>
-      <div><b>4. Watch Reversal HL (24/7)</b><div style='color:#8b949e;font-size:12px'>Canh đảo chiều L2 & Trailing Stop</div></div>
+      <div><b>4. Watch Reversals (24/7)</b><div style='color:#8b949e;font-size:12px'>Canh đảo chiều L2 & Trailing Stop</div></div>
       <span style='background:{s_watch[1]};color:{s_watch[2]};padding:4px 10px;border-radius:12px;font-size:12px'>{s_watch[0]}</span>
     </div>
   </div>
@@ -487,7 +504,7 @@ def render_home(scope="vps"):
   </div>
 
   <div style='background:#161b22;border:1px solid #30363d;border-radius:12px;padding:12px;margin-bottom:14px'>
-    <b style='color:#8b949e;font-size:12px'>LỊCH SỬ 10 LỆNH CHỐT GẦN NHẤT</b>
+    <b style='color:#8b949e;font-size:12px'>LỊCH SỬ 15 LỆNH CHỐT GẦN NHẤT</b>
     <table style='width:100%;border-collapse:collapse;margin-top:8px;font-size:13px'>
       <tr style='color:#8b949e;border-bottom:1px solid #30363d'><th style='text-align:left;padding:6px 4px'>Coin / Hướng</th><th style='text-align:left;padding:6px 4px'>Lý do thoát</th><th style='text-align:right;padding:6px 4px'>PnL %</th></tr>
       {hist_html}
