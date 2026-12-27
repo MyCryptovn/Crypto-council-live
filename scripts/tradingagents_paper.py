@@ -217,8 +217,8 @@ def build_flow_scan_line(signal: FlowSignal, day_vol_usd: float = 0.0) -> str:
     vol_part = f"vol24h=${day_vol_usd:,.0f} " if day_vol_usd > 0 else ""
     return (
         f"[3S-WHALE-FLOW {signal.trigger_mode}] dir={signal.direction} "
-        f"{vol_part}mtf_score={signal.confidence_score:.2f} z15s={signal.z_score_15s:+.2f} "
-        f"cvd15s=${signal.cvd_15s_usd:,.0f} cvd30s=${signal.cvd_30s_usd:,.0f} "
+        f"{vol_part}mtf_score={signal.confidence_score:.2f} z30s={signal.z_score_30s:+.2f} "
+        f"cvd15s=${signal.cvd_30s_usd:,.0f} cvd30s=${signal.cvd_30s_usd:,.0f} "
         f"oi_chg={signal.oi_change_pct:+.4f}% whales={signal.whale_count}(net=${signal.whale_net_usd:,.0f}) "
         f"smart_wallets={len(signal.smart_wallets_involved)} obi={signal.obi:+.2f}"
     )
@@ -278,14 +278,14 @@ SHORT_NOTE = (
 SHORT_RULES = (
     "LUẬT BẮT BUỘC CỦA HỘI ĐỒNG:\n"
     "1. Cổng ngữ cảnh (`anti_trap_gate`): Chỉ khóa cứng khi `allow_long_abc=False` và `allow_short_abc=False` (do dính Cooldown 2h hoặc trần lỗ ngày). "
-    "Các cảnh báo lệch khung `15m/1h` hoặc `RSI 1h` quá mua/quá bán là thông tin tham khảo: KHÔNG đu theo xu hướng đã kéo dài cạn lực, nhưng ĐƯỢC PHÉP bắt đảo chiều đỉnh/đáy nếu dòng tiền cá voi 3s (`z10s`, `cvd`, `taker_buy`) đảo chiều mạnh rõ rệt.\n"
-    "2. Lọc bẫy dòng tiền 3s trong `scan_line` (`z10s`, `cvd10s`, `cvd30s`, `oi_chg`, `whales`, `smart_wallets`, `obi`):\n"
+    "Các cảnh báo lệch khung `15m/1h` hoặc `RSI 1h` quá mua/quá bán là thông tin tham khảo: KHÔNG đu theo xu hướng đã kéo dài cạn lực, nhưng ĐƯỢC PHÉP bắt đảo chiều đỉnh/đáy nếu dòng tiền cá voi 3s (`z30s`, `cvd`, `taker_buy`) đảo chiều mạnh rõ rệt.\n"
+    "2. Lọc bẫy dòng tiền 3s trong `scan_line` (`z30s`, `cvd15s`, `cvd30s`, `oi_chg`, `whales`, `smart_wallets`, `obi`):\n"
     "   - Bẫy Squeeze (không có tiền mới): Nếu `oi_chg <= 0` (OI giảm hoặc đi ngang khi giá giật mạnh) -> trả về HOLD.\n"
     "   - Bẫy Tường hấp thụ (Absorption): Nếu BUY mà sổ lệnh lệch bán nặng (`obi <= -0.45`) hoặc SELL mà sổ lệnh đỡ mua nặng (`obi >= +0.45`) -> trả về HOLD.\n"
-    "   - Bẫy Hụt hơi / Quay xe: Nếu `cvd10s` đã đảo dấu ngược chiều với `cvd30s` (cá voi vừa ngừng đẩy hoặc chốt ngược trong 10s cuối) -> trả về HOLD.\n"
+    "   - Bẫy Hụt hơi / Quay xe: Nếu `z30s` đã đảo dấu ngược chiều với `cvd30s` (cá voi vừa ngừng đẩy hoặc chốt ngược trong 15s cuối) -> trả về HOLD.\n"
     "   - Cản khung lớn: Từ chối vào lệnh nếu giá đang đâm thẳng vào kháng cự/hỗ trợ cứng khung 4h/1d mà chưa phá vỡ.\n"
     "3. Chấm điểm CONFIDENCE & Kỷ luật vốn:\n"
-    "   - Nếu vượt qua các bộ lọc trên, mạnh dạn chốt BUY/SELL; tăng CONFIDENCE (0.80–0.95) khi có `smart_wallets >= 1`, `|z15s| >= 3.0` và `oi_chg` tăng rõ rệt.\n"
+    "   - Nếu vượt qua các bộ lọc trên, mạnh dạn chốt BUY/SELL; tăng CONFIDENCE (0.80–0.95) khi có `smart_wallets >= 1`, `|z30s| >= 3.0` và `oi_chg` tăng rõ rệt.\n"
     "   - Tuyệt đối tuân thủ trạng thái Cooldown 2h (cấm vào lại mã vừa cắt lỗ) và trần lỗ ngày < 10%."
 )
 
@@ -345,7 +345,7 @@ def _pull_live_flowgate(coin: str) -> dict:
                     break
     if snap:
         snap["_source"] = "FLOWGATE_LIVE_3S"
-        snap["_fetched_at_ts"] = round(time.time(), 2)
+        snap["_fetched_at_ts"] = round(time.time(), 3)
     return snap
 
 
@@ -597,7 +597,7 @@ def confirm_1m_price_action(
     gatekeeper=None,
     wait_sec: int = 60,
 ) -> tuple[bool, float, str]:
-    """Giám sát luồng sống 3s theo trọn nhịp cây nến 1m và soi riêng 12s cuối trước khi đóng nến."""
+    """Giám sát luồng sống 3s theo trọn nhịp cây nến 1m và soi riêng 10s cuối trước khi đóng nến."""
     if decision not in {"BUY", "OVERWEIGHT", "SELL", "UNDERWEIGHT"}:
         return True, initial_price, "NON_EXECUTABLE"
 
@@ -632,9 +632,9 @@ def confirm_1m_price_action(
         start_bar_ts = int(start_ts)
 
         # Căn mốc kết thúc trùng với thời điểm đóng cây nến 1m hiện tại
-        # Nếu phút hiện tại còn < 18s thì theo dõi nốt cuối nến + 25s đầu nến 1m kế tiếp
+        # Nếu phút hiện tại còn < 18s thì theo dõi nốt cuối nến + 15s đầu nến 1m kế tiếp
         secs_to_candle_close = 60.0 - (start_ts % 60.0)
-        if wait_sec <= 25:
+        if wait_sec <= 15:
             # Nhánh xác nhận nhanh sau FLIP (20s)
             target_duration = float(wait_sec)
             aligned_candle_close = False
@@ -684,13 +684,13 @@ def confirm_1m_price_action(
             if hk_opp >= 1.50 and accel_opp > 0.30 and counter_cvd:
                 return False, live_px, f"REJECT_LIVE_HAWKES_TRAP: Đảo dòng tiền (HkOpp={hk_opp:.2f}, CVD=${cvd_live:+,.0f})"
 
-            # 3. Chặn đuổi giá nếu phóng quá xa > 1.25%
-            if (is_long and drift_pct > 1.25) or (not is_long and drift_pct < -1.25):
+            # 3. Chặn đuổi giá nếu phóng quá xa > 1.85%
+            if (is_long and drift_pct > 1.85) or (not is_long and drift_pct < -1.85):
                 return False, live_px, f"REJECT_OVEREXTENDED_LIVE: Giá chạy quá xa ({drift_pct:+.2f}%)"
 
             # 4. Đánh giá tổng hợp khi chạm mốc đóng nến 1m (hoặc hết target_duration)
             if elapsed >= target_duration:
-                # Soi riêng 12 giây cuối cùng của cây nến 1m xem bị xả rút râu hay được bơm giữ giá
+                # Soi riêng 12 giây đầu của cây nến 1m xem bị xả rút râu hay được bơm giữ giá
                 close_12s_bars = all_bars[-12:]
                 cvd_close_12s = sum(b.delta_usd for b in close_12s_bars)
                 px_12s_ago = close_12s_bars[0].open_px if close_12s_bars else live_px
@@ -704,7 +704,7 @@ def confirm_1m_price_action(
                     return (
                         False,
                         live_px,
-                        f"REJECT_1M_CLOSE_DUMP: Xả cuối nến 1m (CVD12s=${cvd_close_12s:+,.0f}, ΔPx12s={px_close_move_pct:+.2f}%, HkOpp={hk_opp:.2f})",
+                        f"REJECT_1M_CLOSE_PUMP: Xả đầu nến 1m (CVD12s=${cvd_close_12s:+,.0f}, ΔPx12s={px_close_move_pct:+.2f}%, HkOpp={hk_opp:.2f})",
                     )
 
                 if not is_long and (
