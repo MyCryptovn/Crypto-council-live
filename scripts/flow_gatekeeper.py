@@ -227,7 +227,7 @@ class HyperliquidFlowGatekeeper:
         )
         trend_short = (
             (d5 / v5) <= -rq and d5 <= -md
-            and c30 < 0 and c10 < 0 and z10 <= -0.75
+            and c30 < 0 and c15 < 0 and z30 <= -0.75
             and -mc <= px <= -0.08 and obi <= 0.25 and wnet <= 0
         )
         return trend_long, trend_short, mc, cap
@@ -448,7 +448,7 @@ class HyperliquidFlowGatekeeper:
         self,
         bars_window: List[SecondBar],
         whale_thr: float,
-        half_life_sec: float = 10.0,
+        half_life_sec: float = 15.0,
         accel_lag_sec: float = 8.0,
     ) -> Tuple[float, float, float, float]:
         """
