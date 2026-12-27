@@ -405,20 +405,41 @@ def report(led):
             rsn = t.get("reason") or t.get("exit_reason") or "-"
             pnl = float(t.get("pnl_pct" or 0.0))
             L.append(f"| {t['symbol']} | {t['action']} | {ent:.6g} | {ext:.6g} | {rsn} | {pnl:+.2f} |")
-    mf = [t["mfe_pct"] for t in cl if "mfe_pct" in t]
+    mf = [float(t["mfe_pct"]) for t in cl if t.get("mfe_pct") is not None]
     if mf:
         L.append(f"- Lãi tối đa từng đạt (trung bình): {sum(mf) / len(mf):.2f}% ({len(mf)} lệnh)")
-    if hd:
-        big = [h for h in hd if abs(h["move_pct"]) >= SL * 100]
-        L += ["", "## Quyết định HOLD",
-              f"- Sau {HORIZON_H:g}h, giá biến động ≥ {SL*100:g}% ở {len(big)}/{len(hd)} lần "
-              f"(có thể đã bỏ lỡ cơ hội hoặc tránh được lỗ)",
-              f"- Biến động tuyệt đối trung bình: {sum(abs(h['move_pct']) for h in hd) / len(hd):.2f}%"]
-        up = [h for h in big if h["move_pct"] > 0]
-        down = [h for h in big if h["move_pct"] < 0]
-        L += [f"- Trong số đó: tăng ≥ {SL*100:g}% = {len(up)} lần (HOLD bỏ lỡ BUY), "
-              f"giảm ≥ {SL*100:g}% = {len(down)} lần (HOLD tránh được lỗ)",
-              f"- Biến động trung bình có dấu: {sum(h['move_pct'] for h in hd) / len(hd):+.2f}%"]
+    all_hd = sorted(
+        [t for t in T if t.get("action") == "HOLD"],
+        key=lambda t: float(t.get("t0") or 0.0),
+    )
+    hd_valid = [h for h in hd if h.get("move_pct") is not None]
+    if hd_valid or all_hd:
+        from datetime import timedelta
+        vn_tz = timezone(timedelta(hours=7))
+        L += ["", "## Quyết định HOLD"]
+        if hd_valid:
+            big = [h for h in hd_valid if abs(h["move_pct"]) >= SL * 100]
+            L += [
+                f"- Sau {HORIZON_H:g}h, giá biến động ≥ {SL*100:g}% ở {len(big)}/{len(hd_valid)} lần "
+                f"(có thể đã bỏ lỡ cơ hội hoặc tránh được lỗ)",
+                f"- Biến động tuyệt đối trung bình: {sum(abs(h['move_pct']) for h in hd_valid) / len(hd_valid):.2f}%",
+            ]
+            up = [h for h in big if h["move_pct"] > 0]
+            down = [h for h in big if h["move_pct"] < 0]
+            L += [
+                f"- Trong số đó: tăng ≥ {SL*100:g}% = {len(up)} lần (HOLD bỏ lỡ BUY), "
+                f"giảm ≥ {SL*100:g}% = {len(down)} lần (HOLD tránh được lỗ)",
+                f"- Biến động trung bình có dấu: {sum(h['move_pct'] for h in hd_valid) / len(hd_valid):+.2f}%",
+            ]
+        L += ["", "### 5 lệnh HOLD gần nhất", "| Coin | Giờ xét (VN) | Giá xét | Giá 48h | Biến động | Lý do |", "|---|---|---|---|---|---|"]
+        for h in all_hd[-5:][::-1]:
+            t0_s = datetime.fromtimestamp(float(h.get("t0") or 0), tz=vn_tz).strftime("%d/%m %H:%M") if h.get("t0") else "-"
+            ent = float(h.get("entry") or 0)
+            ext = float(h.get("exit") or 0)
+            mv_s = f"{float(h['move_pct']):+.2f}%" if h.get("move_pct") is not None else "Đang đo 48h"
+            ext_s = f"{ext:.6g}" if ext > 0 else "-"
+            rsn = (h.get("scan") or h.get("reason") or h.get("raw") or "-")[:60]
+            L.append(f"| {h['symbol']} | {t0_s} | {ent:.6g} | {ext_s} | {mv_s} | {rsn} |")
     text = "\n".join(L) + "\n"
     os.makedirs("paper-ledger", exist_ok=True)
     with open(REPORT, "w") as f:
