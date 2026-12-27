@@ -27,7 +27,6 @@ from scripts.hl_feeder import (
     discover_perp_markets,
     compute_market_features,
 )
-from scripts.hl_rich_note import hl_rich_note
 
 # ============================================================
 # CONFIGURATION
