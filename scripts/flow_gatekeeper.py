@@ -220,7 +220,7 @@ class HyperliquidFlowGatekeeper:
         rq = 0.08 if is_hot else 0.11
         md = max(8_000.0, w_thr * 0.6)
 
-                if v5 <= 0:
+        if v5 <= 0:
             return False, False, mc, cap
 
         trend_long = (
