@@ -339,7 +339,7 @@ def parse_decisions():
                     key=lambda item: (get_ts(item[1], prefer_close=True) or 0.0, item[0]),
                 )
             ]
-            for t in closed_sorted[-3:]:
+            for t in closed_sorted[-5:]:
                 try:
                     sym = str(t.get("symbol") or t.get("pair") or t.get("coin") or "?").replace("-", "/").upper()
                     ep = fmt_px(t.get("entry_price") or t.get("entry_px") or t.get("entry") or t.get("price"))
