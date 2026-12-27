@@ -327,20 +327,55 @@ def settle(t):
              pnl_pct=round((d * (exit_px / e - 1) - COST - t.get("spread", 0)) * 100, 3),
              mfe_pct=round(best * 100, 3))
   
+
+def _close_epoch(t):
+    from datetime import timedelta
+    for k in ("exit_time", "closed_at", "close_time", "t1", "exit_ts", "closed_ts", "t0"):
+        v = t.get(k)
+        if v is None or isinstance(v, bool):
+            continue
+        if isinstance(v, (int, float)) and v > 1e8:
+            return float(v) / 1000.0 if v > 1e11 else float(v)
+        if isinstance(v, str) and len(v.strip()) >= 8:
+            s = v.strip()
+            try:
+                num = float(s)
+                if num > 1e8:
+                    return num / 1000.0 if num > 1e11 else num
+            except ValueError:
+                pass
+            try:
+                dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
+                if dt.tzinfo is None:
+                    dt = dt.replace(tzinfo=timezone.utc)
+                return dt.timestamp()
+            except ValueError:
+                pass
+    return 0.0
+
+
 def report(led):
+    from datetime import timedelta
+    vn_tz = timezone(timedelta(hours=7))
     T = led["trades"]
     B = [t for t in T if t.get("base")]
     T = [t for t in T if not t.get("base")]
-    cl = sorted([t for t in T if t["status"] == "closed" and t["action"] != "HOLD"], key=lambda t: t["t1"])
-    op = [t for t in T if t["status"] == "open" and t["action"] != "HOLD"]
-    hd = [t for t in T if t["action"] == "HOLD" and t["status"] == "closed"]
-    L = ["# Báo cáo paper trading",
-         f"Cập nhật: {datetime.now(timezone.utc):%Y-%m-%d %H:%M} UTC", "",
-         f"- Lệnh đã chốt: **{len(cl)}** | đang mở: {len(op)} | HOLD đã chấm: {len(hd)}",
-         f"- Thiết lập: giữ tối đa {HORIZON_H:g}h, SL {SL*100:g}%, TP {'tắt' if TP <= 0 else f'{TP*100:g}%'} (reversal ưu tiên), "
-         f"chi phí khứ hồi {COST*100:.2f}%"]
+    cl = sorted(
+        [t for t in T if str(t.get("status", "")).lower() in ("closed", "scored") and t.get("action") != "HOLD"],
+        key=_close_epoch,
+    )
+    op = [t for t in T if str(t.get("status", "")).lower() == "open" and t.get("action") != "HOLD"]
+    hd = [t for t in T if t.get("action") == "HOLD" and str(t.get("status", "")).lower() in ("closed", "scored")]
+    L = [
+        "# Báo cáo paper trading",
+        f"Cập nhật: {datetime.now(vn_tz):%Y-%m-%d %H:%M} (Giờ VN)",
+        "",
+        f"- Lệnh đã chốt: **{len(cl)}** | đang mở: {len(op)} | HOLD đã chấm: {len(hd)}",
+        f"- Thiết lập: giữ tối đa {HORIZON_H:g}h, SL {SL*100:g}%, TP {'tắt' if TP <= 0 else f'{TP*100:g}%'} (reversal ưu tiên), "
+        f"chi phí khứ hồi {COST*100:.2f}%",
+    ]
     if cl:
-        p = [t["pnl_pct"] for t in cl]
+        p = [float(t.get("pnl_pct", 0.0)) for t in cl]
         w = [x for x in p if x > 0]
         l = [x for x in p if x <= 0]
         eq = peak = dd = 0.0
@@ -349,24 +384,30 @@ def report(led):
             peak = max(peak, eq)
             dd = max(dd, peak - eq)
         pf = f"{sum(w) / abs(sum(l)):.2f}" if l and sum(l) else "n/a"
-        bench = sum(t.get("bench_pct",0) for t in cl)
-        L += ["", "## Kết quả lệnh BUY/SELL",
-              f"- Win rate: **{len(w) / len(p) * 100:.1f}%** ({len(w)}/{len(p)})",
-              f"- PnL trung bình/lệnh: {sum(p) / len(p):+.3f}%",
-              f"- Tổng PnL (cộng dồn): **{sum(p):+.2f}%**",
-              f"- Profit factor: {pf}",
-              f"- Max drawdown: {dd:.2f}%",
-              f"- Benchmark (cùng hướng, cùng kỳ, theo BTC): {bench:+.2f}%  "
-              f"-> bot {'THẮNG' if sum(p) > bench else 'THUA'} benchmark"]
+        bench = sum(t.get("bench_pct", 0) for t in cl)
+        L += [
+            "",
+            "## Kết quả lệnh BUY/SELL",
+            f"- Win rate: **{len(w) / len(p) * 100:.1f}%** ({len(w)}/{len(p)})",
+            f"- PnL trung bình/lệnh: {sum(p) / len(p):+.3f}%",
+            f"- Tổng PnL (cộng dồn): **{sum(p):+.2f}%**",
+            f"- Profit factor: {pf}",
+            f"- Max drawdown: {dd:.2f}%",
+            f"- Benchmark (cùng hướng, cùng kỳ, theo BTC): {bench:+.2f}%  "
+            f"-> bot {'THẮNG' if sum(p) > bench else 'THUA'} benchmark",
+        ]
         if len(cl) < 20:
             L.append("- ⚠️ Dưới 20 lệnh: chưa đủ ý nghĩa thống kê.")
-        L += ["", "## 10 lệnh gần nhất", "| Coin | Hướng | Vào | Ra | Lý do | PnL % |", "|---|---|---|---|---|---|"]
+        L += ["", "## 15 lệnh gần nhất", "| Coin | Hướng | Vào | Ra | Lý do | PnL % |", "|---|---|---|---|---|---|"]
         for t in cl[-10:][::-1]:
-            L.append(f"| {t['symbol']} | {t['action']} | {t['entry']:.6g} | {t['exit']:.6g} | "
-                     f"{t['reason']} | {t['pnl_pct']:+.2f} |")
-        mf = [t["mfe_pct"] for t in cl if "mfe_pct" in t]
-        if mf:
-            L.append(f"- Lãi tối đa từng đạt (trung bình): {sum(mf) / len(mf):.2f}% ({len(mf)} lệnh)")
+            ent = float(t.get("entry") or t.get("entry_price") or 0)
+            ext = float(t.get("exit") or t.get("exit_price") or 0)
+            rsn = t.get("reason") or t.get("exit_reason") or "-"
+            pnl = float(t.get("pnl_pct" or 0.0))
+            L.append(f"| {t['symbol']} | {t['action']} | {ent:.6g} | {ext:.6g} | {rsn} | {pnl:+.2f} |")
+    mf = [t["mfe_pct"] for t in cl if "mfe_pct" in t]
+    if mf:
+        L.append(f"- Lãi tối đa từng đạt (trung bình): {sum(mf) / len(mf):.2f}% ({len(mf)} lệnh)")
     if hd:
         big = [h for h in hd if abs(h["move_pct"]) >= SL * 100]
         L += ["", "## Quyết định HOLD",
