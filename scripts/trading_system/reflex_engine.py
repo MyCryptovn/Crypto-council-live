@@ -30,11 +30,11 @@ def _size_from_confidence(confidence: float, regime: Regime) -> float:
 
 
 def _hard_stop(entry: float, side: Side, atr: float | None = None) -> float:
-    """Initial hard stop. 1.5–2× ATR or fixed 2.5%."""
+    """Initial hard stop. 1.5–2× ATR (clamped 1.5%–3.0%) or fixed 2.5%."""
     if atr and atr > 0:
-        dist = atr * 1.8
+        dist = max(entry * 0.015, min(atr * 1.8, entry * 0.03))
     else:
-        dist = entry * 0.05
+        dist = entry * 0.025
 
     if side == Side.BUY:
         return entry - dist
@@ -117,8 +117,9 @@ def manage_open_position(
         return CloseReason.HARD_SL.value
 
     # Trailing (only after activation threshold)
-    if highest >= max(cfg.TRAIL_ACTIVATE_PCT, 0.018) and pnl >= 0.008:
-        protected = max(highest * (1 - cfg.TRAIL_GIVEBACK), 0.009)
+    if highest >= 0.012:
+        giveback = min(cfg.TRAIL_GIVEBACK, 0.35)
+        protected = max(highest * (1 - cfg.TRAIL_GIVEBACK), 0.007)
         if side == Side.BUY:
             trail_stop = entry * (1 + protected)
             if current_price <= trail_stop:
