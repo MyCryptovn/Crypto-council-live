@@ -15,7 +15,7 @@ NAV = (
     "<a href='/' style='color:#58a6ff;margin:0 10px;font-weight:bold;text-decoration:none'>[1] Thong Ke</a>"
     "<a href='/logs' style='color:#3fb950;margin:0 10px;font-weight:bold;text-decoration:none'>[2] Chi Tiet Run</a>"
     "<a href='/logs?m=dec' style='color:#d2a8ff;margin:0 10px;font-weight:bold;text-decoration:none'>[3] Ly Do Lenh</a>"
-    "<button id='ar-btn' onclick='toggleAR()' style='margin-left:8px;background:#132e21;color:#3fb950;border:1px solid #3fb950;border-radius:6px;padding:2px 7px;font-size:11px;font-weight:bold'>Auto: 5s</button>"
+    "<button id='ar-btn' onclick='toggleAR()' style='margin-left:8px;background:#132e21;color:#3fb950;border:1px solid #3fb950;border-radius:6px;padding:2px 7px;font-size:11px;font-weight:bold'>Auto: 2s</button>"
     "</div>"
 )
 
@@ -68,8 +68,8 @@ def _parse_ts_val(v):
 def get_ts(d, prefer_close=True):
     if not isinstance(d, dict):
         return None
-    close_keys = ("exit_time", "closed_at", "close_time", "closed_ts", "close_ts", "exit_ts", "closed_at_iso", "exit_at", "scored_at", "updated_at")
-    open_keys = ("entry_time", "opened_at", "open_time", "opened_ts", "open_ts", "entry_ts", "opened_at_iso", "created_at", "timestamp", "time", "t0", "ts")
+    close_keys = ("t1", "exit_time", "closed_at", "close_time", "closed_ts", "close_ts", "exit_ts", "closed_at_iso", "exit_at", "scored_at", "updated_at")
+    open_keys = ("t0", "entry_time", "opened_at", "open_time", "opened_ts", "open_ts", "entry_ts", "opened_at_iso", "created_at", "timestamp", "time", "ts")
     keys = (close_keys + open_keys) if prefer_close else (open_keys + close_keys)
     for k in keys:
         ts = _parse_ts_val(d.get(k))
@@ -131,31 +131,43 @@ def all_ledger_items(raw):
 
 def parse_ledger():
     raw = load_json("paper-ledger-hl/ledger.json")
-    all_closed, opened = [], []
-    seen_open = set()
+    all_closed, opened, holds = [], [], []
+    seen_open, seen_closed, seen_hold = set(), set(), set()
     valid = {"B", "A", "S", "BUY", "SELL", "LONG", "SHORT", "OVERWEIGHT", "UNDERWEIGHT"}
     for x in all_ledger_items(raw):
+        if x.get("base"):
+            continue
         act = str(x.get("action") or x.get("decision") or x.get("side") or "").upper()
+        if act == "HOLD":
+            if is_vps(x):
+                hkey = (str(x.get("id") or ""), str(x.get("symbol") or ""), str(x.get("t0") or ""))
+                if hkey not in seen_hold:
+                    seen_hold.add(hkey)
+                    holds.append(x)
+            continue
         if act not in valid:
             continue
         st = str(x.get("status", "")).upper()
-        is_c = bool(x.get("exit_time") or x.get("closed_at") or x.get("exit_price") or x.get("outcome_price") or st in ("CLOSED", "SCORED", "MEASURED", "DONE"))
+        is_c = bool(x.get("t1") or x.get("exit_time") or x.get("closed_at") or x.get("exit_price") or x.get("outcome_price") or st in ("CLOSED", "SCORED", "MEASURED", "DONE"))
         if is_c:
-            all_closed.append(x)
+            ckey = (str(x.get("id") or ""), str(x.get("symbol") or ""), str(x.get("t0") or ""), str(x.get("t1") or x.get("exit_time") or ""))
+            if ckey not in seen_closed:
+                seen_closed.add(ckey)
+                all_closed.append(x)
         elif is_vps(x):
-            key = (str(x.get("symbol") or x.get("pair") or ""), act, str(x.get("entry_price") or x.get("entry") or ""))
-            if key not in seen_open:
-                seen_open.add(key)
+            okey = (str(x.get("symbol") or x.get("pair") or ""), act, str(x.get("entry_price") or x.get("entry") or ""))
+            if okey not in seen_open:
+                seen_open.add(okey)
                 opened.append(x)
     vps_closed = [x for x in all_closed if is_vps(x)]
-    return all_closed, vps_closed, opened
+    return all_closed, vps_closed, opened, holds
 
 
 _DEC_CACHE = {"ts": 0.0, "data": []}
 
 
 def parse_decisions():
-    if time.time() - _DEC_CACHE["ts"] < 4.0 and _DEC_CACHE["data"]:
+    if time.time() - _DEC_CACHE["ts"] < 1.5 and _DEC_CACHE["data"]:
         return _DEC_CACHE["data"]
 
     out = []
@@ -269,7 +281,7 @@ def parse_decisions():
                                 item.setdefault("symbol", k_sym)
                                 open_pos_list.append(item)
 
-            trades_list = doc.get("trades", []) if isinstance(doc, dict) else (doc if isinstance(doc, list) else [])
+            all_items = all_ledger_items(doc)
 
             def fmt_px(v):
                 try:
@@ -305,10 +317,22 @@ def parse_decisions():
                     "kind": "open",
                 })
 
-            closed_only = [
-                t for t in trades_list
-                if isinstance(t, dict) and str(t.get("status") or t.get("state") or "").upper() != "OPEN"
-            ]
+            valid_sides = {"B", "A", "S", "BUY", "SELL", "LONG", "SHORT"}
+            closed_only, seen_c = [], set()
+            for t in all_items:
+                if not isinstance(t, dict) or t.get("base"):
+                    continue
+                act_u = str(t.get("action") or t.get("side") or t.get("direction") or "").upper()
+                if act_u not in valid_sides:
+                    continue
+                st_u = str(t.get("status") or t.get("state") or "").upper()
+                if st_u == "OPEN" and not (t.get("t1") or t.get("exit_time") or t.get("closed_at") or t.get("exit_price")):
+                    continue
+                ckey = (str(t.get("id") or ""), str(t.get("symbol") or ""), str(t.get("t0") or ""), str(t.get("t1") or t.get("exit_time") or ""))
+                if ckey not in seen_c:
+                    seen_c.add(ckey)
+                    closed_only.append(t)
+
             closed_sorted = [
                 t for _, t in sorted(
                     enumerate(closed_only),
@@ -319,7 +343,7 @@ def parse_decisions():
                 try:
                     sym = str(t.get("symbol") or t.get("pair") or t.get("coin") or "?").replace("-", "/").upper()
                     ep = fmt_px(t.get("entry_price") or t.get("entry_px") or t.get("entry") or t.get("price"))
-                    xp = fmt_px(t.get("exit_price") or t.get("exit_px") or t.get("close_price"))
+                    xp = fmt_px(t.get("exit_price") or t.get("exit_px") or t.get("close_price") or t.get("exit"))
                     pnl_pct = t.get("pnl_pct")
                     pnl_usd = t.get("pnl_usd") if t.get("pnl_usd") is not None else (t.get("realized_pnl") if t.get("realized_pnl") is not None else t.get("pnl"))
                     pnl_parts = []
@@ -332,7 +356,7 @@ def parse_decisions():
                     ts_show = fmt_vn_ts(t, prefer_close=True)
                     lbl = f"DA CHOT {ts_show}" if ts_show else "DA CHOT"
                     orig = t.get("entry_reason") or t.get("reason") or side_rsn.get((sym, get_side(t))) or ""
-                    ex = t.get("exit_reason") or ""
+                    ex = t.get("exit_reason") or t.get("reason") or ""
                     rsn = f"Lý do chốt: {ex}\nLý do mở gốc: {orig}" if (ex and orig and ex != orig) else (ex or orig or "Lệnh đã chốt")
                     out.append({
                         "symbol": f"[{lbl}] {sym}",
@@ -340,6 +364,48 @@ def parse_decisions():
                         "price": ep,
                         "reason": str(rsn),
                         "kind": "closed",
+                    })
+                except Exception:
+                    pass
+
+            hold_only, seen_h = [], set()
+            for t in all_items:
+                if not isinstance(t, dict) or t.get("base"):
+                    continue
+                if str(t.get("action") or "").upper() != "HOLD":
+                    continue
+                hkey = (str(t.get("id") or ""), str(t.get("symbol") or ""), str(t.get("t0") or ""))
+                if hkey not in seen_h:
+                    seen_h.add(hkey)
+                    hold_only.append(t)
+
+            hold_sorted = [
+                t for _, t in sorted(
+                    enumerate(hold_only),
+                    key=lambda item: (get_ts(item[1], prefer_close=False) or 0.0, item[0]),
+                )
+            ]
+            for t in hold_sorted[-5:]:
+                try:
+                    sym = str(t.get("symbol") or t.get("pair") or t.get("coin") or "?").replace("-", "/").upper()
+                    ep = fmt_px(t.get("entry") or t.get("entry_price"))
+                    xp = fmt_px(t.get("exit") or t.get("exit_price"))
+                    ts_open = fmt_vn_ts(t, prefer_close=False)
+                    mv = t.get("move_pct")
+                    st_u = str(t.get("status") or "").upper()
+                    if st_u in ("CLOSED", "SCORED") and isinstance(mv, (int, float)) and not isinstance(mv, bool):
+                        mv_f = float(mv)
+                        verdict = ("Bo lo tang" if mv_f > 0 else "Tranh duoc giam") if abs(mv_f) >= 3.0 else "Sideway chuan"
+                        res_s = f"48H: {mv_f:+.2f}% ({verdict}) | {ep} -> {xp}"
+                    else:
+                        res_s = f"DANG DO 48H | GIA LUC XET={ep}"
+                    rsn_txt = get_reason(t) or reasons_by_sym.get(sym) or t.get("raw") or "HOLD tai Gate / Hoi dong"
+                    out.append({
+                        "symbol": f"[HOLD {ts_open}] {sym}" if ts_open else f"[HOLD] {sym}",
+                        "decision": res_s,
+                        "price": ep,
+                        "reason": str(rsn_txt),
+                        "kind": "hold_ledger",
                     })
                 except Exception:
                     pass
@@ -377,13 +443,20 @@ def fmt_pnl(t):
 
 
 def render_home(scope="vps"):
-    all_closed, vps_closed, opened = parse_ledger()
+    all_closed, vps_closed, opened, holds = parse_ledger()
     target_closed = vps_closed if scope == "vps" else all_closed
     decs = parse_decisions()
     council_decs = [d for d in decs if d.get("kind") in ("council", "hold")]
     live_ok = is_alive("tradingagents_paper")
     watch_ok = is_alive("watch_reversals")
     vn_now = datetime.now(VN_TZ).strftime("%H:%M:%S")
+
+    hold_rsn_by_sym = {}
+    for d in decs:
+        if d.get("kind") == "hold":
+            m_sym = re.search(r"([A-Z0-9._-]+/[A-Z0-9._-]+)", str(d.get("symbol") or ""))
+            if m_sym:
+                hold_rsn_by_sym[m_sym.group(1)] = str(d.get("reason") or "")
 
     pnls = [fmt_pnl(t) for t in target_closed]
     total_pnl = sum(pnls)
@@ -444,6 +517,48 @@ def render_home(scope="vps"):
 
     if not hist_html:
         hist_html = "<tr><td colspan='3' style='color:#8b949e;text-align:center;padding:12px'>Sổ cái chưa có lệnh đóng nào.</td></tr>"
+
+    sorted_holds = [
+        h for _, h in sorted(
+            enumerate(holds),
+            key=lambda item: (get_ts(item[1], prefer_close=False) or 0.0, item[0]),
+            reverse=True,
+        )
+    ]
+    hold_html = ""
+    for h in sorted_holds[:5]:
+        sym_raw = str(h.get("symbol") or h.get("pair") or "?").replace("-", "/").upper()
+        sym = html.escape(sym_raw)
+        ts_str = fmt_vn_ts(h, prefer_close=False)
+        ts_div = f"<div style='color:#8b949e;font-size:11px;margin-top:2px'>{ts_str}</div>" if ts_str else ""
+        rsn_raw = get_reason(h) or hold_rsn_by_sym.get(sym_raw) or h.get("raw") or "HOLD tại Gate / Hội đồng"
+        rsn = html.escape(str(rsn_raw)[:140])
+        ent = h.get("entry") or h.get("entry_price")
+        ext = h.get("exit") or h.get("exit_price")
+        st_u = str(h.get("status") or "").upper()
+        mv = h.get("move_pct")
+        if st_u in ("CLOSED", "SCORED") and isinstance(mv, (int, float)) and not isinstance(mv, bool):
+            mv_f = float(mv)
+            if abs(mv_f) >= 3.0:
+                lbl = "Bỏ lỡ tăng" if mv_f > 0 else "Tránh được giảm"
+                col = "#d29922" if mv_f > 0 else "#3fb950"
+            else:
+                lbl = "Sideway chuẩn"
+                col = "#3fb950"
+            px_sub = f"<div style='color:#8b949e;font-size:11px;margin-top:2px'>{float(ent):.6g} → {float(ext):.6g}</div>" if (ent and ext) else ""
+            right_td = f"<div style='color:{col};font-weight:bold'>{mv_f:+.2f}%</div><div style='color:{col};font-size:10px'>{lbl}</div>"
+        else:
+            px_sub = f"<div style='color:#8b949e;font-size:11px;margin-top:2px'>Giá xét: {float(ent):.6g}</div>" if ent else ""
+            right_td = "<div style='color:#58a6ff;font-weight:bold;font-size:12px'>Đang đo 48h</div>"
+        hold_html += (
+            f"<tr style='border-bottom:1px solid #21262d'>"
+            f"<td style='padding:8px 4px'><b>{sym}</b><span style='background:#30363d;color:#e6edf3;padding:1px 5px;border-radius:4px;font-size:10px;margin-left:4px'>HOLD</span>{ts_div}</td>"
+            f"<td style='padding:8px 4px;color:#8b949e'>{rsn}{px_sub}</td>"
+            f"<td style='padding:8px 4px;text-align:right'>{right_td}</td>"
+            f"</tr>"
+        )
+    if not hold_html:
+        hold_html = "<tr><td colspan='3' style='color:#8b949e;text-align:center;padding:12px'>Chưa có quyết định HOLD nào được ghi vào sổ theo dõi 48h.</td></tr>"
 
     s_scan = ("Đang quét", "#132e21", "#3fb950") if live_ok else ("Nghỉ giữa nhịp", "#21262d", "#8b949e")
     s_watch = ("Đang trực 24/7", "#12263a", "#58a6ff") if watch_ok else ("ĐÃ TẮT", "#341a1a", "#f85149")
@@ -510,11 +625,19 @@ def render_home(scope="vps"):
     </table>
   </div>
 
+  <div style='background:#161b22;border:1px solid #30363d;border-radius:12px;padding:12px;margin-bottom:14px'>
+    <b style='color:#8b949e;font-size:12px'>5 LỆNH HOLD GẦN NHẤT (ĐỐI CHIẾU GATE & HỘI ĐỒNG)</b>
+    <table style='width:100%;border-collapse:collapse;margin-top:8px;font-size:13px'>
+      <tr style='color:#8b949e;border-bottom:1px solid #30363d'><th style='text-align:left;padding:6px 4px'>Coin / Giờ xét</th><th style='text-align:left;padding:6px 4px'>Lý do giữ HOLD</th><th style='text-align:right;padding:6px 4px'>Sau 48h</th></tr>
+      {hold_html}
+    </table>
+  </div>
+
   <div style='background:#161b22;border:1px solid #30363d;border-radius:12px;padding:12px'>
     <b style='color:#8b949e;font-size:12px'>QUYẾT ĐỊNH HỘI ĐỒNG & BRIDGE GẦN NHẤT</b>
     <div style='margin-top:8px'>{sig_html}</div>
   </div>
-</div></div><script>let ar=localStorage.getItem('ar')!=='0';function updBtn(){{let b=document.getElementById('ar-btn');if(b){{b.textContent=ar?'Auto: 5s':'Tam dung';b.style.color=ar?'#3fb950':'#8b949e';b.style.borderColor=ar?'#3fb950':'#30363d';}}}}function toggleAR(){{ar=!ar;localStorage.setItem('ar',ar?'1':'0');updBtn();}}updBtn();setInterval(async()=>{{if(!ar||document.hidden)return;try{{let r=await fetch(location.href,{{cache:'no-store'}});if(!r.ok)return;let d=new DOMParser().parseFromString(await r.text(),'text/html');let a=document.getElementById('app'),n=d.getElementById('app');if(a&&n){{a.innerHTML=n.innerHTML;updBtn();}}}}catch(e){{}}}},5000);</script></body></html>"""
+</div></div><script>let ar=localStorage.getItem('ar')!=='0';function updBtn(){{let b=document.getElementById('ar-btn');if(b){{b.textContent=ar?'Auto: 2s':'Tam dung';b.style.color=ar?'#3fb950':'#8b949e';b.style.borderColor=ar?'#3fb950':'#30363d';}}}}function toggleAR(){{ar=!ar;localStorage.setItem('ar',ar?'1':'0');updBtn();}}updBtn();setInterval(async()=>{{if(!ar||document.hidden)return;try{{let r=await fetch(location.href,{{cache:'no-store'}});if(!r.ok)return;let d=new DOMParser().parseFromString(await r.text(),'text/html');let a=document.getElementById('app'),n=d.getElementById('app');if(a&&n){{a.innerHTML=n.innerHTML;updBtn();}}}}catch(e){{}}}},2000);</script></body></html>"""
 
 
 class H(SimpleHTTPRequestHandler):
@@ -535,8 +658,8 @@ class H(SimpleHTTPRequestHandler):
         if u.path == "/logs":
             m = q.get("m", ["live"])[0]
             if m == "dec":
-                decs = parse_decisions()[-40:][::-1]
-                open_out, closed_out, trades_out, holds_out = [], [], [], []
+                decs = parse_decisions()[-50:][::-1]
+                open_out, closed_out, hold_ledger_out, trades_out, holds_out = [], [], [], [], []
                 for x in decs:
                     kind = x.get("kind") or ""
                     act = str(x.get("decision") or x.get("action") or "HOLD").upper()
@@ -549,6 +672,8 @@ class H(SimpleHTTPRequestHandler):
                         open_out.append(f"[{act}] {sym}\n{rsn}\n" + "-" * 40)
                     elif kind == "closed" or sym.startswith("[DA CHOT"):
                         closed_out.append(f"[{act}] {sym}\n{rsn}\n" + "-" * 40)
+                    elif kind == "hold_ledger":
+                        hold_ledger_out.append(f"[{act}] {sym}\nLy do HOLD: {rsn}\n" + "-" * 40)
                     elif kind == "hold" or "HOLD" in act or "SKIP" in act:
                         holds_out.append(f"[{act}] {sym} | Gia xet: {px}\nLy do: {rsn}\n" + "-" * 40)
                     else:
@@ -557,7 +682,9 @@ class H(SimpleHTTPRequestHandler):
                 if open_out:
                     sections.append(f"=== VI THE DANG MO ({len(open_out)} LENH) ===\n" + "\n".join(open_out))
                 if closed_out:
-                    sections.append(f"=== 3 LENH DA CHOT GAN NHAT ===\n" + "\n".join(closed_out))
+                    sections.append(f"=== 5 LENH DA CHOT GAN NHAT ===\n" + "\n".join(closed_out))
+                if hold_ledger_out:
+                    sections.append(f"=== 5 LENH HOLD GAN NHAT (DOI CHIEU HIEU QUA) ===\n" + "\n".join(hold_ledger_out))
                 if trades_out:
                     sections.append("=== DE XUAT BUY / SELL TU HOI DONG ===\n" + "\n".join(trades_out))
                 if holds_out:
@@ -572,7 +699,7 @@ class H(SimpleHTTPRequestHandler):
                     txt = "\n".join(lines)
                 except Exception as e:
                     txt = str(e)
-            return self.send_html(f"<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'></head><body style='margin:0;background:#0d1117;color:#c9d1d9;font-family:monospace'>{NAV}<div id='app'><pre style='padding:12px;white-space:pre-wrap;font-size:12px'>{html.escape(txt)}</pre></div><script>let ar=localStorage.getItem('ar')!=='0';function updBtn(){{let b=document.getElementById('ar-btn');if(b){{b.textContent=ar?'Auto: 5s':'Tam dung';b.style.color=ar?'#3fb950':'#8b949e';b.style.borderColor=ar?'#3fb950':'#30363d';}}}}function toggleAR(){{ar=!ar;localStorage.setItem('ar',ar?'1':'0');updBtn();}}updBtn();setInterval(async()=>{{if(!ar||document.hidden)return;try{{let r=await fetch(location.href,{{cache:'no-store'}});if(!r.ok)return;let d=new DOMParser().parseFromString(await r.text(),'text/html');let a=document.getElementById('app'),n=d.getElementById('app');if(a&&n){{a.innerHTML=n.innerHTML;updBtn();}}}}catch(e){{}}}},5000);</script></body></html>")
+            return self.send_html(f"<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'></head><body style='margin:0;background:#0d1117;color:#c9d1d9;font-family:monospace'>{NAV}<div id='app'><pre style='padding:12px;white-space:pre-wrap;font-size:12px'>{html.escape(txt)}</pre></div><script>let ar=localStorage.getItem('ar')!=='0';function updBtn(){{let b=document.getElementById('ar-btn');if(b){{b.textContent=ar?'Auto: 2s':'Tam dung';b.style.color=ar?'#3fb950':'#8b949e';b.style.borderColor=ar?'#3fb950':'#30363d';}}}}function toggleAR(){{ar=!ar;localStorage.setItem('ar',ar?'1':'0');updBtn();}}updBtn();setInterval(async()=>{{if(!ar||document.hidden)return;try{{let r=await fetch(location.href,{{cache:'no-store'}});if(!r.ok)return;let d=new DOMParser().parseFromString(await r.text(),'text/html');let a=document.getElementById('app'),n=d.getElementById('app');if(a&&n){{a.innerHTML=n.innerHTML;updBtn();}}}}catch(e){{}}}},2000);</script></body></html>")
         if u.path not in ALLOWED:
             return self.send_error(403)
         return super().do_GET()
@@ -588,5 +715,5 @@ class ThreadedHTTPServer(socketserver.ThreadingTCPServer):
         return sock, addr
 
 
-with ThreadedHTTPServer(("100.100.154.100",8080),H) as s:
+with ThreadedHTTPServer(("100.100.154.100", 8080), H) as s:
     s.serve_forever()
