@@ -32,7 +32,7 @@ class FlowSignal:
     timestamp: int
     price: float
     px_change_pct: float
-    z_score_10s: float
+    z_score_30s: float
     cvd_15s_usd: float
     cvd_30s_usd: float
     oi_change_pct: float
@@ -219,6 +219,9 @@ class HyperliquidFlowGatekeeper:
         is_hot = coin in getattr(self, "hot_coin_expiry", {})
         rq = 0.08 if is_hot else 0.11
         md = max(8_000.0, w_thr * 0.6)
+
+                if v5 <= 0:
+            return False, False, mc, cap
 
         trend_long = (
             (d5 / v5) >= rq and d5 >= md
@@ -513,11 +516,11 @@ class HyperliquidFlowGatekeeper:
 
             history = self.bars.get(coin)
             is_hot_coin = coin in self.hot_coin_expiry
-            if not history or (not is_hot_coin and len(history) < 10):
+            if not history or (not is_hot_coin and len(history) < 6):
                 return False, "Thiếu dữ liệu 3s để xác minh 15s cuối"
 
-            recent_15s = [b for b in history if b.ts_sec >= (now_sec - 30)]
-            if not is_hot_coin and len(recent_15s) < 10:
+            recent_15s = [b for b in history if b.ts_sec >= (now_sec - 18)]
+            if not is_hot_coin and len(recent_15s) < 5:
                 return False, "VETO: Dữ liệu 15s cuối chưa liên tục sau khi kết nối lại"
 
             cvd_15s = sum(b.delta_usd for b in recent_15s)
@@ -738,9 +741,9 @@ class HyperliquidFlowGatekeeper:
                 "reason": f"Đang khởi tạo dữ liệu 3s ({hist_len}/5s)",
             }
 
-        recent_30 = bars_list[-30:]
+        recent_30 = bars_list[-10:]
         cvd_30s = sum(b.delta_usd for b in recent_30)
-        vol_15s = sum(b.total_vol_usd for b in recent_30[-15:])
+        vol_15s = sum(b.total_vol_usd for b in recent_30[-5:])
         whale_30s = sum((b.whale_buy_usd - b.whale_sell_usd) for b in recent_30)
         px_start = recent_30[0].open_px
         px_now = recent_30[-1].close_px
@@ -757,7 +760,7 @@ class HyperliquidFlowGatekeeper:
 
         win = bars_list[-300:]
         cvd_15s = sum(b.delta_usd for b in win[-15:])
-        z_10s = 0.0
+        z_30s = 0.0
         if len(win) >= 25:
             buckets = [sum(b.delta_usd for b in win[i : i + 10]) for i in range(0, len(win) - 9, 5)]
             if len(buckets) >= 3:
@@ -765,7 +768,7 @@ class HyperliquidFlowGatekeeper:
                 var_b = sum((x - mean_b) ** 2 for x in buckets) / len(buckets)
                 std_b = var_b ** 0.5
                 if std_b > 1e-6:
-                    z_10s = (cvd_10s - mean_b) / std_b
+                    z_30s = (cvd_30s - mean_b) / std_b
 
         abs_vol_limit = max(50_000.0, whale_thr * 4.0)
         min_whale_net = whale_thr * 1.2
@@ -775,7 +778,7 @@ class HyperliquidFlowGatekeeper:
         elif abs(whale_30s) < min_whale_net:
             reason = f"Thiếu cụm cá voi (Whale30s=${whale_30s:+,.0f}, ngưỡng=${min_whale_net:,.0f})"
         elif abs(z_30s) < 2.6:
-            reason = f"Xung lực chưa đột biến (Z10s={z_30s:+.2f} < 2.60)"
+            reason = f"Xung lực chưa đột biến (Z30s={z_30s:+.2f} < 2.60)"
         elif hk_dom < 1.05 or hk_accel < -0.25:
             reason = f"Nhịp lệnh đang nguội dần (Hk={hk_dom:.2f}, accel={hk_accel:+.2f})"
         elif (cvd_30s > 0 and obi_now < -0.35) or (cvd_30s < 0 and obi_now > 0.35):
@@ -787,7 +790,7 @@ class HyperliquidFlowGatekeeper:
         elif abs(px_chg_30s) > 1.35:
             reason = f"Tránh đuổi đỉnh sóng giật quá nóng (ΔPx={px_chg_30s:+.2f}%)"
         else:
-            reason = f"Chờ đồng thuận OI/bước sóng cuối (Z10s={z_30s:+.2f}, Hk={hk_dom:.2f})"
+            reason = f"Chờ đồng thuận OI/bước sóng cuối (Z30s={z_30s:+.2f}, Hk={hk_dom:.2f})"
 
         return {
             "coin": coin,
@@ -837,14 +840,15 @@ class HyperliquidFlowGatekeeper:
                 reverse=True,
             )[:3]
 
-            print(f"[SCAN 30S | {ts_str} UTC] Đang quét {len(all_diags)} mã ({len(hot_diags)} Hot-Slot):")
-            for d in hot_diags + core_diags:
-                tag = f"HOT còn {d['hot_rem_sec']//60}m{d['hot_rem_sec']%60:02d}s" if d["is_hot"] else "CORE"
-                print(
-                    f"  • {d['coin']:6} [{tag}] Z30s={d['z_30s']:+.2f} | Hk={d['hk_dom']:.2f}({d['hk_accel']:+.2f}) | "
-                    f"CVD30s=${d['cvd_30s']:+,.0f} | Whale30s=${d['whale_30s']:+,.0f} | "
-                    f"OBI={d['obi']:+.2f} | ΔPx={d['px_chg_30s']:+.2f}% => {d['reason']}"
-                )
+        print(f"[SCAN 30S | {ts_str} UTC] Đang quét {len(all_diags)} mã ({len(hot_diags)} Hot-Slot):")
+        for d in hot_diags + core_diags:
+            rem = max(0, int(d.get("hot_rem_sec", 0)))
+            tag = f"HOT còn {rem // 60}m{rem % 60:02d}s" if d["is_hot"] else "CORE"
+            print(
+                f"  • {d['coin']:6} [{tag}] Z30s={d['z_30s']:+.2f} | Hk={d['hk_dom']:.2f}({d['hk_accel']:+.2f}) | "
+                f"CVD30s=${d['cvd_30s']:+,.0f} | Whale30s=${d['whale_30s']:+,.0f} | "
+                f"OBI={d['obi']:+.2f} | ΔPx={d['px_chg_30s']:+.2f}% => {d['reason']}"
+            )
 
     def get_recent_flow_context(self, coin: str, max_items: int = 8) -> str:
         """Trích xuất diễn biến dòng tiền 30s gần nhất để Hội đồng AI có thêm bối cảnh."""
