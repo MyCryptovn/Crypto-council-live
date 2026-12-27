@@ -824,8 +824,8 @@ class HyperliquidFlowGatekeeper:
                     f"CVD30s=${d['cvd_30s']:+,.0f} | Whale30s=${d['whale_30s']:+,.0f} | "
                     f"OBI={d['obi']:+.2f} | ΔPx30s={d['px_chg_30s']:+.2f}% -> {d['reason']}"
                 )
-                if len(hist_q) > 10:
-                    del hist_q[:-10]
+                if len(hist_q) > 30:
+                    del hist_q[:-30]
 
             if not all_diags:
                 return
@@ -1070,15 +1070,16 @@ class HyperliquidFlowGatekeeper:
         with self._lock:
             history = self.bars[coin]
             is_hot_coin = coin in self.hot_coin_expiry
-            min_required = 15 if is_hot_coin else MIN_HISTORY_SEC
+            min_required = 10 if is_hot_coin else MIN_HISTORY_SEC  # 10 nến 3s = 30s
 
             if len(history) < min_required:
                 return
 
-            recent_30s = list(history)[-30:]
-            recent_15s = recent_30s[-15:]
+            # 1 nến = 3s -> 30s = 10 nến, 15s = 5 nến
+            recent_30s = list(history)[-10:]
+            recent_15s = recent_30s[-5:]
 
-            # DOWNTIME GAP GUARD: Đảm bảo cửa sổ kích hoạt là dữ liệu live sau khi bot khởi động
+            # DOWNTIME GAP GUARD: 10 nến 3s chuẩn dài 27s (cho phép trễ tối đa 32s)
             if recent_30s[0].ts_sec < self.boot_ts:
                 return
             if (recent_30s[-1].ts_sec - recent_30s[0].ts_sec) > 32:
@@ -1095,19 +1096,19 @@ class HyperliquidFlowGatekeeper:
         buy_15s = sum(b.buy_vol_usd for b in recent_15s)
         sell_15s = sum(b.sell_vol_usd for b in recent_15s)
         total_15s = buy_15s + sell_15s
-        vol_15s = sum(b.total_vol_usd for b in recent_30s[-15:])
+        vol_15s = sum(b.total_vol_usd for b in recent_15s)
 
         has_full_baseline = len(deltas_3s) >= MIN_HISTORY_SEC
         if has_full_baseline:
-            rolling_15s = np.convolve(deltas_3s, np.ones(15), mode="valid")
-            mean_15s = np.mean(rolling_15s)
-            std_15s = np.std(rolling_15s) + 1e-6
+            rolling_30s = np.convolve(deltas_3s, np.ones(10), mode="valid")  # 10 nến 3s = 30s
+            mean_30s = np.mean(rolling_30s)
+            std_30s = np.std(rolling_30s) + 1e-6
             z_30s = (cvd_30s - mean_30s) / std_30s
             buy_dominance = (buy_15s / total_15s) if total_15s > 0 else 0.5
         else:
             buy_dominance = (buy_15s / total_15s) if total_15s > 0 else 0.5
-            z_30s = (buy_dominance - 0.5) * 30.0 if total_30s > 0 else 0.0
-
+            z_30s = (buy_dominance - 0.5) * 30.0 if total_15s > 0 else 0.0
+        
         whale_thr = self._get_whale_threshold(coin)
         h_buy, h_sell, accel_buy, accel_sell = self._compute_hawkes_metrics(
             recent_30s, whale_thr, half_life_sec=10.0, accel_lag_sec=8.0
@@ -1131,7 +1132,7 @@ class HyperliquidFlowGatekeeper:
             and hawkes_fast_short
         )
 
-        window = recent_10s if (use_fast_long or use_fast_short) else recent_30s
+        window = recent_15s if (use_fast_long or use_fast_short) else recent_30s
         px_start, px_now = window[0].open_px, window[-1].close_px
         px_pct = ((px_now - px_start) / px_start) * 100.0 if px_start > 0 else 0.0
 
@@ -1141,7 +1142,7 @@ class HyperliquidFlowGatekeeper:
         unique_buyers = set().union(*(b.whale_buyers for b in window))
         unique_sellers = set().union(*(b.whale_sellers for b in window))
         whale_net = sum(b.whale_buy_usd - b.whale_sell_usd for b in window)
-        obi_now = recent_10s[-1].obi
+        obi_now = recent_15s[-1].obi
 
         abs_vol_limit = max(50_000.0, whale_thr * 4.0)
         is_absorbed = (vol_15s > abs_vol_limit) and (abs(px_pct) < 0.08)
@@ -1210,8 +1211,8 @@ class HyperliquidFlowGatekeeper:
                 timestamp=now_ts,
                 price=px_now,
                 px_change_pct=round(px_pct, 3),
-                z_score_10s=round(z_10s, 2),
-                cvd_10s_usd=round(cvd_10s, 1),
+                z_score_30s=round(z_30s, 2),
+                cvd_15s_usd=round(cvd_15s, 1),
                 cvd_30s_usd=round(cvd_30s, 1),
                 oi_change_pct=round(oi_pct, 4),
                 obi=round(obi_now, 3),
