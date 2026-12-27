@@ -218,7 +218,7 @@ def build_flow_scan_line(signal: FlowSignal, day_vol_usd: float = 0.0) -> str:
     return (
         f"[3S-WHALE-FLOW {signal.trigger_mode}] dir={signal.direction} "
         f"{vol_part}mtf_score={signal.confidence_score:.2f} z30s={signal.z_score_30s:+.2f} "
-        f"cvd15s=${signal.cvd_30s_usd:,.0f} cvd30s=${signal.cvd_30s_usd:,.0f} "
+        f"cvd15s=${signal.cvd_15s_usd:,.0f} cvd30s=${signal.cvd_30s_usd:,.0f} "
         f"oi_chg={signal.oi_change_pct:+.4f}% whales={signal.whale_count}(net=${signal.whale_net_usd:,.0f}) "
         f"smart_wallets={len(signal.smart_wallets_involved)} obi={signal.obi:+.2f}"
     )
@@ -837,10 +837,10 @@ def _build_rich_council_context(ticker: str, alt_sym: str) -> dict:
         s = str(val or "UNKNOWN").upper()
         return s if s in {"UP", "DOWN"} else "UNKNOWN"
 
-    # Đọc chính xác Orderbook Imbalance, Volume Ratio và chỉ số dòng tiền 1s
+    # Đọc chính xác Orderbook Imbalance, Volume Ratio và chỉ số dòng tiền 3s
     ob_imb = float(scores.get("orderbook_imbalance", row.get("orderbook_imbalance", 0.0)))
     vol_ratio = float(scores.get("volume_ratio_confirmation", row.get("volume_ratio_confirmation", 0.0)))
-    z_10s = float(scores.get("z_score_10s", 0.0))
+    z_30s = float(scores.get("z_score_30s", 0.0))
     oi_chg = float(scores.get("oi_change_pct", 0.0))
     whale_dir = str(scores.get("direction", "UNKNOWN")).upper()
 
@@ -852,10 +852,10 @@ def _build_rich_council_context(ticker: str, alt_sym: str) -> dict:
         m_ob = re.search(r"\b(?:obi|ob)=([+-]?[0-9.]+)", scan_line)
         if m_ob:
             ob_imb = float(m_ob.group(1))
-    if z_10s == 0.0 and scan_line:
-        m_z = re.search(r"\bz10s=([+-]?[0-9.]+)", scan_line)
+    if z_30s == 0.0 and scan_line:
+        m_z = re.search(r"\bz30s=([+-]?[0-9.]+)", scan_line)
         if m_z:
-            z_10s = float(m_z.group(1))
+            z_30s = float(m_z.group(1))
     if oi_chg == 0.0 and scan_line:
         m_oi = re.search(r"\boi_chg=([+-]?[0-9.]+)%", scan_line)
         if m_oi:
@@ -942,7 +942,7 @@ def _build_rich_council_context(ticker: str, alt_sym: str) -> dict:
     # Cửa mở riêng cho Xung lực Cá voi 1s (bắt chân sóng ngay khi 1m chạy kèm Z-Score & OI tăng, không chờ 15m đóng nến)
     whale_long = (
         whale_dir == "LONG"
-        and z_10s >= 2.2
+        and z_30s >= 2.2
         and oi_chg > 0.0
         and tf_1m == "UP"
         and ob_imb >= (-0.25 if z_10s >= 5.0 else -0.15)
@@ -950,7 +950,7 @@ def _build_rich_council_context(ticker: str, alt_sym: str) -> dict:
     )
     whale_short = (
         whale_dir == "SHORT"
-        and z_10s <= -2.2
+        and z_30s <= -2.2
         and oi_chg > 0.0
         and tf_1m == "DOWN"
         and ob_imb <= (0.25 if z_10s <= -5.0 else 0.15)
@@ -974,14 +974,14 @@ def _build_rich_council_context(ticker: str, alt_sym: str) -> dict:
     if vol_ratio > 0 and vol_ratio < 0.85 and not (whale_long or whale_short):
         trap_warnings.append(f"THANH KHOẢN YẾU: volume_ratio={vol_ratio:.2f} < 0.85 -> Dễ bị trượt giá hoặc kéo râu giả.")
     if whale_long and not (trend_long or surge_long or early_long):
-        trap_warnings.append(f"XUNG LỰC CÁ VOI 3S LONG: Z={z_10s:+.2f}, OI={oi_chg:+.4f}%, 1m={tf_1m}.")
+        trap_warnings.append(f"XUNG LỰC CÁ VOI 3S LONG: Z={z_30s:+.2f}, OI={oi_chg:+.4f}%, 1m={tf_1m}.")
     elif early_long and not trend_long:
         trap_warnings.append(f"CHÂN SÓNG SỚM LONG: 1m+5m+15m đồng thuận UP kèm vol {vol_ratio:.2f}x và OB {ob_imb:+.2f}.")
     elif surge_long and not trend_long:
         trap_warnings.append(f"SURGE LONG: Volume nổ {vol_ratio:.2f}x kèm 5m+15m UP.")
 
     if whale_short and not (trend_short or surge_short or early_short):
-        trap_warnings.append(f"XUNG LỰC CÁ VOI 3S SHORT: Z={z_10s:+.2f}, OI={oi_chg:+.4f}%, 1m={tf_1m}.")
+        trap_warnings.append(f"XUNG LỰC CÁ VOI 3S SHORT: Z={z_30s:+.2f}, OI={oi_chg:+.4f}%, 1m={tf_1m}.")
     elif early_short and not trend_short:
         trap_warnings.append(f"CHÂN SÓNG SỚM SHORT: 1m+5m+15m đồng thuận DOWN kèm vol {vol_ratio:.2f}x và OB {ob_imb:+.2f}.")
     elif surge_short and not trend_short:
@@ -1195,7 +1195,7 @@ def main() -> int:
 
             print(
                 f"[GATE 1] #{rank:02d} {signal.coin}/USD -> {signal.direction} ({signal.trigger_mode}) "
-                f"| Z={signal.z_score_10s:+.2f} | OI={signal.oi_change_pct:+.4f}% "
+                f"| Z={signal.z_score_30s:+.2f} | OI={signal.oi_change_pct:+.4f}% "
                 f"| WhaleNet=${signal.whale_net_usd:,.0f} | Hk={hk_val:.2f}({hk_acc:+.2f})"
             )
 
