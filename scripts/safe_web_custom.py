@@ -281,9 +281,21 @@ def parse_decisions():
                                 item.setdefault("symbol", k_sym)
                                 open_pos_list.append(item)
 
+            def _num_ts(item, prefer_close=False):
+                keys = ("t1", "exit_time", "closed_at", "close_ts", "t0", "entry_time", "open_ts", "ts", "timestamp") if prefer_close else ("t0", "entry_time", "open_ts", "ts", "timestamp", "t1")
+                for k in keys:
+                    v = item.get(k)
+                    if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0:
+                        return float(v) / 1000.0 if v > 1e12 else float(v)
+                return get_ts(item, prefer_close=prefer_close) or 0.0
+
+            valid_trade_sides = {"B", "A", "S", "BUY", "SELL", "LONG", "SHORT"}
             all_items = all_ledger_items(doc)
             for t in all_items:
                 if isinstance(t, dict) and not t.get("base"):
+                    act_u = str(t.get("action") or t.get("side") or t.get("direction") or "").upper()
+                    if act_u not in valid_trade_sides:
+                        continue
                     st_u = str(t.get("status") or t.get("state") or "").upper()
                     if st_u == "OPEN" and not (t.get("t1") or t.get("exit_time") or t.get("closed_at") or t.get("exit_price")):
                         open_pos_list.append(t)
@@ -366,7 +378,7 @@ def parse_decisions():
                     "price": ep,
                     "reason": f"Lý do mở lệnh: {orig}{watch_block}",
                     "kind": "open",
-                    "_ts": get_ts(t, prefer_close=False) or time.time(),
+                    "_ts": _num_ts(t, prefer_close=False) or time.time(),
                 })
 
             valid_sides = {"B", "A", "S", "BUY", "SELL", "LONG", "SHORT"}
@@ -416,7 +428,7 @@ def parse_decisions():
                         "price": ep,
                         "reason": str(rsn),
                         "kind": "closed",
-                        "_ts": get_ts(t, prefer_close=True) or 0.0,
+                        "_ts": _num_ts(t, prefer_close=True),
                     })
                 except Exception:
                     pass
@@ -459,7 +471,7 @@ def parse_decisions():
                         "price": ep,
                         "reason": str(rsn_txt),
                         "kind": "hold_ledger",
-                        "_ts": get_ts(t, prefer_close=False) or 0.0,
+                        "_ts": _num_ts(t, prefer_close=False),
                     })
                 except Exception:
                     pass
@@ -714,9 +726,14 @@ class H(SimpleHTTPRequestHandler):
             m = q.get("m", ["live"])[0]
             if m == "dec":
                 raw_decs = parse_decisions()
-                for idx_d, item_d in enumerate(raw_decs):
-                    item_d.setdefault("_ts", float(idx_d))
-                decs = sorted(raw_decs, key=lambda x: x.get("_ts", 0.0), reverse=True)[:60]
+                ledger_decs = sorted(
+                    [x for x in raw_decs if x.get("kind") in ("open", "closed", "hold_ledger")],
+                    key=lambda x: x.get("_ts", 0.0),
+                    reverse=True,
+                )
+                log_decs = [x for x in raw_decs if x.get("kind") not in ("open", "closed", "hold_ledger")][-60:][::-1]
+                decs = ledger_decs + log_decs
+
                 open_out, closed_out, hold_ledger_out, trades_out, holds_out = [], [], [], [], []
                 for x in decs:
                     kind = x.get("kind") or ""
