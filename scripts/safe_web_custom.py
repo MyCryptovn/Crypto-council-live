@@ -300,8 +300,27 @@ def parse_decisions():
     if lp.exists():
         try:
             doc = json.loads(lp.read_text(encoding="utf-8"))
-            open_pos_list = []
-            if isinstance(doc, dict):
+
+            def _num_ts(item, prefer_close=False):
+                keys = ("t1", "exit_time", "closed_at", "close_ts", "t0", "entry_time", "open_ts", "ts", "timestamp") if prefer_close else ("t0", "entry_time", "open_ts", "ts", "timestamp", "t1")
+                for k in keys:
+                    v = item.get(k)
+                    if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0:
+                        return float(v) / 1000.0 if v > 1e12 else float(v)
+                return float(get_ts(item, prefer_close=prefer_close) or 0.0)
+
+            # Đồng bộ trực tiếp nguồn lệnh với Mục [1] qua parse_ledger() để không bao giờ sót lệnh mở/chốt
+            open_pos_list, closed_only, hold_only = [], [], []
+            try:
+                all_c_ldg, _, open_ldg, hold_ldg = parse_ledger()
+                open_pos_list = [x for x in (open_ldg or []) if isinstance(x, dict)]
+                closed_only = [x for x in (all_c_ldg or []) if isinstance(x, dict)]
+                hold_only = [x for x in (hold_ldg or []) if isinstance(x, dict)]
+            except Exception:
+                pass
+
+            all_items = all_ledger_items(doc)
+            if not open_pos_list and isinstance(doc, dict):
                 for pk in ("open_positions", "positions"):
                     val = doc.get(pk)
                     if isinstance(val, list):
@@ -313,26 +332,7 @@ def parse_decisions():
                                 item.setdefault("symbol", k_sym)
                                 open_pos_list.append(item)
 
-            def _num_ts(item, prefer_close=False):
-                keys = ("t1", "exit_time", "closed_at", "close_ts", "t0", "entry_time", "open_ts", "ts", "timestamp") if prefer_close else ("t0", "entry_time", "open_ts", "ts", "timestamp", "t1")
-                for k in keys:
-                    v = item.get(k)
-                    if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0:
-                        return float(v) / 1000.0 if v > 1e12 else float(v)
-                return float(get_ts(item, prefer_close=prefer_close) or 0.0)
-
-            valid_trade_sides = {"B", "A", "S", "BUY", "SELL", "LONG", "SHORT"}
-            all_items = all_ledger_items(doc)
-            for t in all_items:
-                if isinstance(t, dict) and not t.get("base"):
-                    act_u = str(t.get("action") or t.get("side") or t.get("direction") or "").upper()
-                    if act_u not in valid_trade_sides:
-                        continue
-                    st_u = str(t.get("status") or t.get("state") or "").upper()
-                    if st_u == "OPEN" and not (t.get("t1") or t.get("exit_time") or t.get("closed_at") or t.get("exit_price")):
-                        open_pos_list.append(t)
-
-            # Lấy giá live từ Hyperliquid (cache 1.5s khớp với Auto: 2s) để nhảy PnL từng nhịp
+            # Lấy giá live từ Hyperliquid (cache 1.5s khớp nhịp Auto: 2s) để nhảy PnL từng nhịp
             live_mids = {}
             try:
                 import urllib.request
@@ -352,33 +352,31 @@ def parse_decisions():
             except Exception:
                 live_mids = getattr(parse_decisions, "_mids_cache", {}).get("data") or {}
 
-            # Lấy nhịp canh gần nhất của hl-watch
-            watch_ticks = {}
-            ignore_tokens = {"WATCH", "INFO", "WARN", "ERROR", "TRAIL", "PNL", "EXIT", "OPEN", "CLOSE", "HOLD", "BUY", "SELL", "LONG", "SHORT", "VPS", "LIVE", "GATE"}
+            # Lấy nhịp canh thực tế của hl-watch theo từng coin đang mở
+            watch_lines = []
             try:
                 w_raw = subprocess.check_output(
-                    ["journalctl", "-u", "hl-watch", "-n", "40", "--no-pager"],
+                    ["journalctl", "-u", "hl-watch", "-n", "150", "--no-pager"],
                     text=True,
                     stderr=subprocess.STDOUT,
                 )
                 for wline in w_raw.splitlines():
+                    if any(b in wline for b in ("Started hl-watch", "Starting hl-watch", "Deactivated successfully", "Stopped hl-watch")):
+                        continue
                     ts_w = re.match(r"^([A-Z][a-z]{2}\s+\d+\s+\d{2}:\d{2}:\d{2})", wline)
                     t_str = ts_w.group(1)[-8:] if ts_w else ""
                     clean_w = re.sub(r"^[A-Z][a-z]{2}\s+\d+\s+\d{2}:\d{2}:\d{2}\s+\S+\s+[^:]+:\s*", "", wline).strip()
-                    if any(k in clean_w.lower() for k in ("pnl", "trail", "sl", "tp", "watch", "px", "gia")):
-                        for tok in re.findall(r"\b([A-Z0-9]{2,10})(?:/USD|-USD)?\b", clean_w):
-                            c_key = tok.upper()
-                            if c_key not in ignore_tokens:
-                                watch_ticks.setdefault(c_key, []).append(f"[{t_str}] {clean_w}" if t_str else clean_w)
-                                break
+                    if clean_w:
+                        watch_lines.append((clean_w.upper(), f"[{t_str}] {clean_w}" if t_str else clean_w))
             except Exception:
                 pass
 
             seen_open = set()
             for t in open_pos_list:
-                sym = str(t.get("symbol") or t.get("pair") or t.get("coin") or "?").replace("-", "/").upper()
-                base_coin = sym.split("/")[0]
-                ep_raw = t.get("entry_price") or t.get("entry_px") or t.get("entry") or t.get("avg_price")
+                raw_sym = str(t.get("symbol") or t.get("pair") or t.get("coin") or "?").replace("-", "/").upper()
+                base_coin = raw_sym.split("/")[0]
+                sym = raw_sym if "/" in raw_sym else f"{base_coin}/USD"
+                ep_raw = t.get("entry_price") or t.get("entry_px") or t.get("entry") or t.get("avg_price") or t.get("price") or t.get("px")
                 ep = fmt_px(ep_raw)
                 ot = fmt_vn_ts(t, prefer_close=False)
                 okey = (sym, ep, ot)
@@ -387,7 +385,7 @@ def parse_decisions():
                 seen_open.add(okey)
 
                 side_lbl = get_side(t)
-                now_px = float(live_mids.get(base_coin, 0.0) or 0.0)
+                now_px = float(live_mids.get(base_coin) or t.get("mid") or t.get("mark_px") or t.get("current_px") or 0.0)
                 px_now_s = ""
                 pnl_s = ""
                 try:
@@ -404,9 +402,19 @@ def parse_decisions():
                 except Exception:
                     pass
 
-                orig = t.get("entry_reason") or t.get("reason") or side_rsn.get((sym, side_lbl)) or f"Đã khớp {side_lbl} @ {ep}"
-                recent_w = watch_ticks.get(base_coin, [])[-3:]
-                watch_block = ("\n[Nhip Watch gan nhat]:\n  " + "\n  ".join(recent_w)) if recent_w else ""
+                rsn_fb = reasons_by_sym.get(sym)
+                if isinstance(rsn_fb, tuple):
+                    rsn_fb = rsn_fb[1]
+                orig = (
+                    t.get("entry_reason")
+                    or t.get("reason")
+                    or side_rsn.get((sym, side_lbl))
+                    or rsn_fb
+                    or f"Đã khớp {side_lbl} @ {ep}"
+                )
+                coin_pat = re.compile(rf"\b{re.escape(base_coin)}(?:/USD|-USD)?\b")
+                recent_w = [txt_w for up_w, txt_w in watch_lines if coin_pat.search(up_w)][-3:]
+                watch_block = ("\n[Nhịp Watch gần nhất]:\n  " + "\n  ".join(recent_w)) if recent_w else ""
                 out.append({
                     "symbol": f"[DANG MO - OPEN] {sym}" + (f" ({ot})" if ot else ""),
                     "decision": f"{side_lbl} | ENTRY={ep}{px_now_s}{pnl_s}",
@@ -416,21 +424,22 @@ def parse_decisions():
                     "_ts": _num_ts(t, prefer_close=False) or time.time(),
                 })
 
-            valid_sides = {"B", "A", "S", "BUY", "SELL", "LONG", "SHORT"}
-            closed_only, seen_c = [], set()
-            for t in all_items:
-                if not isinstance(t, dict) or t.get("base"):
-                    continue
-                act_u = str(t.get("action") or t.get("side") or t.get("direction") or "").upper()
-                if act_u not in valid_sides:
-                    continue
-                st_u = str(t.get("status") or t.get("state") or "").upper()
-                if st_u == "OPEN" and not (t.get("t1") or t.get("exit_time") or t.get("closed_at") or t.get("exit_price")):
-                    continue
-                ckey = (str(t.get("id") or ""), str(t.get("symbol") or ""), str(t.get("t0") or ""), str(t.get("t1") or t.get("exit_time") or ""))
-                if ckey not in seen_c:
-                    seen_c.add(ckey)
-                    closed_only.append(t)
+            if not closed_only:
+                valid_sides = {"B", "A", "S", "BUY", "SELL", "LONG", "SHORT"}
+                seen_c = set()
+                for t in all_items:
+                    if not isinstance(t, dict) or t.get("base"):
+                        continue
+                    act_u = str(t.get("action") or t.get("side") or t.get("direction") or "").upper()
+                    if act_u not in valid_sides:
+                        continue
+                    st_u = str(t.get("status") or t.get("state") or "").upper()
+                    if st_u == "OPEN" and not (t.get("t1") or t.get("exit_time") or t.get("closed_at") or t.get("exit_price")):
+                        continue
+                    ckey = (str(t.get("id") or ""), str(t.get("symbol") or ""), str(t.get("t0") or ""), str(t.get("t1") or t.get("exit_time") or ""))
+                    if ckey not in seen_c:
+                        seen_c.add(ckey)
+                        closed_only.append(t)
 
             closed_sorted = [
                 t for _, t in sorted(
@@ -444,8 +453,7 @@ def parse_decisions():
                     ep = fmt_px(t.get("entry_price") or t.get("entry_px") or t.get("entry") or t.get("price"))
                     xp = fmt_px(t.get("exit_price") or t.get("exit_px") or t.get("close_price") or t.get("exit"))
                     pnl_pct = t.get("pnl_pct")
-                    pnl_usd = t.get("pnl_usd") if t.get("pnl_usd") is not None else (t.get("realized_pnl") if t.get("realized_pnl") is not None else t.get("pnl"))
-                    pnl_parts = []
+                    pnl_usd = t.get("pnl_usd") if t.get("pnl_usd") is not None else (t.get("realized_pnl") if t.get("realized_pnl") is not None else t
                     if isinstance(pnl_pct, (int, float)) and not isinstance(pnl_pct, bool):
                         pnl_parts.append(f"{float(pnl_pct):+.2f}%")
                     if isinstance(pnl_usd, (int, float)) and not isinstance(pnl_usd, bool):
