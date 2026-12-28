@@ -165,10 +165,21 @@ def parse_ledger():
 
 _DEC_CACHE = {"ts": 0.0, "data": []}
 
-
 def parse_decisions():
     if time.time() - _DEC_CACHE["ts"] < 2.0 and _DEC_CACHE["data"]:
         return _DEC_CACHE["data"]
+
+    def _log_ts(ts_str):
+        if not ts_str:
+            return 0.0
+        try:
+            now_dt = datetime.now()
+            dt = datetime.strptime(f"{now_dt.year} {ts_str}", "%Y %b %d %H:%M:%S")
+            if dt.timestamp() > now_dt.timestamp() + 86400:
+                dt = dt.replace(year=now_dt.year - 1)
+            return dt.timestamp()
+        except Exception:
+            return 0.0
 
     out = []
     reasons_by_sym, side_rsn, prev_rsn = {}, {}, {}
@@ -195,12 +206,14 @@ def parse_decisions():
             r_m = re.match(r"^REASON\s+([A-Za-z0-9._-]+[-/][A-Za-z0-9._-]+):\s*(.+)$", msg)
             if r_m:
                 sym = r_m.group(1).replace("-", "/").upper()
+                cur_t = _log_ts(ts)
                 rsn_txt = f"[{ts}] {r_m.group(2).strip()}" if ts else r_m.group(2).strip()
-                reasons_by_sym[sym] = rsn_txt
+                reasons_by_sym[sym] = (cur_t, rsn_txt)
                 if sym in last_idx_by_sym:
                     idx = last_idx_by_sym[sym]
-                    if "Chưa có phân tích" in out[idx]["reason"]:
+                    if out[idx].get("_need_rsn") and abs(cur_t - out[idx].get("_ts", 0.0)) <= 180:
                         out[idx]["reason"] = rsn_txt
+                        out[idx]["_need_rsn"] = False
                 continue
 
             hdr_m = re.match(r"^(\d{1,2})\s+([A-Za-z0-9._-]+/[A-Za-z0-9._-]+)(?:\s*->\s*(.+))?$", msg)
@@ -214,11 +227,12 @@ def parse_decisions():
                 msg = "-> " + hdr_m.group(3)
 
             if msg.startswith("->") and pending_sym:
+                cur_t = _log_ts(pending_ts or ts)
                 veto_m = re.match(r"^->\s*(?:DOWNGRADE TO HOLD|VETO|REJECT\w*|BLOCK\w*|SKIP\w*)\s*(?:\((.+)\)|:\s*(.+))?$", msg, re.I)
                 if veto_m:
                     veto = (veto_m.group(1) or veto_m.group(2) or msg[2:]).strip()
                     idx = last_idx_by_key.get((pending_num, pending_sym), last_idx_by_sym.get(pending_sym))
-                    if idx is not None:
+                    if idx is not None and abs(cur_t - out[idx].get("_ts", 0.0)) <= 180:
                         pd = str(out[idx]["decision"])
                         out[idx]["decision"] = f"HOLD <- {pd}"
                         sr = "BUY (LONG)" if pd.startswith(("BUY", "LONG")) else ("SELL (SHORT)" if pd.startswith(("SELL", "SHORT")) else "")
@@ -227,7 +241,15 @@ def parse_decisions():
                         out[idx]["reason"] = f"{out[idx]['reason']}\n[Chốt chặn]: {veto}"
                     else:
                         tag = f"#{pending_num} {pending_sym} ({pending_ts})" if pending_ts else f"#{pending_num} {pending_sym}"
-                        out.append({"symbol": tag, "decision": "HOLD (VETO)", "price": "-", "reason": veto, "kind": "hold"})
+                        out.append({
+                            "symbol": tag,
+                            "decision": "HOLD (VETO)",
+                            "price": "-",
+                            "reason": veto,
+                            "kind": "hold",
+                            "_ts": cur_t,
+                            "_need_rsn": False,
+                        })
                     pending_sym = None
                     continue
 
@@ -237,7 +259,15 @@ def parse_decisions():
                     meta = (act_m.group(2) or act_m.group(3) or "").strip()
                     px_m = re.search(r"(?:live_px|px|price)=([0-9.]+)", meta, re.I)
                     px = px_m.group(1) if px_m else "-"
-                    rsn = reasons_by_sym.get(pending_sym, "Chưa có phân tích chi tiết từ Hội đồng")
+
+                    cached_rsn = reasons_by_sym.pop(pending_sym, None)
+                    if cached_rsn and abs(cur_t - cached_rsn[0]) <= 180:
+                        rsn = cached_rsn[1]
+                        need_rsn = False
+                    else:
+                        rsn = "Chưa có phân tích chi tiết từ Hội đồng"
+                        need_rsn = True
+
                     sn = "BUY (LONG)" if act in ("BUY", "LONG") else ("SELL (SHORT)" if act in ("SELL", "SHORT") else "")
                     if sn:
                         prev_rsn[(pending_sym, sn)] = side_rsn.get((pending_sym, sn))
@@ -250,6 +280,8 @@ def parse_decisions():
                         "price": px,
                         "reason": rsn,
                         "kind": kind,
+                        "_ts": cur_t,
+                        "_need_rsn": need_rsn,
                     })
                     idx = len(out) - 1
                     last_idx_by_key[(pending_num, pending_sym)] = idx
@@ -262,7 +294,7 @@ def parse_decisions():
                 if gap > 30:
                     pending_sym = None
     except Exception as e:
-        out.append({"symbol": "SYSTEM", "decision": "ERR", "price": "-", "reason": str(e), "kind": "hold"})
+        out.append({"symbol": "SYSTEM", "decision": "ERR", "price": "-", "reason": str(e), "kind": "hold", "_ts": time.time()})
 
     lp = Path("/root/bot/paper-ledger-hl/ledger.json")
     if lp.exists():
@@ -287,7 +319,7 @@ def parse_decisions():
                     v = item.get(k)
                     if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0:
                         return float(v) / 1000.0 if v > 1e12 else float(v)
-                return get_ts(item, prefer_close=prefer_close) or 0.0
+                return float(get_ts(item, prefer_close=prefer_close) or 0.0)
 
             valid_trade_sides = {"B", "A", "S", "BUY", "SELL", "LONG", "SHORT"}
             all_items = all_ledger_items(doc)
@@ -322,6 +354,7 @@ def parse_decisions():
 
             # Lấy nhịp canh gần nhất của hl-watch
             watch_ticks = {}
+            ignore_tokens = {"WATCH", "INFO", "WARN", "ERROR", "TRAIL", "PNL", "EXIT", "OPEN", "CLOSE", "HOLD", "BUY", "SELL", "LONG", "SHORT", "VPS", "LIVE", "GATE"}
             try:
                 w_raw = subprocess.check_output(
                     ["journalctl", "-u", "hl-watch", "-n", "40", "--no-pager"],
@@ -332,10 +365,12 @@ def parse_decisions():
                     ts_w = re.match(r"^([A-Z][a-z]{2}\s+\d+\s+\d{2}:\d{2}:\d{2})", wline)
                     t_str = ts_w.group(1)[-8:] if ts_w else ""
                     clean_w = re.sub(r"^[A-Z][a-z]{2}\s+\d+\s+\d{2}:\d{2}:\d{2}\s+\S+\s+[^:]+:\s*", "", wline).strip()
-                    wm = re.search(r"\b([A-Z0-9]{2,10})(?:/USD|-USD)?\b", clean_w)
-                    if wm and any(k in clean_w.lower() for k in ("pnl", "trail", "sl", "tp", "watch", "px", "gia")):
-                        c_key = wm.group(1).upper()
-                        watch_ticks.setdefault(c_key, []).append(f"[{t_str}] {clean_w}" if t_str else clean_w)
+                    if any(k in clean_w.lower() for k in ("pnl", "trail", "sl", "tp", "watch", "px", "gia")):
+                        for tok in re.findall(r"\b([A-Z0-9]{2,10})(?:/USD|-USD)?\b", clean_w):
+                            c_key = tok.upper()
+                            if c_key not in ignore_tokens:
+                                watch_ticks.setdefault(c_key, []).append(f"[{t_str}] {clean_w}" if t_str else clean_w)
+                                break
             except Exception:
                 pass
 
@@ -464,7 +499,10 @@ def parse_decisions():
                         res_s = f"48H: {mv_f:+.2f}% ({verdict}) | {ep} -> {xp}"
                     else:
                         res_s = f"DANG DO 48H | GIA LUC XET={ep}"
-                    rsn_txt = get_reason(t) or reasons_by_sym.get(sym) or t.get("raw") or "HOLD tai Gate / Hoi dong"
+                    rsn_fb = reasons_by_sym.get(sym)
+                    if isinstance(rsn_fb, tuple):
+                        rsn_fb = rsn_fb[1]
+                    rsn_txt = get_reason(t) or rsn_fb or t.get("raw") or "HOLD tai Gate / Hoi dong"
                     out.append({
                         "symbol": f"[HOLD {ts_open}] {sym}" if ts_open else f"[HOLD] {sym}",
                         "decision": res_s,
@@ -477,8 +515,8 @@ def parse_decisions():
                     pass
         except Exception:
             pass
-            
-    out.sort(key=lambda x: x.get("_ts", 0.0), reverse=True)
+
+    out.sort(key=lambda x: float(x.get("_ts") or 0.0), reverse=True)
     _DEC_CACHE["ts"] = time.time()
     _DEC_CACHE["data"] = out
     return out
@@ -509,6 +547,13 @@ def fmt_pnl(t):
     return 0.0
 
 
+def is_alive(pat):
+    try:
+        return subprocess.run(["pgrep", "-f", pat], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+    except Exception:
+        return False
+
+
 def render_home(scope="vps"):
     all_closed, vps_closed, opened, holds = parse_ledger()
     target_closed = vps_closed if scope == "vps" else all_closed
@@ -517,7 +562,6 @@ def render_home(scope="vps"):
     live_ok = is_alive("tradingagents_paper")
     watch_ok = is_alive("watch_reversals")
     vn_now = datetime.now(VN_TZ).strftime("%H:%M:%S")
-
     hold_rsn_by_sym = {}
     for d in decs:
         if d.get("kind") == "hold":
@@ -612,7 +656,7 @@ def render_home(scope="vps"):
             else:
                 lbl = "Sideway chuẩn"
                 col = "#3fb950"
-            px_sub = f"<div style='color:#8b949e;font-size:11px;margin-top:2px'>{float(ent):.6g} → {float(ext):.6g}</div>" if (ent and ext) else ""
+            px_sub = f"<div style='color:#8b949e;font-size:11px;margin-top:2px'>Giá xét: {fmt_px(ent)}</div>" if fmt_px(ent) != "-" else ""
             right_td = f"<div style='color:{col};font-weight:bold'>{mv_f:+.2f}%</div><div style='color:{col};font-size:10px'>{lbl}</div>"
         else:
             px_sub = f"<div style='color:#8b949e;font-size:11px;margin-top:2px'>Giá xét: {float(ent):.6g}</div>" if ent else ""
@@ -628,7 +672,18 @@ def render_home(scope="vps"):
         hold_html = "<tr><td colspan='3' style='color:#8b949e;text-align:center;padding:12px'>Chưa có quyết định HOLD nào được ghi vào sổ theo dõi 48h.</td></tr>"
 
     s_scan = ("Đang quét", "#132e21", "#3fb950") if live_ok else ("Nghỉ giữa nhịp", "#21262d", "#8b949e")
-    s_watch = ("Đang trực 24/7", "#12263a", "#58a6ff") if watch_ok else ("ĐÃ TẮT", "#341a1a", "#f85149")
+    if watch_ok:
+        s_watch = ("Đang canh", "#132e21", "#3fb950")
+    else:
+        try:
+            w_state = subprocess.check_output(
+                ["systemctl", "show", "-p", "ActiveState", "--value", "hl-watch"],
+                text=True,
+                stderr=subprocess.DEVNULL,
+            ).strip()
+        except Exception:
+            w_state = ""
+        s_watch = ("Nghỉ giữa nhịp", "#21262d", "#8b949e") if w_state in ("active", "activating") else ("ĐÃ TẮT", "#341a1a", "#f85149")
     b_vps = "background:#1f6feb;color:#fff" if scope == "vps" else "background:#21262d;color:#8b949e"
     b_all = "background:#1f6feb;color:#fff" if scope == "all" else "background:#21262d;color:#8b949e"
 
@@ -704,7 +759,7 @@ def render_home(scope="vps"):
     <b style='color:#8b949e;font-size:12px'>QUYẾT ĐỊNH HỘI ĐỒNG & BRIDGE GẦN NHẤT</b>
     <div style='margin-top:8px'>{sig_html}</div>
   </div>
-</div></div><script>let ar=localStorage.getItem('ar')!=='0';function updBtn(){{let b=document.getElementById('ar-btn');if(b){{b.textContent=ar?'Auto: 2s':'Tam dung';b.style.color=ar?'#3fb950':'#8b949e';b.style.borderColor=ar?'#3fb950':'#30363d';}}}}function toggleAR(){{ar=!ar;localStorage.setItem('ar',ar?'1':'0');updBtn();}}updBtn();setInterval(async()=>{{if(!ar||document.hidden)return;try{{let r=await fetch(location.href,{{cache:'no-store'}});if(!r.ok)return;let d=new DOMParser().parseFromString(await r.text(),'text/html');let a=document.getElementById('app'),n=d.getElementById('app');if(a&&n){{a.innerHTML=n.innerHTML;updBtn();}}}}catch(e){{}}}},2000);</script></body></html>"""
+<script>let ar=localStorage.getItem('ar')!=='0',_b=false;function updBtn(){{let b=document.getElementById('ar-btn');if(b){{b.textContent=ar?'Auto: 2s':'Tam dung';b.style.color=ar?'#3fb950':'#8b949e';b.style.borderColor=ar?'#3fb950':'#30363d';}}}}function toggleAR(){{ar=!ar;localStorage.setItem('ar',ar?'1':'0');updBtn();}}updBtn();setInterval(async()=>{{if(!ar||document.hidden||_b)return;_b=true;try{{let u=new URL(location.href);u.searchParams.set('_t',Date.now());let r=await fetch(u.toString(),{{cache:'no-store'}});if(!r.ok)return;let d=new DOMParser().parseFromString(await r.text(),'text/html');let a=document.getElementById('app'),n=d.getElementById('app');if(a&&n){{a.innerHTML=n.innerHTML;updBtn();}}}}catch(e){{}}finally{{_b=false;}}}},2000);</script>
 
 
 class H(SimpleHTTPRequestHandler):
@@ -731,7 +786,7 @@ class H(SimpleHTTPRequestHandler):
                     key=lambda x: x.get("_ts", 0.0),
                     reverse=True,
                 )
-                log_decs = [x for x in raw_decs if x.get("kind") not in ("open", "closed", "hold_ledger")][-60:][::-1]
+                log_decs = [x for x in raw_decs if x.get("kind") not in ("open", "closed", "hold_ledger")][:60]
                 decs = ledger_decs + log_decs
 
                 open_out, closed_out, hold_ledger_out, trades_out, holds_out = [], [], [], [], []
