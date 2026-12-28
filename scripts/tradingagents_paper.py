@@ -945,7 +945,7 @@ def _build_rich_council_context(ticker: str, alt_sym: str) -> dict:
         and z_30s >= 2.2
         and oi_chg > 0.0
         and tf_1m == "UP"
-        and ob_imb >= (-0.25 if z_10s >= 5.0 else -0.15)
+        and ob_imb >= (-0.25 if z_30s >= 5.0 else -0.15)
         and rsi_1h <= 72.0
     )
     whale_short = (
@@ -995,7 +995,7 @@ def _build_rich_council_context(ticker: str, alt_sym: str) -> dict:
         "orderbook_imbalance": round(ob_imb, 4),
         "volume_ratio_confirmation": round(vol_ratio, 4),
         "rsi_1h": round(rsi_1h, 2),
-        "whale_3s_z10s": round(z_10s, 2),
+        "whale_3s_z10s": round(z_30s, 2),
         "whale_3s_oi_chg": round(oi_chg, 4),
         "daily_pnl_pct": round(daily_pnl_pct, 2),
         "allow_long_abc": long_ok,
