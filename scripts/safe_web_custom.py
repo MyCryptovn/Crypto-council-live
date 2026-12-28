@@ -282,39 +282,91 @@ def parse_decisions():
                                 open_pos_list.append(item)
 
             all_items = all_ledger_items(doc)
+            for t in all_items:
+                if isinstance(t, dict) and not t.get("base"):
+                    st_u = str(t.get("status") or t.get("state") or "").upper()
+                    if st_u == "OPEN" and not (t.get("t1") or t.get("exit_time") or t.get("closed_at") or t.get("exit_price")):
+                        open_pos_list.append(t)
 
-            def fmt_px(v):
-                try:
-                    return f"{float(v):.8g}"
-                except Exception:
-                    return str(v) if v not in (None, "") else "-"
+            # Lấy giá live từ Hyperliquid (cache 1.5s khớp với Auto: 2s) để nhảy PnL từng nhịp
+            live_mids = {}
+            try:
+                import urllib.request
+                now_m = time.time()
+                cache_m = getattr(parse_decisions, "_mids_cache", {"ts": 0.0, "data": {}})
+                if (now_m - cache_m["ts"]) >= 1.5:
+                    req_m = urllib.request.Request(
+                        "https://api.hyperliquid.xyz/info",
+                        data=json.dumps({"type": "allMids"}).encode("utf-8"),
+                        headers={"Content-Type": "application/json"},
+                        method="POST",
+                    )
+                    with urllib.request.urlopen(req_m, timeout=2.5) as resp_m:
+                        cache_m = {"ts": now_m, "data": json.loads(resp_m.read().decode("utf-8"))}
+                        parse_decisions._mids_cache = cache_m
+                live_mids = cache_m.get("data") or {}
+            except Exception:
+                live_mids = getattr(parse_decisions, "_mids_cache", {}).get("data") or {}
 
-            def get_side(t):
-                for k in ("side", "direction", "dir", "action", "pos_side", "order_side", "type", "signal", "pos"):
-                    v = str(t.get(k) or "").strip().upper()
-                    if v in ("B", "BUY", "LONG", "1", "+1") or "LONG" in v or "BUY" in v:
-                        return "BUY (LONG)"
-                    if v in ("A", "S", "SELL", "SHORT", "-1") or "SHORT" in v or "SELL" in v:
-                        return "SELL (SHORT)"
-                for k in ("size", "qty", "amount", "contracts"):
-                    v = t.get(k)
-                    if isinstance(v, (int, float)) and not isinstance(v, bool) and v != 0:
-                        return "BUY (LONG)" if v > 0 else "SELL (SHORT)"
-                return "BUY/SELL"
+            # Lấy nhịp canh gần nhất của hl-watch
+            watch_ticks = {}
+            try:
+                w_raw = subprocess.check_output(
+                    ["journalctl", "-u", "hl-watch", "-n", "40", "--no-pager"],
+                    text=True,
+                    stderr=subprocess.STDOUT,
+                )
+                for wline in w_raw.splitlines():
+                    ts_w = re.match(r"^([A-Z][a-z]{2}\s+\d+\s+\d{2}:\d{2}:\d{2})", wline)
+                    t_str = ts_w.group(1)[-8:] if ts_w else ""
+                    clean_w = re.sub(r"^[A-Z][a-z]{2}\s+\d+\s+\d{2}:\d{2}:\d{2}\s+\S+\s+[^:]+:\s*", "", wline).strip()
+                    wm = re.search(r"\b([A-Z0-9]{2,10})(?:/USD|-USD)?\b", clean_w)
+                    if wm and any(k in clean_w.lower() for k in ("pnl", "trail", "sl", "tp", "watch", "px", "gia")):
+                        c_key = wm.group(1).upper()
+                        watch_ticks.setdefault(c_key, []).append(f"[{t_str}] {clean_w}" if t_str else clean_w)
+            except Exception:
+                pass
 
+            seen_open = set()
             for t in open_pos_list:
                 sym = str(t.get("symbol") or t.get("pair") or t.get("coin") or "?").replace("-", "/").upper()
-                ep = fmt_px(t.get("entry_price") or t.get("entry_px") or t.get("entry") or t.get("avg_price"))
+                base_coin = sym.split("/")[0]
+                ep_raw = t.get("entry_price") or t.get("entry_px") or t.get("entry") or t.get("avg_price")
+                ep = fmt_px(ep_raw)
                 ot = fmt_vn_ts(t, prefer_close=False)
-                pnl = t.get("unrealized_pnl") if t.get("unrealized_pnl") is not None else t.get("pnl")
-                pnl_s = f" | PnL={float(pnl):+.2f}$" if isinstance(pnl, (int, float)) and not isinstance(pnl, bool) else ""
-                orig = t.get("entry_reason") or t.get("reason") or side_rsn.get((sym, get_side(t))) or f"Đã khớp {get_side(t)} @ {ep}"
+                okey = (sym, ep, ot)
+                if okey in seen_open:
+                    continue
+                seen_open.add(okey)
+
+                side_lbl = get_side(t)
+                now_px = float(live_mids.get(base_coin, 0.0) or 0.0)
+                px_now_s = ""
+                pnl_s = ""
+                try:
+                    ep_f = float(ep_raw)
+                    if ep_f > 0 and now_px > 0:
+                        is_short = ("SELL" in side_lbl) or ("SHORT" in side_lbl)
+                        pnl_pct = ((ep_f - now_px) / ep_f * 100.0) if is_short else ((now_px - ep_f) / ep_f * 100.0)
+                        notional = float(t.get("notional_usd") or t.get("margin_usd") or t.get("size_usd") or 0.0)
+                        sz = abs(float(t.get("size") or t.get("qty") or 0.0))
+                        usd_val = (notional * pnl_pct / 100.0) if notional > 0 else ((ep_f - now_px) * sz if is_short else (now_px - ep_f) * sz)
+                        usd_part = f" / {usd_val:+.2f}$" if abs(usd_val) > 0 else ""
+                        px_now_s = f" -> NOW={fmt_px(now_px)}"
+                        pnl_s = f" | PnL={pnl_pct:+.2f}%{usd_part}"
+                except Exception:
+                    pass
+
+                orig = t.get("entry_reason") or t.get("reason") or side_rsn.get((sym, side_lbl)) or f"Đã khớp {side_lbl} @ {ep}"
+                recent_w = watch_ticks.get(base_coin, [])[-3:]
+                watch_block = ("\n[Nhip Watch gan nhat]:\n  " + "\n  ".join(recent_w)) if recent_w else ""
                 out.append({
                     "symbol": f"[DANG MO - OPEN] {sym}" + (f" ({ot})" if ot else ""),
-                    "decision": f"{get_side(t)} | ENTRY={ep}{pnl_s}",
+                    "decision": f"{side_lbl} | ENTRY={ep}{px_now_s}{pnl_s}",
                     "price": ep,
-                    "reason": f"Lý do mở lệnh: {orig}",
+                    "reason": f"Lý do mở lệnh: {orig}{watch_block}",
                     "kind": "open",
+                    "_ts": get_ts(t, prefer_close=False) or time.time(),
                 })
 
             valid_sides = {"B", "A", "S", "BUY", "SELL", "LONG", "SHORT"}
@@ -364,6 +416,7 @@ def parse_decisions():
                         "price": ep,
                         "reason": str(rsn),
                         "kind": "closed",
+                        "_ts": get_ts(t, prefer_close=True) or 0.0,
                     })
                 except Exception:
                     pass
@@ -406,12 +459,14 @@ def parse_decisions():
                         "price": ep,
                         "reason": str(rsn_txt),
                         "kind": "hold_ledger",
+                        "_ts": get_ts(t, prefer_close=False) or 0.0,
                     })
                 except Exception:
                     pass
         except Exception:
             pass
-
+            
+    out.sort(key=lambda x: x.get("_ts", 0.0), reverse=True)
     _DEC_CACHE["ts"] = time.time()
     _DEC_CACHE["data"] = out
     return out
@@ -658,7 +713,10 @@ class H(SimpleHTTPRequestHandler):
         if u.path == "/logs":
             m = q.get("m", ["live"])[0]
             if m == "dec":
-                decs = parse_decisions()[-50:][::-1]
+                raw_decs = parse_decisions()
+                for idx_d, item_d in enumerate(raw_decs):
+                    item_d.setdefault("_ts", float(idx_d))
+                decs = sorted(raw_decs, key=lambda x: x.get("_ts", 0.0), reverse=True)[:60]
                 open_out, closed_out, hold_ledger_out, trades_out, holds_out = [], [], [], [], []
                 for x in decs:
                     kind = x.get("kind") or ""
