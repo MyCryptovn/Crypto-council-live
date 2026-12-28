@@ -18,20 +18,21 @@ def is_kill_switch_active() -> bool:
 
 def risk_gate(decision: Decision, state: SystemState) -> Optional[Decision]:
     """
-    Final hard gate. Returns None → reject
-    Returns Decision with approved=True only if all checks pass.
+    Final hard gate.
+    Returns Decision with approved=True only if all checks pass,
+    or approved=False with exact decision.reason if rejected.
     """
 
     if decision.side == Side.HOLD:
         decision.reason = "HOLD_SIGNAL"
         decision.approved = False
-        return None
-    
+        return decision
+
     # 1. Kill switch
     if state.kill_switch or is_kill_switch_active():
         decision.reason = "KILL_SWITCH"
         decision.approved = False
-        return None
+        return decision
 
     # Lệnh FLAT (thoát vị thế đang mở) không cần check drawdown/size/max_positions
     if decision.side == Side.FLAT:
@@ -41,34 +42,34 @@ def risk_gate(decision: Decision, state: SystemState) -> Optional[Decision]:
 
     # 2. Max drawdown
     if state.drawdown >= cfg.MAX_DRAWDOWN:
-        decision.reason = "MAX_DRAWDOWN"
+        decision.reason = f"MAX_DRAWDOWN({state.drawdown:.2%}>={cfg.MAX_DRAWDOWN:.2%})"
         decision.approved = False
-        return None
+        return decision
 
     # 3. Daily loss limit
     if state.daily_pnl <= -cfg.MAX_DAILY_LOSS_PCT:
-        decision.reason = "MAX_DAILY_LOSS"
+        decision.reason = f"MAX_DAILY_LOSS({state.daily_pnl:.2%}<=-{cfg.MAX_DAILY_LOSS_PCT:.2%})"
         decision.approved = False
-        return None
+        return decision
 
     # 4. Confidence floor
     if decision.confidence < cfg.MIN_CONFIDENCE:
-        decision.reason = "LOW_CONFIDENCE"
+        decision.reason = f"LOW_CONFIDENCE({decision.confidence:.2f}<{cfg.MIN_CONFIDENCE:.2f})"
         decision.approved = False
-        return None
+        return decision
 
     # 5. Regime crisis → only allow FLAT or reduce
     if state.regime == Regime.CRASH and decision.side in (Side.BUY, Side.SELL):
         decision.reason = "REGIME_CRASH"
         decision.approved = False
-        return None
+        return decision
 
     # 6. Position size hard clamp
     decision.size_pct = min(decision.size_pct, cfg.MAX_POSITION_SIZE_PCT)
     if decision.size_pct <= 0:
         decision.approved = False
         decision.reason = "ZERO_SIZE"
-        return None
+        return decision
 
     # 7. Max open positions (chỉ cho phép nếu đang giảm/đảo chiều vị thế có sẵn)
     if decision.side in (Side.BUY, Side.SELL):
@@ -77,9 +78,9 @@ def risk_gate(decision: Decision, state: SystemState) -> Optional[Decision]:
         is_reducing = existing is not None and existing.side != decision.side
 
         if not is_reducing and len(state.open_positions) >= cfg.MAX_OPEN_POSITIONS:
-            decision.reason = "MAX_OPEN_POSITIONS"
+            decision.reason = f"MAX_OPEN_POSITIONS({len(state.open_positions)}>={cfg.MAX_OPEN_POSITIONS})"
             decision.approved = False
-            return None
+            return decision
 
     # All checks passed
     decision.approved = True
