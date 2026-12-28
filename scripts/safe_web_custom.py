@@ -759,7 +759,7 @@ def render_home(scope="vps"):
     <b style='color:#8b949e;font-size:12px'>QUYẾT ĐỊNH HỘI ĐỒNG & BRIDGE GẦN NHẤT</b>
     <div style='margin-top:8px'>{sig_html}</div>
   </div>
-<script>let ar=localStorage.getItem('ar')!=='0',_b=false;function updBtn(){{let b=document.getElementById('ar-btn');if(b){{b.textContent=ar?'Auto: 2s':'Tam dung';b.style.color=ar?'#3fb950':'#8b949e';b.style.borderColor=ar?'#3fb950':'#30363d';}}}}function toggleAR(){{ar=!ar;localStorage.setItem('ar',ar?'1':'0');updBtn();}}updBtn();setInterval(async()=>{{if(!ar||document.hidden||_b)return;_b=true;try{{let u=new URL(location.href);u.searchParams.set('_t',Date.now());let r=await fetch(u.toString(),{{cache:'no-store'}});if(!r.ok)return;let d=new DOMParser().parseFromString(await r.text(),'text/html');let a=document.getElementById('app'),n=d.getElementById('app');if(a&&n){{a.innerHTML=n.innerHTML;updBtn();}}}}catch(e){{}}finally{{_b=false;}}}},2000);</script>
+</div></div><script>let ar=localStorage.getItem('ar')!=='0',_b=false;function updBtn(){{let b=document.getElementById('ar-btn');if(b){{b.textContent=ar?'Auto: 2s':'Tam dung';b.style.color=ar?'#3fb950':'#8b949e';b.style.borderColor=ar?'#3fb950':'#30363d';}}}}function toggleAR(){{ar=!ar;localStorage.setItem('ar',ar?'1':'0');updBtn();}}updBtn();setInterval(async()=>{{if(!ar||document.hidden||_b)return;_b=true;try{{let u=new URL(location.href);u.searchParams.set('_t',Date.now());let r=await fetch(u.toString(),{{cache:'no-store'}});if(!r.ok)return;let d=new DOMParser().parseFromString(await r.text(),'text/html');let a=document.getElementById('app'),n=d.getElementById('app');if(a&&n){{a.innerHTML=n.innerHTML;updBtn();}}}}catch(e){{}}finally{{_b=false;}}}},2000);</script></body></html>"""
 
 
 class H(SimpleHTTPRequestHandler):
