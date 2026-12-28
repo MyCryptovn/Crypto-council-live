@@ -167,7 +167,7 @@ _DEC_CACHE = {"ts": 0.0, "data": []}
 
 
 def parse_decisions():
-    if time.time() - _DEC_CACHE["ts"] < 1.5 and _DEC_CACHE["data"]:
+    if time.time() - _DEC_CACHE["ts"] < 2.0 and _DEC_CACHE["data"]:
         return _DEC_CACHE["data"]
 
     out = []
@@ -181,7 +181,7 @@ def parse_decisions():
 
     try:
         raw = subprocess.check_output(
-            ["journalctl", "-u", "hl-live", "-n", "1500", "--no-pager"],
+            ["journalctl", "-u", "hl-live", "-n", "20000", "--no-pager"],
             text=True,
             stderr=subprocess.STDOUT,
         )
@@ -259,7 +259,7 @@ def parse_decisions():
 
             if pending_sym:
                 gap += 1
-                if gap > 5:
+                if gap > 30:
                     pending_sym = None
     except Exception as e:
         out.append({"symbol": "SYSTEM", "decision": "ERR", "price": "-", "reason": str(e), "kind": "hold"})
