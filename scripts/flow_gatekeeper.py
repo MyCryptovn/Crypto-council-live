@@ -628,7 +628,7 @@ class HyperliquidFlowGatekeeper:
             base_net = abs(float(signal_whale_net))
 
             # 1. Chặn thanh khoản 15s đầu quá mỏng
-            min_vol_15s = max(8_000.0, whale_thr * 0.35)
+            min_vol_15s = max(2_500.0, whale_thr * 0.35)
             if vol_15s < min_vol_15s:
                 return False, f"VETO: Thanh khoản 15s quá mỏng (${vol_15s:,.0f} < ${min_vol_15s:,.0f})"
 
