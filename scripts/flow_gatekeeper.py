@@ -495,7 +495,7 @@ class HyperliquidFlowGatekeeper:
             self._db_buffer = []
 
         try:
-            with sqlite3.connect(self.db_path, timeout=10.0)
+            with sqlite3.connect(self.db_path, timeout=10.0) as conn:
                 conn.executemany(
                     "INSERT OR REPLACE INTO flow_3s VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     batch,
