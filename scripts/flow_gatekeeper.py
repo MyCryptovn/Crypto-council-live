@@ -130,8 +130,8 @@ class SmartMoneyTracker:
                 """
                 SELECT wallet, wins, losses
                 FROM wallet_stats
-                WHERE (wins + losses) >= 8
-                  AND total_vol_usd >= 100000.0
+                WHERE (wins + losses) >= 6
+                  AND total_vol_usd >= 50000.0
                 """
             ).fetchall()
         updated = {}
@@ -1219,11 +1219,11 @@ class HyperliquidFlowGatekeeper:
         hawkes_fast_short = (h_sell >= 1.15 and accel_sell >= -0.15) or (h_sell >= 2.0 and accel_sell > 0.25)
 
         use_fast_long = (
-            ((len(smart_buyers) >= 1 and z_30s >= 2.2) or (not has_full_baseline and buy_dominance >= 0.72))
+            ((len(smart_buyers) >= 1 and z_30s >= 1.8) or (not has_full_baseline and buy_dominance >= 0.72))
             and hawkes_fast_long
         )
         use_fast_short = (
-            ((len(smart_sellers) >= 1 and z_30s <= -2.2) or (not has_full_baseline and buy_dominance <= 0.26))
+            ((len(smart_sellers) >= 1 and z_30s <= -1.8) or (not has_full_baseline and buy_dominance <= 0.26))
             and hawkes_fast_short
         )
 
