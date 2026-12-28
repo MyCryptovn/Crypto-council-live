@@ -453,7 +453,7 @@ def parse_decisions():
                     ep = fmt_px(t.get("entry_price") or t.get("entry_px") or t.get("entry") or t.get("price"))
                     xp = fmt_px(t.get("exit_price") or t.get("exit_px") or t.get("close_price") or t.get("exit"))
                     pnl_pct = t.get("pnl_pct")
-                    pnl_usd = t.get("pnl_usd") if t.get("pnl_usd") is not None else (t.get("realized_pnl") if t.get("realized_pnl") is not None else t
+                    pnl_usd = t.get("pnl_usd") if t.get("pnl_usd") is not None else (t.get("realized_pnl") if t.get("realized_pnl") is not None else t.get("pnl"))
                     if isinstance(pnl_pct, (int, float)) and not isinstance(pnl_pct, bool):
                         pnl_parts.append(f"{float(pnl_pct):+.2f}%")
                     if isinstance(pnl_usd, (int, float)) and not isinstance(pnl_usd, bool):
