@@ -632,20 +632,20 @@ def confirm_1m_price_action(
         start_bar_ts = int(start_ts)
 
         # Căn mốc kết thúc trùng với thời điểm đóng cây nến 1m hiện tại
-        # Nếu phút hiện tại còn < 18s thì theo dõi nốt cuối nến + 15s đầu nến 1m kế tiếp
+        # Chốt xác nhận tại 5s đầu cây nến 1m kế tiếp (đồng bộ nhịp quét Gate 3s-5s)
         secs_to_candle_close = 60.0 - (start_ts % 60.0)
         if wait_sec <= 15:
-            # Nhánh xác nhận nhanh sau FLIP (20s)
             target_duration = float(wait_sec)
             aligned_candle_close = False
-        elif secs_to_candle_close >= 18.0:
-            target_duration = secs_to_candle_close
-            aligned_candle_close = True
+        elif secs_to_candle_close >= 52.0:
+            # Đang ở 8s đầu của nến 1m mới -> xác nhận nhanh 5s thay vì chờ hết 1 phút
+            target_duration = 5.0
+            aligned_candle_close = False
         else:
-            target_duration = secs_to_candle_close + 25.0
+            target_duration = secs_to_candle_close + 5.0
             aligned_candle_close = False
 
-        mode_tag = f"đến đóng nến 1m ({target_duration:.0f}s)" if aligned_candle_close else f"vắt sang nến mới ({target_duration:.0f}s)"
+        mode_tag = f"5s đầu nến 1m mới ({target_duration:.0f}s)"
         print(f"[1M LIVE] Giám sát từng giây {symbol} ({decision}) {mode_tag} | Giá gốc: {ref_px:.6g}")
 
         live_px = ref_px
@@ -690,32 +690,32 @@ def confirm_1m_price_action(
 
             # 4. Đánh giá tổng hợp khi chạm mốc đóng nến 1m (hoặc hết target_duration)
             if elapsed >= target_duration:
-                # Soi riêng 12 giây đầu của cây nến 1m xem bị xả rút râu hay được bơm giữ giá
-                close_12s_bars = all_bars[-12:]
-                cvd_close_12s = sum(b.delta_usd for b in close_12s_bars)
-                px_12s_ago = close_12s_bars[0].open_px if close_12s_bars else live_px
-                px_close_move_pct = ((live_px - px_12s_ago) / px_12s_ago * 100.0) if px_12s_ago > 0 else 0.0
+                # Soi riêng 5 giây đầu của cây nến 1m kế tiếp xem bị xả rút râu hay giữ giá tốt
+                close_5s_bars = all_bars[-5:]
+                cvd_close_5s = sum(b.delta_usd for b in close_5s_bars)
+                px_5s_ago = close_5s_bars[0].open_px if close_5s_bars else live_px
+                px_close_move_pct = ((live_px - px_5s_ago) / px_5s_ago * 100.0) if px_5s_ago > 0 else 0.0
 
                 if is_long and (
-                    cvd_close_12s < -(whale_thr * 0.6)
+                    cvd_close_5s < -(whale_thr * 0.6)
                     or px_close_move_pct < -0.18
                     or (hk_opp >= 1.35 and accel_opp > 0.20)
                 ):
                     return (
                         False,
                         live_px,
-                        f"REJECT_1M_CLOSE_PUMP: Xả đầu nến 1m (CVD12s=${cvd_close_12s:+,.0f}, ΔPx12s={px_close_move_pct:+.2f}%, HkOpp={hk_opp:.2f})",
+                        f"REJECT_1M_CLOSE_PUMP: Xả 5s đầu nến 1m (CVD5s=${cvd_close_5s:+,.0f}, ΔPx5s={px_close_move_pct:+.2f}%, HkOpp={hk_opp:.2f})",
                     )
 
                 if not is_long and (
-                    cvd_close_12s > (whale_thr * 0.6)
+                    cvd_close_5s > (whale_thr * 0.6)
                     or px_close_move_pct > 0.18
                     or (hk_opp >= 1.35 and accel_opp > 0.20)
                 ):
                     return (
                         False,
                         live_px,
-                        f"REJECT_1M_CLOSE_PUMP: Bơm rút râu cuối nến 1m (CVD12s=${cvd_close_12s:+,.0f}, ΔPx12s={px_close_move_pct:+.2f}%, HkOpp={hk_opp:.2f})",
+                        f"REJECT_1M_CLOSE_PUMP: Bơm rút râu 5s đầu nến 1m (CVD5s=${cvd_close_5s:+,.0f}, ΔPx5s={px_close_move_pct:+.2f}%, HkOpp={hk_opp:.2f})",
                     )
 
                 # Tính tốc độ thanh khoản nền theo trung vị 15 phút trước đó
@@ -733,18 +733,18 @@ def confirm_1m_price_action(
                 obi_ok = (live_obi >= -0.35) if is_long else (live_obi <= 0.35)
                 strong_follow = (drift_pct >= 0.15 and flow_ok) if is_long else (drift_pct <= -0.15 and flow_ok)
 
-                if (price_ok and flow_ok and obi_ok and (vol_mult >= 0.65 or hk_dom >= 0.85)) or strong_follow:
+                if (price_ok and flow_ok and obi_ok and (vol_mult >= 0.45 or hk_dom >= 0.65)) or strong_follow:
                     return (
                         True,
                         live_px,
-                        f"CONFIRMED_1M_CLOSE(px={drift_pct:+.2f}%, CVD12s=${cvd_close_12s:+,.0f}, vol={vol_mult:.2f}x, Hk={hk_dom:.2f})",
+                        f"CONFIRMED_1M_CLOSE(px={drift_pct:+.2f}%, CVD5s=${cvd_close_5s:+,.0f}, vol={vol_mult:.2f}x, Hk={hk_dom:.2f})",
                     )
                 return (
                     False,
                     live_px,
-                    f"REJECT_WEAK_1M_CLOSE(px={drift_pct:+.2f}%, CVD12s=${cvd_close_12s:+,.0f}, vol={vol_mult:.2f}x, Hk={hk_dom:.2f})",
+                    f"REJECT_WEAK_1M_CLOSE(px={drift_pct:+.2f}%, CVD5s=${cvd_close_5s:+,.0f}, vol={vol_mult:.2f}x, Hk={hk_dom:.2f})",
                 )
-
+                
     # Nhánh dự phòng REST nếu không truyền gatekeeper
     time.sleep(max(15, wait_sec))
     try:
@@ -936,13 +936,13 @@ def _build_rich_council_context(ticker: str, alt_sym: str) -> dict:
     full_align_up = (tf_1m == "UP" and tf_5m == "UP" and tf_15m == "UP" and tf_1h == "UP" and vol_ratio >= 1.15)
     full_align_dn = (tf_1m == "DOWN" and tf_5m == "DOWN" and tf_15m == "DOWN" and tf_1h == "DOWN" and vol_ratio >= 1.15)
 
-    trend_long = (vol_ratio >= 0.85 and tf_15m == "UP" and tf_1h != "DOWN" and ob_imb >= (-0.28 if full_align_up else -0.05))
-    trend_short = (vol_ratio >= 0.85 and tf_15m == "DOWN" and tf_1h != "UP" and ob_imb <= (0.28 if full_align_dn else 0.05))
+    trend_long = (vol_ratio >= 0.75 and tf_15m == "UP" and tf_1h != "DOWN" and ob_imb >= (-0.26 if full_align_up else -0.05))
+    trend_short = (vol_ratio >= 0.75 and tf_15m == "DOWN" and tf_1h != "UP" and ob_imb <= (0.26 if full_align_dn else 0.05))
 
     # Cửa mở riêng cho Xung lực Cá voi 1s (bắt chân sóng ngay khi 1m chạy kèm Z-Score & OI tăng, không chờ 15m đóng nến)
     whale_long = (
         whale_dir == "LONG"
-        and z_30s >= 2.2
+        and z_30s >= 1.8
         and oi_chg > 0.0
         and tf_1m == "UP"
         and ob_imb >= (-0.25 if z_30s >= 5.0 else -0.15)
@@ -950,7 +950,7 @@ def _build_rich_council_context(ticker: str, alt_sym: str) -> dict:
     )
     whale_short = (
         whale_dir == "SHORT"
-        and z_30s <= -2.2
+        and z_30s <= -1.8
         and oi_chg > 0.0
         and tf_1m == "DOWN"
         and ob_imb <= (0.25 if z_30s <= -5.0 else 0.15)
@@ -971,8 +971,8 @@ def _build_rich_council_context(ticker: str, alt_sym: str) -> dict:
         trap_warnings.append(f"CẢNH BÁO ĐÀ TĂNG KÉO DÀI: RSI 1h={rsi_1h:.1f} vùng quá mua -> Tránh FOMO đuổi LONG; ưu tiên canh tín hiệu cá voi xả chốt đỉnh để SHORT đảo chiều.")
     if rsi_1h <= 26:
         trap_warnings.append(f"CẢNH BÁO ĐÀ GIẢM KÉO DÀI: RSI 1h={rsi_1h:.1f} vùng quá bán -> Tránh FOMO đuổi SHORT; ưu tiên canh tín hiệu cá voi gom đáy để LONG đảo chiều.")
-    if vol_ratio > 0 and vol_ratio < 0.85 and not (whale_long or whale_short):
-        trap_warnings.append(f"THANH KHOẢN YẾU: volume_ratio={vol_ratio:.2f} < 0.85 -> Dễ bị trượt giá hoặc kéo râu giả.")
+    if vol_ratio > 0 and vol_ratio < 0.75 and not (whale_long or whale_short):
+        trap_warnings.append(f"THANH KHOẢN YẾU: volume_ratio={vol_ratio:.2f} < 0.75 -> Dễ bị trượt giá hoặc kéo râu giả.")
     if whale_long and not (trend_long or surge_long or early_long):
         trap_warnings.append(f"XUNG LỰC CÁ VOI 3S LONG: Z={z_30s:+.2f}, OI={oi_chg:+.4f}%, 1m={tf_1m}.")
     elif early_long and not trend_long:
