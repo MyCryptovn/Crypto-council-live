@@ -1260,7 +1260,7 @@ class HyperliquidFlowGatekeeper:
 
         signal: Optional[FlowSignal] = None
 
-        vol_15s >= max(2_500.0, whale_thr * 0.35)
+        min_vol_15s = max(2_500.0, whale_thr * 0.35)
         
         if (
             (use_fast_long or (z_30s >= 2.6 and has_whale_long and hawkes_cluster_long))
@@ -1293,9 +1293,7 @@ class HyperliquidFlowGatekeeper:
                 hawkes_intensity=round(h_buy, 2),
                 hawkes_accel=round(accel_buy, 2),
             )
-
-        vol_15s >= max(2_500.0, whale_thr * 0.35)
-        
+            
         elif (
             (use_fast_short or (z_30s <= -2.1 and has_whale_short and hawkes_cluster_short))
             and -1.35 <= px_pct <= -0.12
