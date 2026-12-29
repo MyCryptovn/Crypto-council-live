@@ -508,6 +508,10 @@ def evaluate_hl_exit(
             f"align={flow.aligned_with_side:+.2f} hk={flow.hawkes_counter:.2f}({flow.hawkes_accel:+.2f}) big={opposed_large_notional:.0f}",
         )
 
+    # Bảo vệ hòa vốn: đã từng lãi >= +2.5% (3x) mà tụt về sát giá vốn (+0.3%) -> chốt giữ lãi
+    if peak_pnl >= 2.50 and pnl_pct <= 0.30:
+        return True, f"HL_BREAKEVEN_EXIT pnl={pnl_pct:+.2f}% peak={peak_pnl:+.2f}%"
+
     # 2. Đang có lãi lớn (>= +4.5% ở 3x) -> Chỉ khóa lãi khi có cá voi xả ngược thật HOẶC gãy cấu trúc 15m (tránh cắt non khi big=0)
     if (
         pnl_pct >= config.lock_profit_pnl_pct
