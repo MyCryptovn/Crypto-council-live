@@ -597,7 +597,7 @@ def confirm_1m_price_action(
     gatekeeper=None,
     wait_sec: int = 60,
 ) -> tuple[bool, float, str]:
-    """Giám sát luồng sống 3s theo trọn nhịp cây nến 1m và soi riêng 10s cuối trước khi đóng nến."""
+    """Giám sát luồng sống 3s theo trọn nhịp cây nến 1m và soi 5s đầu nến 1m kế tiếp đồng bộ ngưỡng thanh khoản."""
     if decision not in {"BUY", "OVERWEIGHT", "SELL", "UNDERWEIGHT"}:
         return True, initial_price, "NON_EXECUTABLE"
 
@@ -631,19 +631,15 @@ def confirm_1m_price_action(
         start_ts = time.time()
         start_bar_ts = int(start_ts)
 
-        # Căn mốc kết thúc trùng với thời điểm đóng cây nến 1m hiện tại
         # Chốt xác nhận tại 5s đầu cây nến 1m kế tiếp (đồng bộ nhịp quét Gate 3s-5s)
         secs_to_candle_close = 60.0 - (start_ts % 60.0)
         if wait_sec <= 15:
             target_duration = float(wait_sec)
-            aligned_candle_close = False
         elif secs_to_candle_close >= 52.0:
             # Đang ở 8s đầu của nến 1m mới -> xác nhận nhanh 5s thay vì chờ hết 1 phút
             target_duration = 5.0
-            aligned_candle_close = False
         else:
             target_duration = secs_to_candle_close + 5.0
-            aligned_candle_close = False
 
         mode_tag = f"5s đầu nến 1m mới ({target_duration:.0f}s)"
         print(f"[1M LIVE] Giám sát từng giây {symbol} ({decision}) {mode_tag} | Giá gốc: {ref_px:.6g}")
@@ -651,7 +647,8 @@ def confirm_1m_price_action(
         live_px = ref_px
         while True:
             time.sleep(1.0)
-            elapsed = time.time() - start_ts
+            now_eval = time.time()
+            elapsed = now_eval - start_ts
 
             with gatekeeper._lock:
                 px_now = float(gatekeeper.latest_px.get(coin, 0.0))
@@ -688,10 +685,33 @@ def confirm_1m_price_action(
             if (is_long and drift_pct > 1.85) or (not is_long and drift_pct < -1.85):
                 return False, live_px, f"REJECT_OVEREXTENDED_LIVE: Giá chạy quá xa ({drift_pct:+.2f}%)"
 
-            # 4. Đánh giá tổng hợp khi chạm mốc đóng nến 1m (hoặc hết target_duration)
+            # 4. Đánh giá tổng hợp tại 5s đầu của cây nến 1m kế tiếp
             if elapsed >= target_duration:
-                # Soi riêng 5 giây đầu của cây nến 1m kế tiếp xem bị xả rút râu hay giữ giá tốt
-                close_5s_bars = all_bars[-5:]
+                eval_sec = int(now_eval)
+                # Đúng 5-6s đầu nến 1m kế tiếp (2 thanh 3s) & đúng 15s chốt (5 thanh 3s khớp Gate 2)
+                close_5s_bars = [b for b in all_bars if b.ts_sec >= (eval_sec - 6)]
+                recent_15s_bars = [b for b in all_bars if b.ts_sec >= (eval_sec - 18)]
+
+                vol_5s = sum(b.total_vol_usd for b in close_5s_bars)
+                vol_15s = sum(b.total_vol_usd for b in recent_15s_bars)
+
+                # Đồng bộ 100% ngưỡng thanh khoản với flow_gatekeeper.py ($2,500 / 15s -> $850 / 5s)
+                min_vol_15s = max(2_500.0, whale_thr * 0.35)
+                min_vol_5s = max(850.0, min_vol_15s / 3.0)
+
+                if vol_15s < min_vol_15s:
+                    return (
+                        False,
+                        live_px,
+                        f"REJECT_THIN_LIQ_1M_CLOSE: Thanh khoản 15s quá mỏng (${vol_15s:,.0f} < ${min_vol_15s:,.0f})",
+                    )
+                if vol_5s < min_vol_5s:
+                    return (
+                        False,
+                        live_px,
+                        f"REJECT_THIN_LIQ_5S_OPEN: Thanh khoản 5s đầu nến mới quá mỏng (${vol_5s:,.0f} < ${min_vol_5s:,.0f})",
+                    )
+
                 cvd_close_5s = sum(b.delta_usd for b in close_5s_bars)
                 px_5s_ago = close_5s_bars[0].open_px if close_5s_bars else live_px
                 px_close_move_pct = ((live_px - px_5s_ago) / px_5s_ago * 100.0) if px_5s_ago > 0 else 0.0
@@ -718,11 +738,11 @@ def confirm_1m_price_action(
                         f"REJECT_1M_CLOSE_PUMP: Bơm rút râu 5s đầu nến 1m (CVD5s=${cvd_close_5s:+,.0f}, ΔPx5s={px_close_move_pct:+.2f}%, HkOpp={hk_opp:.2f})",
                     )
 
-                # Tính tốc độ thanh khoản nền theo trung vị 15 phút trước đó
+                # Tính tốc độ thanh khoản nền theo trung vị 15 phút trước đó (5 thanh 3s = 15s)
                 base_bars = [b for b in all_bars if (start_bar_ts - 900) <= b.ts_sec < start_bar_ts]
                 bucket_rates = [
-                    sum(x.total_vol_usd for x in base_bars[i : i + 15]) / 15.0
-                    for i in range(0, len(base_bars) - 14, 15)
+                    sum(x.total_vol_usd for x in base_bars[i : i + 5]) / 15.0
+                    for i in range(0, len(base_bars) - 4, 5)
                 ]
                 median_rate = sorted(bucket_rates)[len(bucket_rates) // 2] if bucket_rates else 0.0
                 live_rate = vol_live / max(1.0, elapsed)
@@ -737,31 +757,13 @@ def confirm_1m_price_action(
                     return (
                         True,
                         live_px,
-                        f"CONFIRMED_1M_CLOSE(px={drift_pct:+.2f}%, CVD5s=${cvd_close_5s:+,.0f}, vol={vol_mult:.2f}x, Hk={hk_dom:.2f})",
+                        f"CONFIRMED_1M_CLOSE(px={drift_pct:+.2f}%, Vol5s=${vol_5s:,.0f}, Vol15s=${vol_15s:,.0f}, vol={vol_mult:.2f}x, Hk={hk_dom:.2f})",
                     )
                 return (
                     False,
                     live_px,
-                    f"REJECT_WEAK_1M_CLOSE(px={drift_pct:+.2f}%, CVD5s=${cvd_close_5s:+,.0f}, vol={vol_mult:.2f}x, Hk={hk_dom:.2f})",
+                    f"REJECT_WEAK_1M_CLOSE(px={drift_pct:+.2f}%, Vol5s=${vol_5s:,.0f}, Vol15s=${vol_15s:,.0f}, vol={vol_mult:.2f}x, Hk={hk_dom:.2f})",
                 )
-                
-    # Nhánh dự phòng REST nếu không truyền gatekeeper
-    time.sleep(max(15, wait_sec))
-    try:
-        end_ms = int(time.time() * 1000)
-        rows = hyper_post({
-            "type": "candleSnapshot",
-            "req": {"coin": coin, "interval": "1m", "startTime": end_ms - 10 * 60 * 1000, "endTime": end_ms},
-        })
-        if not rows or len(rows) < 3:
-            return False, ref_px, "REJECT_MISSING_1M_CANDLE"
-        latest_px = float(rows[-1]["c"])
-        drift_pct = ((latest_px - ref_px) / ref_px) * 100.0
-        if (is_long and drift_pct < -0.35) or (not is_long and drift_pct > 0.35):
-            return False, latest_px, f"REJECT_REVERSAL_1M: {drift_pct:+.2f}%"
-        return True, latest_px, f"CONFIRMED_REST_1M(px={drift_pct:+.2f}%)"
-    except Exception as exc:
-        return False, ref_px, f"FAIL_CLOSED_1M_API_ERROR: {exc}"
 
 
 def confirm_3m_price_action(
