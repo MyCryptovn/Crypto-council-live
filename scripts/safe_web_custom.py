@@ -296,6 +296,43 @@ def parse_decisions():
     except Exception as e:
         out.append({"symbol": "SYSTEM", "decision": "ERR", "price": "-", "reason": str(e), "kind": "hold", "_ts": time.time()})
 
+    from datetime import timezone, timedelta
+    _vn_tz = timezone(timedelta(hours=7))
+
+    def fmt_px(v):
+        try:
+            f = float(v)
+            if f <= 0:
+                return "-"
+            if f >= 100:
+                return f"{f:.3f}".rstrip("0").rstrip(".")
+            if f >= 1:
+                return f"{f:.4f}".rstrip("0").rstrip(".")
+            return f"{f:.6f}".rstrip("0").rstrip(".")
+        except Exception:
+            return "-"
+
+    def get_side(item):
+        act = str(item.get("action") or item.get("decision") or item.get("side") or item.get("direction") or "").upper()
+        return "SELL (SHORT)" if act in ("S", "A", "SELL", "SHORT", "UNDERWEIGHT") else "BUY (LONG)"
+
+    def get_ts(item, prefer_close=False):
+        keys = ("t1", "exit_time", "closed_at", "close_ts", "t0", "entry_time", "open_ts", "ts", "timestamp") if prefer_close else ("t0", "entry_time", "open_ts", "ts", "timestamp", "t1")
+        for k in keys:
+            v = item.get(k)
+            if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0:
+                return float(v) / 1000.0 if v > 1e12 else float(v)
+            if isinstance(v, str) and v.strip():
+                try:
+                    return datetime.fromisoformat(v.strip().replace("Z", "+00:00")).timestamp()
+                except Exception:
+                    pass
+        return 0.0
+
+    def fmt_vn_ts(item, prefer_close=False):
+        ts_v = get_ts(item, prefer_close=prefer_close)
+        return datetime.fromtimestamp(ts_v, tz=_vn_tz).strftime("%d/%m %H:%M:%S") if ts_v > 0 else ""
+
     lp = Path("/root/bot/paper-ledger-hl/ledger.json")
     if lp.exists():
         try:
@@ -870,5 +907,6 @@ class ThreadedHTTPServer(socketserver.ThreadingTCPServer):
         return sock, addr
 
 
-with ThreadedHTTPServer(("100.100.154.100",8080),H) as s:
-    s.serve_forever()
+if __name__ == "__main__":
+    with ThreadedHTTPServer(("100.100.154.100",8080),H) as s:
+        s.serve_forever()
