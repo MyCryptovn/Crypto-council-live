@@ -23,7 +23,7 @@ except Exception:
 
 HL_INFO_URL = "https://api.hyperliquid.xyz/info"
 ROUND_TRIP_COST_PCT = 0.62  # khớp chi phí khứ hồi trong sổ paper
-
+LEVERAGE = float(os.getenv("HL_LEVERAGE", "3.0"))  # đồng bộ đòn bẩy 3x toàn hệ thống
 
 # ---------------------------------------------------------------------------
 # Cấu hình mặc định (có thể chỉnh qua ENV hoặc tham số khởi tạo)
@@ -61,27 +61,28 @@ class HLWatchConfig:
 
     # Tham số Hawkes Process (đo cường độ & gia tốc dồn lệnh)
     hawkes_half_life_sec: float = 15.0         # chu kỳ bán rã 15s khớp Gate 2
-    hawkes_counter_exit_thr: float = 1.35      # cường độ xả ngược vượt 1.35x ngưỡng cá voi
-    hawkes_lock_profit_thr: float = 1.10       # cường độ xả ngược khi đang có lãi tốt
+    hawkes_counter_exit_thr: float = 1.75      # cường độ xả ngược vượt 1.35x ngưỡng cá voi tránh nhiễu lệnh
+    hawkes_lock_profit_thr: float = 1.65       # cường độ xả ngược khi đang có lãi tốt
 
-    # Luật thoát lệnh ưu tiên dòng tiền + Hawkes
-    min_pnl_giveback: float = 0.75             # lãi tối thiểu để xét giveback (%)
-    giveback_exit_pct: float = 1.35            # mức trả lại từ đỉnh lãi (%) khi dòng tiền xấu
-    giveback_min_align: float = -0.25          # aligned_with_side <= -0.25 nghĩa là phe ngược đè rõ
+    # Luật thoát lệnh ưu tiên dòng tiền + Hawkes (đã hiệu chỉnh cho đòn bẩy 3x)
+    hard_sl_pnl_pct: float = -6.00             # cắt lỗ cứng -6.0% trên vốn 3x (= -2.0% giá gốc trên sàn)
+    min_pnl_giveback: float = 1.80             # lãi tối thiểu +1.8% (giá +0.6%) để xét giveback
+    giveback_exit_pct: float = 2.50            # mức trả lại từ đỉnh lãi (%) khi dòng tiền xấu
+    giveback_min_align: float = -0.30          # aligned_with_side <= -0.25 nghĩa là phe ngược đè rõ
 
-    lock_profit_pnl_pct: float = 2.0           # vùng lãi tốt cần bảo vệ khi lực đẩy đảo chiều bùng lên
-    lock_profit_giveback_pct: float = 0.85
-    lock_profit_min_align: float = -0.25
+    lock_profit_pnl_pct: float = 4.50          # vùng lãi tốt +4.5% (giá +1.5%) cần bảo vệ chặt
+    lock_profit_giveback_pct: float = 1.80
+    lock_profit_min_align: float = -0.30
 
-    mild_loss_floor_pct: float = -2.4          # vùng âm cần giám sát dòng tiền trước khi chạm HARD_SL
+    mild_loss_floor_pct: float = -4.50         # vùng âm -4.5% (giá -1.5%) giám sát dòng tiền cắt sớm
     mild_loss_cut_align: float = -0.55         # sổ lệnh + dòng tiền cùng đè ngược rõ
     mild_loss_burst_align: float = -0.35       # có cá voi đánh ngược hoặc Hawkes bùng lên
     min_age_before_flow_cut_sec: float = 480.0  # 8 phút đầu mở lệnh: tránh cắt non nhiễu mở nến
     flow_cut_confirm_rounds: int = 8           # mặc định 8 vòng (~4 phút với chu kỳ 30s)
     fast_cut_confirm_rounds: int = 6           # chỉ cần 6 vòng (~3 phút) nếu gãy 15m + Hawkes mạnh + tụt OI
-    slow_bleed_pnl_pct: float = -1.35          # âm quá -1.35% mà chưa từng có lãi -> cắt chống cưa chân bàn
-    stale_loser_age_sec: float = 3600.0        # mở quá 60 phút mà vẫn âm >= -0.85% và chưa từng có lãi -> cắt giải phóng vốn
-    stale_loser_pnl_pct: float = -0.85
+    slow_bleed_pnl_pct: float = -3.20          # âm quá -3.2% (giá -1.05%) mà chưa từng có lãi -> cắt
+    stale_loser_age_sec: float = 4500.0        # mở quá 75 phút mà vẫn âm >= -2.1% và chưa từng có lãi -> cắt
+    stale_loser_pnl_pct: float = -2.10
 
     
     @classmethod
@@ -478,35 +479,43 @@ def evaluate_hl_exit(
     mid_tf_broken = bool(state.get("mid_tf_broken", False))
     minor_flip = bool(state.get("minor_candle_flip", False))
 
-
     opposed_large_notional = (
         flow.large_sell_notional if flow.side == "LONG" else flow.large_buy_notional
     )
     has_big_counter_burst = opposed_large_notional > 0.0
     has_hawkes_surge = (
-        flow.hawkes_counter >= config.hawkes_counter_exit_thr and flow.hawkes_accel > 0.0
+        flow.hawkes_counter >= config.hawkes_counter_exit_thr and flow.hawkes_accel > 0.15
     )
 
-    # 1. Đang có lãi tốt (>= min_pnl_giveback) và bị giật ngược + dòng tiền / Hawkes đè ngược
+    # 0. Cắt lỗ cứng bảo vệ tài khoản vốn nhỏ (3x: -6.0% PnL = -2.0% giá gốc)
+    if pnl_pct <= config.hard_sl_pnl_pct:
+        return (
+            True,
+            f"HL_HARD_SL_CUT pnl={pnl_pct:+.2f}% peak={peak_pnl:+.2f}% "
+            f"align={flow.aligned_with_side:+.2f} big={opposed_large_notional:.0f}",
+        )
+
+    # 1. Đang có lãi (>= +1.8% ở 3x) và bị giật ngược kèm gãy 15m hoặc cá voi đánh ngược thật
     if (
         pnl_pct >= config.min_pnl_giveback
         and giveback_pct >= config.giveback_exit_pct
+        and (mid_tf_broken or has_big_counter_burst)
         and (flow.aligned_with_side <= config.giveback_min_align or has_hawkes_surge)
     ):
         return (
             True,
             f"HL_GIVEBACK_EXIT pnl={pnl_pct:+.2f}% give={giveback_pct:.2f}% "
-            f"align={flow.aligned_with_side:+.2f} hk={flow.hawkes_counter:.2f}({flow.hawkes_accel:+.2f})",
+            f"align={flow.aligned_with_side:+.2f} hk={flow.hawkes_counter:.2f}({flow.hawkes_accel:+.2f}) big={opposed_large_notional:.0f}",
         )
 
-    # 2. Đang có lãi lớn (>= lock_profit_pnl_pct) -> Khóa lãi ngay khi cá voi xả hoặc Hawkes bùng lên
+    # 2. Đang có lãi lớn (>= +4.5% ở 3x) -> Chỉ khóa lãi khi có cá voi xả ngược thật HOẶC gãy cấu trúc 15m (tránh cắt non khi big=0)
     if (
         pnl_pct >= config.lock_profit_pnl_pct
         and giveback_pct >= config.lock_profit_giveback_pct
         and (
-            flow.aligned_with_side <= config.lock_profit_min_align
-            or has_big_counter_burst
-            or flow.hawkes_counter >= config.hawkes_lock_profit_thr
+            (has_big_counter_burst and flow.aligned_with_side <= -0.15)
+            or (mid_tf_broken and flow.aligned_with_side <= config.lock_profit_min_align)
+            or (mid_tf_broken and flow.hawkes_counter >= config.hawkes_lock_profit_thr and flow.hawkes_accel > 0.15)
         )
     ):
         return (
@@ -515,8 +524,8 @@ def evaluate_hl_exit(
             f"align={flow.aligned_with_side:+.2f} hk={flow.hawkes_counter:.2f} big={opposed_large_notional:.0f}",
         )
 
-    # 3. Đang âm nhẹ (mild_loss_floor_pct -> 0%): kết hợp Hawkes + cấu trúc 15m + biến động OI
-    if config.mild_loss_floor_pct <= pnl_pct < 0.0:
+    # 3. Đang âm (từ Hard SL tới 0%): kết hợp Hawkes + cấu trúc 15m/1h + biến động OI
+    if config.hard_sl_pnl_pct < pnl_pct < 0.0:
         t0 = _to_float((pos_ref or {}).get("t0"))
         age_sec = (time.time() - t0) if t0 > 0 else 9999.0
 
@@ -527,9 +536,9 @@ def evaluate_hl_exit(
                 f"NEW_TRADE_WARMUP({remain_min}m_left) pnl={pnl_pct:+.2f}% align={flow.aligned_with_side:+.2f}",
             )
 
-        never_profited = peak_pnl <= 0.10
+        never_profited = peak_pnl <= 0.35
 
-        # 3a. Chống cưa chân bàn: chưa từng có lãi (peak <= 0.15%), âm quá -1.20% và gãy 15m+1m hoặc gãy live 1h EMA21
+        # 3a. Chống cưa chân bàn: chưa từng có lãi (peak <= +0.35%), âm quá -3.20% và gãy 15m+1m hoặc gãy live 1h EMA21
         if (
             pnl_pct <= config.slow_bleed_pnl_pct
             and never_profited
@@ -541,7 +550,7 @@ def evaluate_hl_exit(
                 f"align={flow.aligned_with_side:+.2f} hk={flow.hawkes_counter:.2f}",
             )
 
-        # 3b. Cắt lệnh lì quá giờ: giữ > 60 phút mà chưa từng có lãi và vẫn âm >= -1.0% khi 15m gãy hoặc dòng tiền yếu
+        # 3b. Cắt lệnh lì quá giờ: giữ > 90 phút (5400s) mà chưa từng có lãi và vẫn âm <= -2.10%
         if (
             t0 > 0
             and age_sec >= config.stale_loser_age_sec
@@ -556,8 +565,8 @@ def evaluate_hl_exit(
                 f"align={flow.aligned_with_side:+.2f}",
             )
 
-        # 3c. Trần thời gian tối đa: giữ quá 4 tiếng mà vẫn âm <= -0.85% -> đóng dứt khoát (chống gồng 26h)
-        if t0 > 0 and age_sec >= 14460.0 and pnl_pct <= -0.65:
+        # 3c. Trần thời gian tối đa: giữ quá 4 tiếng mà vẫn âm <= -1.50% -> đóng dứt khoát
+        if t0 > 0 and age_sec >= 14460.0 and pnl_pct <= -1.50:
             mins_open = int(age_sec // 60)
             return (
                 True,
@@ -576,7 +585,6 @@ def evaluate_hl_exit(
         sw_hold = bool(sw_info.get("has_elite_same"))
         sw_warn = bool(sw_info.get("has_elite_opp"))
 
-        # Chỉ cắt nhanh sau 4 vòng nếu gãy cả cấu trúc 1h (EMA21); cộng thêm 2 vòng lì nếu có Smart Wallet đang đỡ sóng
         needed_rounds = (
             max(config.fast_cut_confirm_rounds, 4)
             if (htf_live_broken and mid_tf_broken and (has_hawkes_surge or oi_bleeding or has_big_counter_burst))
@@ -586,6 +594,7 @@ def evaluate_hl_exit(
             needed_rounds += 2
         elif sw_warn and pnl_pct < 0:
             needed_rounds = max(2, needed_rounds - 2)
+
         if is_severe_counter:
             strikes = int((pos_ref or {}).get("_flow_cut_strikes", 0)) + 1
             if pos_ref is not None:
@@ -603,7 +612,6 @@ def evaluate_hl_exit(
                 f"hk={flow.hawkes_counter:.2f}({flow.hawkes_accel:+.2f}) big={opposed_large_notional:.0f} strikes={strikes}",
             )
 
-        # Dòng tiền hồi phục -> giảm dần strikes thay vì xóa trắng ngay nếu 15m vẫn đang gãy
         if pos_ref is not None and "_flow_cut_strikes" in pos_ref:
             cur_s = int(pos_ref.get("_flow_cut_strikes", 0))
             pos_ref["_flow_cut_strikes"] = max(0, cur_s - 1) if mid_tf_broken else 0
@@ -721,10 +729,10 @@ def hl_market_context(coin: str, cache: dict, now_ms: int, timeout: float = 6.0)
 
 
 def pnl_pct_from(side: str, entry: float, px: float) -> float:
-    """PnL ròng (%) sau chi phí khứ hồi, cùng cách ghi trong sổ."""
+    """PnL ròng (%) sau chi phí khứ hồi theo đòn bẩy 3x."""
     d = 1.0 if normalize_side(side) == "LONG" else -1.0
     gross = d * (px / entry - 1.0) * 100.0
-    return gross - ROUND_TRIP_COST_PCT
+    return (gross * LEVERAGE) - ROUND_TRIP_COST_PCT
 
 
 def _fmt_tf(name: str, t: dict | None) -> str:
@@ -985,9 +993,10 @@ def run_watch_cycle(
             pos["exit"] = px
             pos["t1"] = time.time()
             pos["pnl_pct"] = cur_pnl
+            if pos.get("reason") and not str(pos.get("entry_reason") or "").strip():
+                pos["entry_reason"] = pos["reason"]
             pos["reason"] = reason.split(" ")[0]
             pos["close_reason"] = reason
-            closed_this_round += 1
             logs.append(f"  -> ĐÓNG LỆNH: {coin} {side} ({reason})")
             _sync_close_to_state_engine(coin, px, pos["reason"])
 
