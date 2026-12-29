@@ -442,7 +442,7 @@ def parse_decisions():
             except Exception:
                 pass
 
-            # 1. Vị thế đang mở + PnL live từng nhịp + log Watch
+            # 1. Vị thế đang mở + PnL khớp đòn bẩy/phí Watch + 1 dòng tóm tắt nhịp Watch mới nhất
             seen_open = set()
             for t in open_pos_list:
                 try:
@@ -450,14 +450,18 @@ def parse_decisions():
                     base_coin = raw_sym.split("/")[0]
                     sym = raw_sym if "/" in raw_sym else f"{base_coin}/USD"
                     ep_raw = t.get("entry_price") or t.get("entry_px") or t.get("entry") or t.get("avg_price") or t.get("price") or t.get("px")
-                    ep = _fmt_px(ep_raw)
-                    ot = _fmt_vn_ts(t, prefer_close=False)
+                    ep = fmt_px(ep_raw)
+                    ot = fmt_vn_ts(t, prefer_close=False)
                     okey = (sym, ep, ot)
                     if okey in seen_open:
                         continue
                     seen_open.add(okey)
 
-                    side_lbl = _get_side(t)
+                    side_lbl = get_side(t)
+                    lev = float(t.get("leverage") or t.get("lev") or 2.0)
+                    lev_s = f"{int(lev) if lev.is_integer() else lev}x "
+                    fee_pct = float(t.get("fee_pct") or 0.07)
+
                     now_px = float(live_mids.get(base_coin) or t.get("mid") or t.get("mark_px") or t.get("current_px") or 0.0)
                     px_now_s = ""
                     pnl_s = ""
@@ -465,12 +469,19 @@ def parse_decisions():
                         ep_f = float(ep_raw)
                         if ep_f > 0 and now_px > 0:
                             is_short = ("SELL" in side_lbl) or ("SHORT" in side_lbl)
-                            pnl_pct = ((ep_f - now_px) / ep_f * 100.0) if is_short else ((now_px - ep_f) / ep_f * 100.0)
-                            notional = float(t.get("notional_usd") or t.get("margin_usd") or t.get("size_usd") or 0.0)
+                            raw_pct = ((ep_f - now_px) / ep_f * 100.0) if is_short else ((now_px - ep_f) / ep_f * 100.0)
+                            pnl_pct = (raw_pct * lev) - fee_pct
+                            margin_usd = float(t.get("margin_usd") or t.get("size_usd") or 0.0)
+                            notional = float(t.get("notional_usd") or 0.0)
                             sz = abs(float(t.get("size") or t.get("qty") or 0.0))
-                            usd_val = (notional * pnl_pct / 100.0) if notional > 0 else ((ep_f - now_px) * sz if is_short else (now_px - ep_f) * sz)
+                            if margin_usd > 0:
+                                usd_val = margin_usd * pnl_pct / 100.0
+                            elif notional > 0:
+                                usd_val = (notional / lev) * pnl_pct / 100.0
+                            else:
+                                usd_val = (((ep_f - now_px) * sz) if is_short else ((now_px - ep_f) * sz))
                             usd_part = f" / {usd_val:+.2f}$" if abs(usd_val) > 0 else ""
-                            px_now_s = f" -> NOW={_fmt_px(now_px)}"
+                            px_now_s = f" -> NOW={fmt_px(now_px)}"
                             pnl_s = f" | PnL={pnl_pct:+.2f}%{usd_part}"
                     except Exception:
                         pass
@@ -485,14 +496,41 @@ def parse_decisions():
                         or rsn_fb
                         or f"Đã khớp {side_lbl} @ {ep}"
                     )
+
                     coin_pat = re.compile(rf"\b{re.escape(base_coin)}(?:/USD|-USD)?\b")
-                    recent_w = [txt_w for up_w, txt_w in watch_lines if coin_pat.search(up_w)][-3:]
-                    watch_block = ("\n[Nhịp Watch gần nhất]:\n  " + "\n  ".join(recent_w)) if recent_w else ""
+                    recent_w = [txt_w for up_w, txt_w in watch_lines if coin_pat.search(up_w)]
+                    watch_line_out = ""
+                    if recent_w:
+                        lw = recent_w[-1]
+                        t_m = re.match(r"^\[(\d{2}:\d{2}:\d{2})\]", lw)
+                        p_m = re.search(r"\bpnl=([+-]?\d+(?:\.\d+)?%)", lw)
+                        pk_m = re.search(r"\bpeak=([+-]?\d+(?:\.\d+)?%)", lw)
+                        gv_m = re.search(r"\bgive=([+-]?\d+(?:\.\d+)?%)", lw)
+                        al_m = re.search(r"\balign=([+-]?\d+(?:\.\d+)?)", lw)
+                        hk_m = re.search(r"\bhk=([+-]?\d+(?:\.\d+)?)", lw)
+                        ac_m = re.search(r"->\s*([A-Z_]+)", lw)
+                        if p_m:
+                            parts = [f"PnL={p_m.group(1)}"]
+                            if pk_m:
+                                parts.append(f"Peak={pk_m.group(1)}")
+                            if gv_m:
+                                parts.append(f"Give={gv_m.group(1)}")
+                            if al_m:
+                                parts.append(f"Align={al_m.group(1)}")
+                            if hk_m:
+                                parts.append(f"Hk={hk_m.group(1)}")
+                            if ac_m:
+                                parts.append(ac_m.group(1))
+                            t_tag = f" [{t_m.group(1)}]" if t_m else ""
+                            watch_line_out = f"\nWatch{t_tag}: " + " | ".join(parts)
+                        else:
+                            watch_line_out = f"\nWatch: {lw[:110]}"
+
                     out.append({
-                        "symbol": f"[DANG MO - OPEN] {sym}" + (f" ({ot})" if ot else ""),
-                        "decision": f"{side_lbl} | ENTRY={ep}{px_now_s}{pnl_s}",
+                        "symbol": f"{sym} ({ot})" if ot else sym,
+                        "decision": f"{side_lbl} {lev_s}| ENTRY={ep}{px_now_s}{pnl_s}",
                         "price": ep,
-                        "reason": f"Lý do mở lệnh: {orig}{watch_block}",
+                        "reason": f"Lý do mở: {orig}{watch_line_out}",
                         "kind": "open",
                         "_ts": _num_ts(t, prefer_close=False) or time.time(),
                     })
