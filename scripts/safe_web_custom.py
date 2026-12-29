@@ -299,17 +299,51 @@ def parse_decisions():
     lp = Path("/root/bot/paper-ledger-hl/ledger.json")
     if lp.exists():
         try:
+            from datetime import timezone, timedelta
             doc = json.loads(lp.read_text(encoding="utf-8"))
+            vn_tz = timezone(timedelta(hours=7))
+
+            def _fmt_px(v):
+                try:
+                    f = float(v)
+                    if f <= 0:
+                        return "-"
+                    if f >= 100:
+                        return f"{f:.3f}".rstrip("0").rstrip(".")
+                    if f >= 1:
+                        return f"{f:.4f}".rstrip("0").rstrip(".")
+                    return f"{f:.6f}".rstrip("0").rstrip(".")
+                except Exception:
+                    return "-"
+
+            def _get_side(item):
+                act = str(item.get("action") or item.get("decision") or item.get("side") or item.get("direction") or "").upper()
+                return "SELL (SHORT)" if act in ("S", "A", "SELL", "SHORT", "UNDERWEIGHT") else "BUY (LONG)"
 
             def _num_ts(item, prefer_close=False):
-                keys = ("t1", "exit_time", "closed_at", "close_ts", "t0", "entry_time", "open_ts", "ts", "timestamp") if prefer_close else ("t0", "entry_time", "open_ts", "ts", "timestamp", "t1")
+                keys = (
+                    ("t1", "exit_time", "closed_at", "close_ts", "t0", "entry_time", "open_ts", "ts", "timestamp")
+                    if prefer_close
+                    else ("t0", "entry_time", "open_ts", "ts", "timestamp", "t1")
+                )
                 for k in keys:
                     v = item.get(k)
                     if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0:
                         return float(v) / 1000.0 if v > 1e12 else float(v)
-                return float(get_ts(item, prefer_close=prefer_close) or 0.0)
+                    if isinstance(v, str) and v.strip():
+                        try:
+                            dt = datetime.fromisoformat(v.strip().replace("Z", "+00:00"))
+                            return dt.timestamp()
+                        except Exception:
+                            pass
+                return 0.0
 
-            # Đồng bộ trực tiếp nguồn lệnh với Mục [1] qua parse_ledger() để không bao giờ sót lệnh mở/chốt
+            def _fmt_vn_ts(item, prefer_close=False):
+                ts_v = _num_ts(item, prefer_close=prefer_close)
+                if ts_v <= 0:
+                    return ""
+                return datetime.fromtimestamp(ts_v, tz=vn_tz).strftime("%d/%m %H:%M:%S")
+
             open_pos_list, closed_only, hold_only = [], [], []
             try:
                 all_c_ldg, _, open_ldg, hold_ldg = parse_ledger()
@@ -352,7 +386,7 @@ def parse_decisions():
             except Exception:
                 live_mids = getattr(parse_decisions, "_mids_cache", {}).get("data") or {}
 
-            # Lấy nhịp canh thực tế của hl-watch theo từng coin đang mở
+            # Lấy 3 nhịp canh gần nhất của hl-watch cho từng coin đang mở
             watch_lines = []
             try:
                 w_raw = subprocess.check_output(
@@ -371,103 +405,96 @@ def parse_decisions():
             except Exception:
                 pass
 
+            # 1. Vị thế đang mở + PnL live từng nhịp + log Watch
             seen_open = set()
             for t in open_pos_list:
-                raw_sym = str(t.get("symbol") or t.get("pair") or t.get("coin") or "?").replace("-", "/").upper()
-                base_coin = raw_sym.split("/")[0]
-                sym = raw_sym if "/" in raw_sym else f"{base_coin}/USD"
-                ep_raw = t.get("entry_price") or t.get("entry_px") or t.get("entry") or t.get("avg_price") or t.get("price") or t.get("px")
-                ep = fmt_px(ep_raw)
-                ot = fmt_vn_ts(t, prefer_close=False)
-                okey = (sym, ep, ot)
-                if okey in seen_open:
-                    continue
-                seen_open.add(okey)
-
-                side_lbl = get_side(t)
-                now_px = float(live_mids.get(base_coin) or t.get("mid") or t.get("mark_px") or t.get("current_px") or 0.0)
-                px_now_s = ""
-                pnl_s = ""
                 try:
-                    ep_f = float(ep_raw)
-                    if ep_f > 0 and now_px > 0:
-                        is_short = ("SELL" in side_lbl) or ("SHORT" in side_lbl)
-                        pnl_pct = ((ep_f - now_px) / ep_f * 100.0) if is_short else ((now_px - ep_f) / ep_f * 100.0)
-                        notional = float(t.get("notional_usd") or t.get("margin_usd") or t.get("size_usd") or 0.0)
-                        sz = abs(float(t.get("size") or t.get("qty") or 0.0))
-                        usd_val = (notional * pnl_pct / 100.0) if notional > 0 else ((ep_f - now_px) * sz if is_short else (now_px - ep_f) * sz)
-                        usd_part = f" / {usd_val:+.2f}$" if abs(usd_val) > 0 else ""
-                        px_now_s = f" -> NOW={fmt_px(now_px)}"
-                        pnl_s = f" | PnL={pnl_pct:+.2f}%{usd_part}"
+                    raw_sym = str(t.get("symbol") or t.get("pair") or t.get("coin") or "?").replace("-", "/").upper()
+                    base_coin = raw_sym.split("/")[0]
+                    sym = raw_sym if "/" in raw_sym else f"{base_coin}/USD"
+                    ep_raw = t.get("entry_price") or t.get("entry_px") or t.get("entry") or t.get("avg_price") or t.get("price") or t.get("px")
+                    ep = _fmt_px(ep_raw)
+                    ot = _fmt_vn_ts(t, prefer_close=False)
+                    okey = (sym, ep, ot)
+                    if okey in seen_open:
+                        continue
+                    seen_open.add(okey)
+
+                    side_lbl = _get_side(t)
+                    now_px = float(live_mids.get(base_coin) or t.get("mid") or t.get("mark_px") or t.get("current_px") or 0.0)
+                    px_now_s = ""
+                    pnl_s = ""
+                    try:
+                        ep_f = float(ep_raw)
+                        if ep_f > 0 and now_px > 0:
+                            is_short = ("SELL" in side_lbl) or ("SHORT" in side_lbl)
+                            pnl_pct = ((ep_f - now_px) / ep_f * 100.0) if is_short else ((now_px - ep_f) / ep_f * 100.0)
+                            notional = float(t.get("notional_usd") or t.get("margin_usd") or t.get("size_usd") or 0.0)
+                            sz = abs(float(t.get("size") or t.get("qty") or 0.0))
+                            usd_val = (notional * pnl_pct / 100.0) if notional > 0 else ((ep_f - now_px) * sz if is_short else (now_px - ep_f) * sz)
+                            usd_part = f" / {usd_val:+.2f}$" if abs(usd_val) > 0 else ""
+                            px_now_s = f" -> NOW={_fmt_px(now_px)}"
+                            pnl_s = f" | PnL={pnl_pct:+.2f}%{usd_part}"
+                    except Exception:
+                        pass
+
+                    rsn_fb = reasons_by_sym.get(sym)
+                    if isinstance(rsn_fb, tuple):
+                        rsn_fb = rsn_fb[1]
+                    orig = (
+                        t.get("entry_reason")
+                        or t.get("reason")
+                        or side_rsn.get((sym, side_lbl))
+                        or rsn_fb
+                        or f"Đã khớp {side_lbl} @ {ep}"
+                    )
+                    coin_pat = re.compile(rf"\b{re.escape(base_coin)}(?:/USD|-USD)?\b")
+                    recent_w = [txt_w for up_w, txt_w in watch_lines if coin_pat.search(up_w)][-3:]
+                    watch_block = ("\n[Nhịp Watch gần nhất]:\n  " + "\n  ".join(recent_w)) if recent_w else ""
+                    out.append({
+                        "symbol": f"[DANG MO - OPEN] {sym}" + (f" ({ot})" if ot else ""),
+                        "decision": f"{side_lbl} | ENTRY={ep}{px_now_s}{pnl_s}",
+                        "price": ep,
+                        "reason": f"Lý do mở lệnh: {orig}{watch_block}",
+                        "kind": "open",
+                        "_ts": _num_ts(t, prefer_close=False) or time.time(),
+                    })
                 except Exception:
                     pass
 
-                rsn_fb = reasons_by_sym.get(sym)
-                if isinstance(rsn_fb, tuple):
-                    rsn_fb = rsn_fb[1]
-                orig = (
-                    t.get("entry_reason")
-                    or t.get("reason")
-                    or side_rsn.get((sym, side_lbl))
-                    or rsn_fb
-                    or f"Đã khớp {side_lbl} @ {ep}"
-                )
-                coin_pat = re.compile(rf"\b{re.escape(base_coin)}(?:/USD|-USD)?\b")
-                recent_w = [txt_w for up_w, txt_w in watch_lines if coin_pat.search(up_w)][-3:]
-                watch_block = ("\n[Nhịp Watch gần nhất]:\n  " + "\n  ".join(recent_w)) if recent_w else ""
-                out.append({
-                    "symbol": f"[DANG MO - OPEN] {sym}" + (f" ({ot})" if ot else ""),
-                    "decision": f"{side_lbl} | ENTRY={ep}{px_now_s}{pnl_s}",
-                    "price": ep,
-                    "reason": f"Lý do mở lệnh: {orig}{watch_block}",
-                    "kind": "open",
-                    "_ts": _num_ts(t, prefer_close=False) or time.time(),
-                })
-
-            if not closed_only:
-                valid_sides = {"B", "A", "S", "BUY", "SELL", "LONG", "SHORT"}
-                seen_c = set()
-                for t in all_items:
-                    if not isinstance(t, dict) or t.get("base"):
-                        continue
-                    act_u = str(t.get("action") or t.get("side") or t.get("direction") or "").upper()
-                    if act_u not in valid_sides:
-                        continue
-                    st_u = str(t.get("status") or t.get("state") or "").upper()
-                    if st_u == "OPEN" and not (t.get("t1") or t.get("exit_time") or t.get("closed_at") or t.get("exit_price")):
-                        continue
-                    ckey = (str(t.get("id") or ""), str(t.get("symbol") or ""), str(t.get("t0") or ""), str(t.get("t1") or t.get("exit_time") or ""))
-                    if ckey not in seen_c:
-                        seen_c.add(ckey)
-                        closed_only.append(t)
-
+            # 2. 5 lệnh đã chốt gần nhất
             closed_sorted = [
                 t for _, t in sorted(
                     enumerate(closed_only),
-                    key=lambda item: (get_ts(item[1], prefer_close=True) or 0.0, item[0]),
+                    key=lambda item: (_num_ts(item[1], prefer_close=True), item[0]),
                 )
             ]
             for t in closed_sorted[-5:]:
                 try:
                     sym = str(t.get("symbol") or t.get("pair") or t.get("coin") or "?").replace("-", "/").upper()
-                    ep = fmt_px(t.get("entry_price") or t.get("entry_px") or t.get("entry") or t.get("price"))
-                    xp = fmt_px(t.get("exit_price") or t.get("exit_px") or t.get("close_price") or t.get("exit"))
+                    ep = _fmt_px(t.get("entry_price") or t.get("entry_px") or t.get("entry"))
+                    xp = _fmt_px(t.get("exit_price") or t.get("exit_px") or t.get("close_price"))
                     pnl_pct = t.get("pnl_pct")
                     pnl_usd = t.get("pnl_usd") if t.get("pnl_usd") is not None else (t.get("realized_pnl") if t.get("realized_pnl") is not None else t.get("pnl"))
+                    pnl_parts = []
                     if isinstance(pnl_pct, (int, float)) and not isinstance(pnl_pct, bool):
                         pnl_parts.append(f"{float(pnl_pct):+.2f}%")
                     if isinstance(pnl_usd, (int, float)) and not isinstance(pnl_usd, bool):
                         pnl_parts.append(f"{float(pnl_usd):+.2f}$")
                     pnl_s = f" | PnL={' / '.join(pnl_parts)}" if pnl_parts else ""
                     exit_s = f" -> EXIT={xp}" if xp != "-" else ""
-                    ts_show = fmt_vn_ts(t, prefer_close=True)
+                    ts_show = _fmt_vn_ts(t, prefer_close=True)
                     lbl = f"DA CHOT {ts_show}" if ts_show else "DA CHOT"
-                    orig = t.get("entry_reason") or t.get("reason") or side_rsn.get((sym, get_side(t))) or ""
-                    ex = t.get("exit_reason") or t.get("reason") or ""
-                    rsn = f"Lý do chốt: {ex}\nLý do mở gốc: {orig}" if (ex and orig and ex != orig) else (ex or orig or "Lệnh đã chốt")
+                    side_lbl = _get_side(t)
+                    rsn_fb = reasons_by_sym.get(sym)
+                    if isinstance(rsn_fb, tuple):
+                        rsn_fb = rsn_fb[1]
+                    orig = t.get("entry_reason") or t.get("reason") or side_rsn.get((sym, side_lbl)) or rsn_fb or ""
+                    ex = t.get("exit_reason") or t.get("close_reason") or ""
+                    rsn = f"Lý do chốt: {ex}\nLý do mở gốc: {orig}" if (ex and orig) else (f"Lý do chốt: {ex}" if ex else (orig or "Đã đóng vị thế"))
                     out.append({
                         "symbol": f"[{lbl}] {sym}",
-                        "decision": f"{get_side(t)} | ENTRY={ep}{exit_s}{pnl_s}",
+                        "decision": f"{side_lbl} | ENTRY={ep}{exit_s}{pnl_s}",
                         "price": ep,
                         "reason": str(rsn),
                         "kind": "closed",
@@ -476,29 +503,19 @@ def parse_decisions():
                 except Exception:
                     pass
 
-            hold_only, seen_h = [], set()
-            for t in all_items:
-                if not isinstance(t, dict) or t.get("base"):
-                    continue
-                if str(t.get("action") or "").upper() != "HOLD":
-                    continue
-                hkey = (str(t.get("id") or ""), str(t.get("symbol") or ""), str(t.get("t0") or ""))
-                if hkey not in seen_h:
-                    seen_h.add(hkey)
-                    hold_only.append(t)
-
+            # 3. 5 lệnh HOLD gần nhất để đối chiếu
             hold_sorted = [
                 t for _, t in sorted(
                     enumerate(hold_only),
-                    key=lambda item: (get_ts(item[1], prefer_close=False) or 0.0, item[0]),
+                    key=lambda item: (_num_ts(item[1], prefer_close=False), item[0]),
                 )
             ]
             for t in hold_sorted[-5:]:
                 try:
                     sym = str(t.get("symbol") or t.get("pair") or t.get("coin") or "?").replace("-", "/").upper()
-                    ep = fmt_px(t.get("entry") or t.get("entry_price"))
-                    xp = fmt_px(t.get("exit") or t.get("exit_price"))
-                    ts_open = fmt_vn_ts(t, prefer_close=False)
+                    ep = _fmt_px(t.get("entry") or t.get("entry_price"))
+                    xp = _fmt_px(t.get("exit") or t.get("exit_price"))
+                    ts_open = _fmt_vn_ts(t, prefer_close=False)
                     mv = t.get("move_pct")
                     st_u = str(t.get("status") or "").upper()
                     if st_u in ("CLOSED", "SCORED") and isinstance(mv, (int, float)) and not isinstance(mv, bool):
@@ -510,7 +527,7 @@ def parse_decisions():
                     rsn_fb = reasons_by_sym.get(sym)
                     if isinstance(rsn_fb, tuple):
                         rsn_fb = rsn_fb[1]
-                    rsn_txt = get_reason(t) or rsn_fb or t.get("raw") or "HOLD tai Gate / Hoi dong"
+                    rsn_txt = t.get("reason") or rsn_fb or t.get("raw") or "HOLD tai Gate / Hoi dong"
                     out.append({
                         "symbol": f"[HOLD {ts_open}] {sym}" if ts_open else f"[HOLD] {sym}",
                         "decision": res_s,
