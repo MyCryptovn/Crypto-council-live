@@ -365,6 +365,14 @@ def run_tradingagents(ticker: str, trade_date: str) -> str:
     live_fg = _pull_live_flowgate(coin_only)
     if live_fg and isinstance(context, dict):
         context["flowgate_live"] = live_fg
+        context["candle_transition_15s_5s"] = {
+            "vol_15s_usd": live_fg.get("vol_15s"),
+            "cvd_15s_usd": live_fg.get("cvd_15s"),
+            "vol_5s_usd": live_fg.get("vol_5s"),
+            "cvd_5s_usd": live_fg.get("cvd_5s"),
+            "px_move_5s_pct": live_fg.get("px_move_5s_pct"),
+            "note": "Số liệu 15s cuối nến & 5s đầu nến mới gửi kèm để Hội đồng xét đồng thời trước khi chốt lệnh.",
+        }
 
     res = run_crypto_council(
         symbol=alt_sym,
@@ -695,84 +703,29 @@ def confirm_1m_price_action(
                 vol_5s = sum(b.total_vol_usd for b in close_5s_bars)
                 vol_15s = sum(b.total_vol_usd for b in recent_15s_bars)
 
-                # Đồng bộ ngưỡng thanh khoản với flow_gatekeeper.py (sàn $2,500 - trần $3,500 / 15s)
-                min_vol_15s = min(3_500.0, max(2_500.0, whale_thr * 0.25))
-                min_vol_5s = max(850.0, min_vol_15s / 3.0)
-
-                if vol_15s < min_vol_15s:
-                    return (
-                        False,
-                        live_px,
-                        f"REJECT_THIN_LIQ_1M_CLOSE: Thanh khoản 15s quá mỏng (${vol_15s:,.0f} < ${min_vol_15s:,.0f})",
-                    )
-                if vol_5s < min_vol_5s:
-                    return (
-                        False,
-                        live_px,
-                        f"REJECT_THIN_LIQ_5S_OPEN: Thanh khoản 5s đầu nến mới quá mỏng (${vol_5s:,.0f} < ${min_vol_5s:,.0f})",
-                    )
-
+                # Thanh khoản 15s/5s đã được Gate 1 & Hội đồng xét trước; hậu kiểm chỉ chặn xả/bơm rút râu ngược chiều tại giây khớp lệnh
                 cvd_close_5s = sum(b.delta_usd for b in close_5s_bars)
                 px_5s_ago = close_5s_bars[0].open_px if close_5s_bars else live_px
                 px_close_move_pct = ((live_px - px_5s_ago) / px_5s_ago * 100.0) if px_5s_ago > 0 else 0.0
 
                 if is_long and (
-                    cvd_close_5s < -(whale_thr * 0.45)
-                    or px_close_move_pct < -0.18
-                    or (cvd_close_5s <= 0 and hk_opp >= 1.65 and accel_opp > 0.25)
+                    cvd_close_5s < -(whale_thr * 0.55)
+                    or px_close_move_pct < -0.22
                 ):
                     return (
                         False,
                         live_px,
-                        f"REJECT_1M_CLOSE_PUMP: Xả 5s đầu nến 1m (CVD5s=${cvd_close_5s:+,.0f}, ΔPx5s={px_close_move_pct:+.2f}%, HkOpp={hk_opp:.2f})",
-                    )
+                        f"REJECT_1M_CLOSE_PUMP: Xả 5s đầu nến 1m (CVD5s=${cvd_close_5s:+,.0f}, ΔPx5s={px_close_move_pct:+.2f}%)",
+                )
 
                 if not is_long and (
-                    cvd_close_5s > (whale_thr * 0.45)
-                    or px_close_move_pct > 0.18
-                    or (cvd_close_5s >= 0 and hk_opp >= 1.65 and accel_opp > 0.25)
+                    cvd_close_5s > (whale_thr * 0.55)
+                    or px_close_move_pct > 0.22
                 ):
                     return (
                         False,
                         live_px,
-                        f"REJECT_1M_CLOSE_PUMP: Bơm rút râu 5s đầu nến 1m (CVD5s=${cvd_close_5s:+,.0f}, ΔPx5s={px_close_move_pct:+.2f}%, HkOpp={hk_opp:.2f})",
-                    )
-
-                if not is_long and (
-                    cvd_close_5s > (whale_thr * 0.6)
-                    or px_close_move_pct > 0.18
-                    or (hk_opp >= 1.35 and accel_opp > 0.20)
-                ):
-                    return (
-                        False,
-                        live_px,
-                        f"REJECT_1M_CLOSE_PUMP: Bơm rút râu 5s đầu nến 1m (CVD5s=${cvd_close_5s:+,.0f}, ΔPx5s={px_close_move_pct:+.2f}%, HkOpp={hk_opp:.2f})",
-                    )
-
-                cvd_close_5s = sum(b.delta_usd for b in close_5s_bars)
-                px_5s_ago = close_5s_bars[0].open_px if close_5s_bars else live_px
-                px_close_move_pct = ((live_px - px_5s_ago) / px_5s_ago * 100.0) if px_5s_ago > 0 else 0.0
-
-                if is_long and (
-                    cvd_close_5s < -(whale_thr * 0.6)
-                    or px_close_move_pct < -0.18
-                    or (hk_opp >= 1.35 and accel_opp > 0.20)
-                ):
-                    return (
-                        False,
-                        live_px,
-                        f"REJECT_1M_CLOSE_PUMP: Xả 5s đầu nến 1m (CVD5s=${cvd_close_5s:+,.0f}, ΔPx5s={px_close_move_pct:+.2f}%, HkOpp={hk_opp:.2f})",
-                    )
-
-                if not is_long and (
-                    cvd_close_5s > (whale_thr * 0.6)
-                    or px_close_move_pct > 0.18
-                    or (hk_opp >= 1.35 and accel_opp > 0.20)
-                ):
-                    return (
-                        False,
-                        live_px,
-                        f"REJECT_1M_CLOSE_PUMP: Bơm rút râu 5s đầu nến 1m (CVD5s=${cvd_close_5s:+,.0f}, ΔPx5s={px_close_move_pct:+.2f}%, HkOpp={hk_opp:.2f})",
+                        f"REJECT_1M_CLOSE_PUMP: Bơm rút râu 5s đầu nến 1m (CVD5s=${cvd_close_5s:+,.0f}, ΔPx5s={px_close_move_pct:+.2f}%)",
                     )
 
                 # Tính tốc độ thanh khoản nền theo trung vị 15 phút trước đó (5 thanh 3s = 15s)
@@ -1180,7 +1133,7 @@ def main() -> int:
 
             # Lọc tín hiệu quá hạn (> 8s) do Hội đồng vừa bận xử lý mã trước
             latency = time.time() - signal.timestamp
-            if latency > 25.0:
+            if latency > 35.0:
                 print(f"SKIP {signal.coin}: tín hiệu trễ {latency:.1f}s > 25s")
                 continue
 
