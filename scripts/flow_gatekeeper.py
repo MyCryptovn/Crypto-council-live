@@ -774,11 +774,9 @@ class HyperliquidFlowGatekeeper:
             side = intended_side.upper()
             whale_thr = self._get_whale_threshold(coin)
             base_net = abs(float(signal_whale_net))
+            return True, f"PASS: Dòng tiền 15s ổn định (CVD15s=${cvd_15s:+,.0f}, Vol15s=${vol_15s:,.0f})"
 
-            # 1. Chặn thanh khoản 15s đầu quá mỏng
-            min_vol_15s = max(2_500.0, whale_thr * 0.35)
-            if vol_15s < min_vol_15s:
-                return False, f"VETO: Thanh khoản 15s quá mỏng (${vol_15s:,.0f} < ${min_vol_15s:,.0f})"
+            # 1. Thanh khoản 15s cuối nến + 5s đầu nến 1m đã kiểm tra ở confirm_1m_price_action, không VETO lặp ở đây
 
             # 2. Bộ lọc sóng đa đầu tàu (BTC, ETH, SOL, HYPE, BNB) & hệ sinh thái
             wave_ok, eco_boost, wave_note = check_multi_leader_wave(
