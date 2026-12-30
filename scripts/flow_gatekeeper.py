@@ -205,6 +205,8 @@ class SmartMoneyTracker:
             self._reload_cache(force=False)
 
 
+from typing import Any
+
 class WavePositionGuard:
     """Đo vị thế sóng 4h/24h và cấu trúc EMA21/RSI 1h (cache 3 phút) để chống đuổi đỉnh, cấm bắt dao rơi và mở cổng bắt chân sóng."""
 
