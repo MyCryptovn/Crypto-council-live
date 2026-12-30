@@ -1013,13 +1013,14 @@ def run_watch_cycle(
 
 def run_watch_loop(config: HLWatchConfig | None = None, max_rounds: int | None = None) -> None:
     cfg = config or HLWatchConfig.from_env()
+    is_github_actions = bool(__import__("os").environ.get("GITHUB_ACTIONS"))
     deadline = time.monotonic() + max(1.0, cfg.loop_minutes) * 60.0
     round_idx = 0
 
     while True:
         if max_rounds is not None and round_idx >= max_rounds:
             break
-        if max_rounds is None and time.monotonic() >= deadline:
+        if is_github_actions and max_rounds is None and time.monotonic() >= deadline:
             break
 
         round_idx += 1
@@ -1034,16 +1035,22 @@ def run_watch_loop(config: HLWatchConfig | None = None, max_rounds: int | None =
             save_ledger_safe(cfg.ledger_path, ledger_obj)
             print("  -> Đã lưu ledger Hyperliquid an toàn.", flush=True)
 
-        # Nếu không còn lệnh nào đang mở thì dừng sớm để tiết kiệm phút chạy GitHub Actions
         still_open = sum(1 for p in positions if _is_active_trade(p))
         if still_open == 0 and round_idx >= 1:
-            print("  -> Không còn vị thế mở, kết thúc sớm phiên watch.", flush=True)
-            break
+            if is_github_actions or max_rounds is not None:
+                print("  -> Không còn vị thế mở, kết thúc sớm phiên watch.", flush=True)
+                break
+            time.sleep(5.0)
+            continue
 
         remaining = deadline - time.monotonic()
-        if max_rounds is None and remaining <= 0:
+        if is_github_actions and max_rounds is None and remaining <= 0:
             break
-        sleep_sec = cfg.interval_seconds if max_rounds is not None else min(cfg.interval_seconds, max(0.0, remaining))
+        sleep_sec = (
+            cfg.interval_seconds
+            if (max_rounds is not None or not is_github_actions)
+            else min(cfg.interval_seconds, max(0.0, remaining))
+        )
         if sleep_sec > 0:
             time.sleep(sleep_sec)
 
@@ -1072,3 +1079,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
