@@ -337,8 +337,9 @@ def run_crypto_council(
         "- Dùng `orderbook_imbalance` làm tín hiệu tham khảo bổ trợ (ưu tiên LONG khi >= -0.05, SHORT khi <= +0.05), nhưng không tự ý bỏ kèo đẹp nếu tường kê lệnh mỏng hoặc đang bị dòng tiền chủ động ăn xuyên qua.\n"
         "3. Khối lượng & Thanh khoản (Yếu tố C):\n"
         "- Ưu tiên `volume_ratio_confirmation >= 0.85` (đặc biệt >= 1.20x); nếu thanh khoản mỏng (< 0.70x) thì yêu cầu xung lực cá voi phải rất rõ nét mới vào lệnh.\n"
+        ​"- Khi Gate 1 đã xác nhận dòng tiền cá voi bùng nổ, không từ chối kèo chỉ vì thanh khoản 15s/5s hạ nhiệt sau cú quét; chỉ loại nếu dòng tiền 5s đầu nến đảo chiều xả/bơm ngược.\n"
         "4. Dòng tiền khớp lệnh thật & Chống bẫy cá mập (Yếu tố D - Bắt buộc tôn trọng):\n"
-        "- Không vào lệnh ngược chiều dòng tiền chủ động lớn: Với LONG, tránh vào nếu `taker_buy < 46%` hoặc `whale <= -$20,000` (bẫy bull-trap). Với SHORT, tránh vào nếu `taker_buy > 54%` hoặc `whale >= +$20,000` (bẫy bear-trap).\n"
+        "- So sánh `whale` (dòng tiền ròng 30s) với chính `whale_threshold` của mã đó (nếu thiếu thì lấy mốc $15,000): Với LONG, tránh vào nếu `taker_buy < 45%` hoặc cá voi xả ròng mạnh (`whale <= -1.2 * whale_threshold`, bẫy bull-trap). Với SHORT, tránh vào nếu `taker_buy > 55%` hoặc cá voi gom ròng mạnh (`whale >= +1.2 * whale_threshold`, bẫy bear-trap).\n"
         "CONFIDENCE: 0.xx\n"
         "FINAL_DECISION: BUY (hoặc SELL hoặc HOLD)"
     )
