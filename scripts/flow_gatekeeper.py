@@ -205,6 +205,152 @@ class SmartMoneyTracker:
             self._reload_cache(force=False)
 
 
+class WavePositionGuard:
+    """Đo vị thế sóng 4h/24h và cấu trúc EMA21/RSI 1h (cache 3 phút) để chống đuổi đỉnh, cấm bắt dao rơi và mở cổng bắt chân sóng."""
+
+    def __init__(self) -> None:
+        self._cache: dict[str, tuple[float, dict[str, Any]]] = {}
+
+    def inspect(self, coin: str, px_now: float) -> dict[str, Any]:
+        default = {
+            "valid": False,
+            "trend_1h": "FLAT",
+            "rsi_1h": 50.0,
+            "range_24h_pct": 50.0,
+            "range_4h_pct": 50.0,
+            "dist_ema21_pct": 0.0,
+            "summary": "MACRO_1H:N/A",
+        }
+        if px_now <= 0:
+            return default
+
+        now = time.time()
+        cached = self._cache.get(coin)
+        if cached and (now - cached[0]) < 180.0:
+            data = dict(cached[1])
+        else:
+            try:
+                import json as _json
+                import urllib.request as _req
+
+                payload = _json.dumps({
+                    "type": "candleSnapshot",
+                    "req": {
+                        "coin": coin,
+                        "interval": "1h",
+                        "startTime": int((now - 30 * 3600) * 1000),
+                        "endTime": int(now * 1000),
+                    },
+                }).encode("utf-8")
+                req = _req.Request(
+                    "https://api.hyperliquid.xyz/info",
+                    data=payload,
+                    headers={"Content-Type": "application/json"},
+                )
+                with _req.urlopen(req, timeout=2.5) as resp:
+                    candles = _json.loads(resp.read().decode("utf-8"))
+                if not candles or len(candles) < 15:
+                    return default
+
+                closes = [float(c["c"]) for c in candles]
+                highs = [float(c["h"]) for c in candles]
+                lows = [float(c["l"]) for c in candles]
+
+                ema9 = closes[0]
+                ema21 = closes[0]
+                for c in closes[1:]:
+                    ema9 = c * (2.0 / 10.0) + ema9 * (1.0 - 2.0 / 10.0)
+                    ema21 = c * (2.0 / 22.0) + ema21 * (1.0 - 2.0 / 22.0)
+
+                diffs = [closes[i] - closes[i - 1] for i in range(1, len(closes))]
+                recent_d = diffs[-14:]
+                gains = sum(d for d in recent_d if d > 0) / 14.0
+                losses = sum(-d for d in recent_d if d < 0) / 14.0
+                rs = gains / losses if losses > 1e-9 else 100.0
+                rsi_1h = 100.0 - (100.0 / (1.0 + rs))
+
+                hi_24 = max(highs[-24:])
+                lo_24 = min(lows[-24:])
+                hi_4 = max(highs[-4:])
+                lo_4 = min(lows[-4:])
+
+                data = {
+                    "valid": True,
+                    "ema9": ema9,
+                    "ema21": ema21,
+                    "rsi_1h": rsi_1h,
+                    "hi_24": hi_24,
+                    "lo_24": lo_24,
+                    "hi_4": hi_4,
+                    "lo_4": lo_4,
+                }
+                self._cache[coin] = (now, data)
+            except Exception:
+                return default
+
+        if not data.get("valid"):
+            return default
+
+        hi_24 = max(float(data["hi_24"]), px_now)
+        lo_24 = min(float(data["lo_24"]), px_now)
+        hi_4 = max(float(data["hi_4"]), px_now)
+        lo_4 = min(float(data["lo_4"]), px_now)
+        ema9 = float(data["ema9"])
+        ema21 = float(data["ema21"])
+        rsi_1h = float(data["rsi_1h"])
+
+        r24 = ((px_now - lo_24) / (hi_24 - lo_24) * 100.0) if (hi_24 - lo_24) > 1e-9 else 50.0
+        r4 = ((px_now - lo_4) / (hi_4 - lo_4) * 100.0) if (hi_4 - lo_4) > 1e-9 else 50.0
+        dist_ema21 = ((px_now - ema21) / ema21 * 100.0) if ema21 > 0 else 0.0
+
+        if px_now > ema21 and ema9 >= ema21 * 0.999:
+            trend_1h = "UP"
+        elif px_now < ema21 and ema9 <= ema21 * 1.001:
+            trend_1h = "DOWN"
+        else:
+            trend_1h = "FLAT"
+
+        return {
+            "valid": True,
+            "trend_1h": trend_1h,
+            "rsi_1h": round(rsi_1h, 1),
+            "range_24h_pct": round(r24, 1),
+            "range_4h_pct": round(r4, 1),
+            "dist_ema21_pct": round(dist_ema21, 3),
+            "summary": f"1H={trend_1h}|R24={r24:.0f}%|R4={r4:.0f}%|RSI1h={rsi_1h:.1f}|dEMA21={dist_ema21:+.2f}%",
+        }
+
+
+class BotProfiler:
+    """Nhận diện bẫy Stop-Hunt quét SL, tường kê ảo Spoof Wall và rửa volume MM trên Hyperliquid."""
+
+    def detect_trap(
+        self,
+        side: str,
+        z_30s: float,
+        oi_pct: float,
+        obi_now: float,
+        cvd_15s: float,
+        px_pct: float,
+        hk_intensity: float,
+    ) -> tuple[bool, str]:
+        # 1. Bẫy quét SL (Stop-Hunt): Xung lực giật cực đoan nhưng OI không tăng/giảm (đóng lệnh cũ, không có tiền mới)
+        if (abs(z_30s) >= 8.0 or hk_intensity >= 12.0) and oi_pct <= 0.002:
+            return True, f"STOP_HUNT_TRAP(z={z_30s:+.1f}, hk={hk_intensity:.1f}, oi={oi_pct:+.4f}%)"
+
+        # 2. Bẫy tường kê ảo (Spoof Wall): OBI lệch cực đại nhưng OI đứng im hoặc CVD 15s đi ngược
+        if side == "LONG" and obi_now >= 0.85 and (oi_pct <= 0.01 or cvd_15s <= 0):
+            return True, f"SPOOF_WALL_LONG(obi={obi_now:+.2f}, oi={oi_pct:+.4f}%)"
+        if side == "SHORT" and obi_now <= -0.85 and (oi_pct <= 0.01 or cvd_15s >= 0):
+            return True, f"SPOOF_WALL_SHORT(obi={obi_now:+.2f}, oi={oi_pct:+.4f}%)"
+
+        # 3. Rửa volume MM (Wash Churn): Volume nhảy vọt nhưng giá đi ngang và OI không mở thêm
+        if abs(px_pct) < 0.09 and abs(z_30s) >= 4.0 and oi_pct <= 0.001:
+            return True, f"MM_WASH_CHURN(px={px_pct:+.2f}%, oi={oi_pct:+.4f}%)"
+
+        return False, ""
+
+
 class HyperliquidFlowGatekeeper:
     """Nút lọc đầu vào chạy ngầm, tự động lưu & nạp lại 12h dữ liệu từ SQLite khi restart."""
     def _adaptive_gate(
@@ -1260,15 +1406,53 @@ class HyperliquidFlowGatekeeper:
 
         signal: Optional[FlowSignal] = None
 
-        min_vol_15s = max(2_500.0, whale_thr * 0.35)
-        
+        # Sàn $2,500 cho coin nhỏ, trần $3,500 cho coin lớn (tránh phạt oan ZEC/BTC lúc giao nến)
+        min_vol_15s = min(3_500.0, max(2_500.0, whale_thr * 0.25))
+
+        if not hasattr(self, "_wave_guard"):
+            self._wave_guard = WavePositionGuard()
+        if not hasattr(self, "_bot_profiler"):
+            self._bot_profiler = BotProfiler()
+
+        wave = self._wave_guard.inspect(coin, px_now)
+        long_trap, _ = self._bot_profiler.detect_trap("LONG", z_30s, oi_pct, obi_now, cvd_15s, px_pct, h_buy)
+        short_trap, _ = self._bot_profiler.detect_trap("SHORT", z_30s, oi_pct, obi_now, cvd_15s, px_pct, h_sell)
+
+        # Khóa vĩ mô theo giờ: cấm đuổi đỉnh sóng (>= 80% biên 24h) & cấm bắt dao rơi 1h
+        block_top_long = wave["valid"] and wave["range_24h_pct"] >= 80.0 and wave["range_4h_pct"] >= 82.0
+        block_knife_long = wave["valid"] and wave["trend_1h"] == "DOWN" and wave["rsi_1h"] <= 30.0 and oi_pct <= 0.015
+        block_early_short = wave["valid"] and wave["trend_1h"] == "UP" and wave["range_4h_pct"] >= 70.0 and px_pct > -0.35
+
+        # Cổng mở bắt chân sóng hồi thuận xu hướng 1h (không cần đợi cú giật z_30s lớn)
+        pullback_long = (
+            wave["valid"]
+            and wave["trend_1h"] == "UP"
+            and 25.0 <= wave["range_24h_pct"] <= 68.0
+            and -0.50 <= wave["dist_ema21_pct"] <= 0.75
+            and oi_pct > 0.002
+            and cvd_15s > 0
+            and obi_now >= -0.15
+        )
+        pullback_short = (
+            wave["valid"]
+            and wave["trend_1h"] == "DOWN"
+            and 32.0 <= wave["range_24h_pct"] <= 75.0
+            and -0.75 <= wave["dist_ema21_pct"] <= 0.50
+            and oi_pct > 0.002
+            and cvd_15s < 0
+            and obi_now <= 0.15
+        )
+
         if (
-            (use_fast_long or (z_30s >= 2.6 and has_whale_long and hawkes_cluster_long))
-            and 0.12 <= px_pct <= 1.35
-            and oi_pct > 0.003
+            (use_fast_long or pullback_long or (z_30s >= 2.6 and has_whale_long and hawkes_cluster_long))
+            and 0.06 <= px_pct <= 1.35
+            and oi_pct > 0.002
             and vol_15s >= min_vol_15s
-            and whale_net >= min_whale_net
+            and (whale_net >= min_whale_net or (pullback_long and cvd_15s >= min_vol_15s * 0.45))
             and not is_absorbed
+            and not long_trap
+            and not block_top_long
+            and not block_knife_long
             and not (obi_now < -0.60 and cvd_30s > 0)
         ):
             mode = "HOT_ALTCOIN_FAST" if not has_full_baseline else ("SMART_MONEY_FAST_15S" if use_fast_long else "WHALE_CLUSTER_30S")
@@ -1295,12 +1479,14 @@ class HyperliquidFlowGatekeeper:
             )
             
         elif (
-            (use_fast_short or (z_30s <= -2.1 and has_whale_short and hawkes_cluster_short))
-            and -1.35 <= px_pct <= -0.12
+            (use_fast_short or pullback_short or (z_30s <= -2.1 and has_whale_short and hawkes_cluster_short))
+            and -1.35 <= px_pct <= -0.06
             and oi_pct > -0.15
             and vol_15s >= min_vol_15s
-            and whale_net <= -min_whale_net
+            and (whale_net <= -min_whale_net or (pullback_short and cvd_15s <= -min_vol_15s * 0.45))
             and not is_absorbed
+            and not short_trap
+            and not block_early_short
             and not (obi_now > 0.60 and cvd_30s < 0)
         ):
             mode = "HOT_ALTCOIN_FAST" if not has_full_baseline else ("SMART_MONEY_FAST_15S" if use_fast_short else "WHALE_CLUSTER_30S")
