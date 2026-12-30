@@ -65,22 +65,22 @@ class HLWatchConfig:
     hawkes_lock_profit_thr: float = 1.65       # cường độ xả ngược khi đang có lãi tốt
 
     # Luật thoát lệnh ưu tiên dòng tiền + Hawkes (đã hiệu chỉnh cho đòn bẩy 3x)
-    hard_sl_pnl_pct: float = -6.00             # cắt lỗ cứng -6.0% trên vốn 3x (= -2.0% giá gốc trên sàn)
+    hard_sl_pnl_pct: float = -5.00             # cắt lỗ cứng -5.0% trên vốn 3x (= -2.0% giá gốc trên sàn)
     min_pnl_giveback: float = 1.80             # lãi tối thiểu +1.8% (giá +0.6%) để xét giveback
-    giveback_exit_pct: float = 2.50            # mức trả lại từ đỉnh lãi (%) khi dòng tiền xấu
+    giveback_exit_pct: float = 2.20            # mức trả lại từ đỉnh lãi (%) khi dòng tiền xấu
     giveback_min_align: float = -0.30          # aligned_with_side <= -0.25 nghĩa là phe ngược đè rõ
 
     lock_profit_pnl_pct: float = 4.50          # vùng lãi tốt +4.5% (giá +1.5%) cần bảo vệ chặt
     lock_profit_giveback_pct: float = 1.80
     lock_profit_min_align: float = -0.30
 
-    mild_loss_floor_pct: float = -4.50         # vùng âm -4.5% (giá -1.5%) giám sát dòng tiền cắt sớm
+    mild_loss_floor_pct: float = -3.5         # vùng âm -3.5% (giá -1.5%) giám sát dòng tiền cắt sớm
     mild_loss_cut_align: float = -0.55         # sổ lệnh + dòng tiền cùng đè ngược rõ
     mild_loss_burst_align: float = -0.35       # có cá voi đánh ngược hoặc Hawkes bùng lên
     min_age_before_flow_cut_sec: float = 480.0  # 8 phút đầu mở lệnh: tránh cắt non nhiễu mở nến
     flow_cut_confirm_rounds: int = 8           # mặc định 8 vòng (~4 phút với chu kỳ 30s)
     fast_cut_confirm_rounds: int = 6           # chỉ cần 6 vòng (~3 phút) nếu gãy 15m + Hawkes mạnh + tụt OI
-    slow_bleed_pnl_pct: float = -3.20          # âm quá -3.2% (giá -1.05%) mà chưa từng có lãi -> cắt
+    slow_bleed_pnl_pct: float = -3.00          # âm quá -3.0% (giá -1.05%) mà chưa từng có lãi -> cắt
     stale_loser_age_sec: float = 4500.0        # mở quá 75 phút mà vẫn âm >= -2.1% và chưa từng có lãi -> cắt
     stale_loser_pnl_pct: float = -2.10
 
@@ -502,8 +502,24 @@ def evaluate_hl_exit(
             f"HL_BREAKEVEN_EXIT pnl={pnl_pct:+.2f}% peak={peak_pnl:+.2f}% align={flow.aligned_with_side:+.2f}",
         )
 
-    # 1. Đang có lãi và bị giật ngược (nếu đỉnh lãi >= +6% thì siết giveback còn 2.0% để không nhả nửa lãi)
-    dyn_giveback_thr = 2.00 if peak_pnl >= 6.00 else config.giveback_exit_pct
+    # 0c. Khóa lãi cứng (Hard Trailing) không phụ thuộc Hawkes/15m: giữ tối thiểu 55% đỉnh lãi
+    if peak_pnl >= 4.50:
+        max_allow_giveback = max(2.20, peak_pnl * 0.45)
+        if (giveback_pct >= max_allow_giveback and flow.aligned_with_side < 0.0) or (
+            giveback_pct >= peak_pnl * 0.55
+        ):
+            return (
+                True,
+                f"HL_HARD_TRAILING_EXIT pnl={pnl_pct:+.2f}% peak={peak_pnl:+.2f}% "
+                f"give={giveback_pct:.2f}% align={flow.aligned_with_side:+.2f} hk={flow.hawkes_counter:.2f}",
+            )
+    elif peak_pnl >= 3.00 and pnl_pct <= 1.20 and flow.aligned_with_side <= -0.15:
+        return (
+            True,
+            f"HL_PROTECT_PROFIT_EXIT pnl={pnl_pct:+.2f}% peak={peak_pnl:+.2f}% align={flow.aligned_with_side:+.2f}",
+            
+    # 1. Đang có lãi và bị giật ngược (nếu đỉnh lãi >= +5% thì siết giveback còn 2.0% để không nhả nửa lãi)
+    dyn_giveback_thr = 2.00 if peak_pnl >= 5.00 else config.giveback_exit_pct
     if (
         pnl_pct >= config.min_pnl_giveback
         and giveback_pct >= dyn_giveback_thr
@@ -546,7 +562,7 @@ def evaluate_hl_exit(
 
         never_profited = peak_pnl <= 0.35
 
-        # 3a. Chống cưa chân bàn: chưa từng có lãi (peak <= +0.35%), âm quá -3.20% và gãy 15m+1m hoặc gãy live 1h EMA21
+        # 3a. Chống cưa chân bàn: chưa từng có lãi (peak <= +0.35%), âm quá -3.00% và gãy 1m+15m hoặc gãy live 1h EMA21
         if (
             pnl_pct <= config.slow_bleed_pnl_pct
             and never_profited
