@@ -516,7 +516,7 @@ def evaluate_hl_exit(
     elif peak_pnl >= 3.00 and pnl_pct <= 1.20 and flow.aligned_with_side <= -0.15:
         return (
             True,
-            f"HL_PROTECT_PROFIT_EXIT pnl={pnl_pct:+.2f}% peak={peak_pnl:+.2f}% align={flow.aligned_with_side:+.2f}",
+            f"HL_PROTECT_PROFIT_EXIT pnl={pnl_pct:+.2f}% peak={peak_pnl:+.2f}% align={flow.aligned_with_side:+.2f}",)
             
     # 1. Đang có lãi và bị giật ngược (nếu đỉnh lãi >= +5% thì siết giveback còn 2.0% để không nhả nửa lãi)
     dyn_giveback_thr = 2.00 if peak_pnl >= 5.00 else config.giveback_exit_pct
