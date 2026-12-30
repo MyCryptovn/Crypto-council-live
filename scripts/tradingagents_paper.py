@@ -695,8 +695,8 @@ def confirm_1m_price_action(
                 vol_5s = sum(b.total_vol_usd for b in close_5s_bars)
                 vol_15s = sum(b.total_vol_usd for b in recent_15s_bars)
 
-                # Đồng bộ 100% ngưỡng thanh khoản với flow_gatekeeper.py ($2,500 / 15s -> $850 / 5s)
-                min_vol_15s = max(2_500.0, whale_thr * 0.35)
+                # Đồng bộ ngưỡng thanh khoản với flow_gatekeeper.py (sàn $2,500 - trần $3,500 / 15s)
+                min_vol_15s = min(3_500.0, max(2_500.0, whale_thr * 0.25))
                 min_vol_5s = max(850.0, min_vol_15s / 3.0)
 
                 if vol_15s < min_vol_15s:
@@ -710,6 +710,43 @@ def confirm_1m_price_action(
                         False,
                         live_px,
                         f"REJECT_THIN_LIQ_5S_OPEN: Thanh khoản 5s đầu nến mới quá mỏng (${vol_5s:,.0f} < ${min_vol_5s:,.0f})",
+                    )
+
+                cvd_close_5s = sum(b.delta_usd for b in close_5s_bars)
+                px_5s_ago = close_5s_bars[0].open_px if close_5s_bars else live_px
+                px_close_move_pct = ((live_px - px_5s_ago) / px_5s_ago * 100.0) if px_5s_ago > 0 else 0.0
+
+                if is_long and (
+                    cvd_close_5s < -(whale_thr * 0.45)
+                    or px_close_move_pct < -0.18
+                    or (cvd_close_5s <= 0 and hk_opp >= 1.65 and accel_opp > 0.25)
+                ):
+                    return (
+                        False,
+                        live_px,
+                        f"REJECT_1M_CLOSE_PUMP: Xả 5s đầu nến 1m (CVD5s=${cvd_close_5s:+,.0f}, ΔPx5s={px_close_move_pct:+.2f}%, HkOpp={hk_opp:.2f})",
+                    )
+
+                if not is_long and (
+                    cvd_close_5s > (whale_thr * 0.45)
+                    or px_close_move_pct > 0.18
+                    or (cvd_close_5s >= 0 and hk_opp >= 1.65 and accel_opp > 0.25)
+                ):
+                    return (
+                        False,
+                        live_px,
+                        f"REJECT_1M_CLOSE_PUMP: Bơm rút râu 5s đầu nến 1m (CVD5s=${cvd_close_5s:+,.0f}, ΔPx5s={px_close_move_pct:+.2f}%, HkOpp={hk_opp:.2f})",
+                    )
+
+                if not is_long and (
+                    cvd_close_5s > (whale_thr * 0.6)
+                    or px_close_move_pct > 0.18
+                    or (hk_opp >= 1.35 and accel_opp > 0.20)
+                ):
+                    return (
+                        False,
+                        live_px,
+                        f"REJECT_1M_CLOSE_PUMP: Bơm rút râu 5s đầu nến 1m (CVD5s=${cvd_close_5s:+,.0f}, ΔPx5s={px_close_move_pct:+.2f}%, HkOpp={hk_opp:.2f})",
                     )
 
                 cvd_close_5s = sum(b.delta_usd for b in close_5s_bars)
@@ -941,23 +978,34 @@ def _build_rich_council_context(ticker: str, alt_sym: str) -> dict:
     trend_long = (vol_ratio >= 0.75 and tf_15m == "UP" and tf_1h != "DOWN" and ob_imb >= (-0.26 if full_align_up else -0.05))
     trend_short = (vol_ratio >= 0.75 and tf_15m == "DOWN" and tf_1h != "UP" and ob_imb <= (0.26 if full_align_dn else 0.05))
 
-    # Cửa mở riêng cho Xung lực Cá voi 1s (bắt chân sóng ngay khi 1m chạy kèm Z-Score & OI tăng, không chờ 15m đóng nến)
-    whale_long = (
-        whale_dir == "LONG"
-        and z_30s >= 1.8
-        and oi_chg > 0.0
-        and tf_1m == "UP"
-        and ob_imb >= (-0.25 if z_30s >= 5.0 else -0.15)
-        and rsi_1h <= 72.0
-    )
-    whale_short = (
-        whale_dir == "SHORT"
-        and z_30s <= -1.8
-        and oi_chg > 0.0
-        and tf_1m == "DOWN"
-        and ob_imb <= (0.25 if z_30s <= -5.0 else 0.15)
-        and rsi_1h >= 28.0
-    )
+        # Cửa mở riêng cho Xung lực Cá voi (đã khóa bẫy dao rơi, tường kê ảo & bán ngược sóng)
+        spoof_long = ob_imb >= 0.85 and oi_chg <= 0.015
+        spoof_short = ob_imb <= -0.85 and oi_chg <= 0.015
+        falling_knife = tf_1h == "DOWN" and rsi_1h < 28.0 and oi_chg < 0.05
+        strong_uptrend = tf_1h == "UP" and tf_15m == "UP"
+
+        whale_long = (
+            whale_dir == "LONG"
+            and z_30s >= 1.8
+            and oi_chg > 0.002
+            and tf_1m == "UP"
+            and (vol_ratio <= 0 or vol_ratio >= 0.50)
+            and not spoof_long
+            and not falling_knife
+            and ob_imb >= (-0.25 if z_30s >= 5.0 else -0.15)
+            and rsi_1h <= 72.0
+        )
+        whale_short = (
+            whale_dir == "SHORT"
+            and z_30s <= -1.8
+            and oi_chg > 0.002
+            and tf_1m == "DOWN"
+            and (vol_ratio <= 0 or vol_ratio >= 0.50)
+            and not spoof_short
+            and not strong_uptrend
+            and ob_imb <= (0.25 if z_30s <= -5.0 else 0.15)
+            and rsi_1h >= 28.0
+        )
 
     long_ok = (memory_block_reason is None)
     short_ok = (memory_block_reason is None)
