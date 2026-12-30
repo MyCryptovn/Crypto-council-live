@@ -15,7 +15,7 @@ GEMINI_OPENAI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/cha
 
 DEFAULT_MODEL_CHAIN = (
     "gemini-3.5-flash-lite",
-    "gemini-3.8-flash",
+    "gemini-3.7-flash",
     "gemini-4-hydrogen",
 )
 
@@ -264,14 +264,14 @@ def _call_judge_model(
     timeout: float = 12.0,
     temperature: float = 0.1,
 ) -> str:
-    """Ưu tiên model suy luận sâu (gemini-3.5-flash-lite / gemini-2.5-flash) cho Thẩm phán chốt lệnh."""
+    """Ưu tiên model suy luận sâu (gemini-3.5-flash-lite / gemini-3.7-flash) cho Thẩm phán chốt lệnh."""
     api_key = (os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY") or "").strip()
     if not api_key:
         raise RuntimeError("Thiếu GOOGLE_API_KEY hoặc GEMINI_API_KEY trong biến môi trường.")
 
     deep_env = os.getenv("TRADINGAGENTS_DEEP_THINK_LLM", "").strip()
     judge_chain: list[str] = []
-    for m in [deep_env, "gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-2.5-flash-lite"]:
+    for m in [deep_env, "gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.7-flash"]:
         if m and m not in judge_chain:
             judge_chain.append(m)
 
