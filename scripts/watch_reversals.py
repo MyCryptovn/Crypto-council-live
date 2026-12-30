@@ -495,18 +495,21 @@ def evaluate_hl_exit(
             f"align={flow.aligned_with_side:+.2f} big={opposed_large_notional:.0f}",
         )
 
-    # 1. Đang có lãi (>= +1.8% ở 3x) và bị giật ngược kèm gãy 15m hoặc cá voi đánh ngược thật
+    # 0b. Chốt hòa vốn tự động: đã từng lãi >= +2.50% (3x) mà tụt về +0.35% -> đóng giữ vốn
+    if peak_pnl >= 2.50 and pnl_pct <= 0.35:
+        return (
+            True,
+            f"HL_BREAKEVEN_EXIT pnl={pnl_pct:+.2f}% peak={peak_pnl:+.2f}% align={flow.aligned_with_side:+.2f}",
+        )
+
+    # 1. Đang có lãi và bị giật ngược (nếu đỉnh lãi >= +6% thì siết giveback còn 2.0% để không nhả nửa lãi)
+    dyn_giveback_thr = 2.00 if peak_pnl >= 6.00 else config.giveback_exit_pct
     if (
         pnl_pct >= config.min_pnl_giveback
-        and giveback_pct >= config.giveback_exit_pct
+        and giveback_pct >= dyn_giveback_thr
         and (mid_tf_broken or has_big_counter_burst)
         and (flow.aligned_with_side <= config.giveback_min_align or has_hawkes_surge)
     ):
-        return (
-            True,
-            f"HL_GIVEBACK_EXIT pnl={pnl_pct:+.2f}% give={giveback_pct:.2f}% "
-            f"align={flow.aligned_with_side:+.2f} hk={flow.hawkes_counter:.2f}({flow.hawkes_accel:+.2f}) big={opposed_large_notional:.0f}",
-        )
 
     # Bảo vệ hòa vốn: đã từng lãi >= +2.5% (3x) mà tụt về sát giá vốn (+0.3%) -> chốt giữ lãi
     if peak_pnl >= 2.50 and pnl_pct <= 0.30:
