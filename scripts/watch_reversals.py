@@ -78,8 +78,8 @@ class HLWatchConfig:
     mild_loss_cut_align: float = -0.55         # sổ lệnh + dòng tiền cùng đè ngược rõ
     mild_loss_burst_align: float = -0.35       # có cá voi đánh ngược hoặc Hawkes bùng lên
     min_age_before_flow_cut_sec: float = 480.0  # 8 phút đầu mở lệnh: tránh cắt non nhiễu mở nến
-    flow_cut_confirm_rounds: int = 8           # mặc định 8 vòng (~4 phút với chu kỳ 30s)
-    fast_cut_confirm_rounds: int = 6           # chỉ cần 6 vòng (~3 phút) nếu gãy 15m + Hawkes mạnh + tụt OI
+    flow_cut_confirm_rounds: int = 6           # mặc định 6 vòng (~3 phút với chu kỳ 30s)
+    fast_cut_confirm_rounds: int = 4           # chỉ cần 4 vòng (~2 phút) nếu gãy 1m liên tiếp + Hawkes xấu + tụt OI
     slow_bleed_pnl_pct: float = -3.00          # âm quá -3.0% (giá -1.05%) mà chưa từng có lãi -> cắt
     stale_loser_age_sec: float = 4500.0        # mở quá 75 phút mà vẫn âm >= -2.1% và chưa từng có lãi -> cắt
     stale_loser_pnl_pct: float = -2.10
@@ -487,7 +487,7 @@ def evaluate_hl_exit(
         flow.hawkes_counter >= config.hawkes_counter_exit_thr and flow.hawkes_accel > 0.15
     )
 
-    # 0. Cắt lỗ cứng bảo vệ tài khoản vốn nhỏ (3x: -6.0% PnL = -2.0% giá gốc)
+    # 0. Cắt lỗ cứng bảo vệ tài khoản vốn nhỏ (3x: -5.0% PnL = -2.0% giá gốc)
     if pnl_pct <= config.hard_sl_pnl_pct:
         return (
             True,
@@ -548,7 +548,7 @@ def evaluate_hl_exit(
             f"align={flow.aligned_with_side:+.2f} hk={flow.hawkes_counter:.2f} big={opposed_large_notional:.0f}",
         )
 
-    # 3. Đang âm (từ Hard SL tới 0%): kết hợp Hawkes + cấu trúc 15m/1h + biến động OI
+    # 3. Đang âm (từ Hard SL tới 0%): kết hợp Hawkes + cấu trúc 1m/15m/1h + biến động OI
     if config.hard_sl_pnl_pct < pnl_pct < 0.0:
         t0 = _to_float((pos_ref or {}).get("t0"))
         age_sec = (time.time() - t0) if t0 > 0 else 9999.0
@@ -559,8 +559,6 @@ def evaluate_hl_exit(
                 False,
                 f"NEW_TRADE_WARMUP({remain_min}m_left) pnl={pnl_pct:+.2f}% align={flow.aligned_with_side:+.2f}",
             )
-
-        never_profited = peak_pnl <= 0.35
 
         # 3a. Chống cưa chân bàn: chưa từng có lãi (peak <= +0.35%), âm quá -3.00% và gãy 1m+15m hoặc gãy live 1h EMA21
         if (
@@ -589,8 +587,8 @@ def evaluate_hl_exit(
                 f"align={flow.aligned_with_side:+.2f}",
             )
 
-        # 3c. Trần thời gian tối đa: giữ quá 4 tiếng mà vẫn âm <= -1.50% -> đóng dứt khoát
-        if t0 > 0 and age_sec >= 14460.0 and pnl_pct <= -1.50:
+        # 3c. Trần thời gian tối đa: giữ quá 2 tiếng mà vẫn âm <= -1.50% -> đóng dứt khoát
+        if t0 > 0 and age_sec >= 7200.0 and pnl_pct <= -1.50:
             mins_open = int(age_sec // 60)
             return (
                 True,
