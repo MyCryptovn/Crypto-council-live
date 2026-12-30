@@ -16,6 +16,7 @@ GEMINI_OPENAI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/cha
 DEFAULT_MODEL_CHAIN = (
     "gemini-3.5-flash-lite",
     "gemini-3.7-flash",
+    "gemini-3.8-flash",
     "gemini-4-hydrogen",
 )
 
@@ -108,7 +109,7 @@ def _call_single_model(
     api_key: str,
     timeout: float,
     temperature: float,
-    thinking_level: str = "high",
+    thinking_level: str = "low",
 ) -> str:
     """Gọi trực tiếp Google Gemini Native REST API (generateContent), sẵn sàng cho Live."""
     global LAST_MODEL_USED
@@ -166,7 +167,7 @@ def call_gemini_with_fallback(
     timeout: float = 20.0,
     temperature: float = 0.1,
     retries_per_model: int = 3,
-    thinking_level: str = "high",
+    thinking_level: str = "low",
 ) -> str:
     """
     Gọi Gemini chống lỗi 503/429/timeout triệt để:
@@ -261,7 +262,7 @@ def _extract_confidence(raw_text: str, decision: str) -> float:
 def _call_judge_model(
     system_prompt: str,
     user_prompt: str,
-    timeout: float = 12.0,
+    timeout: float = 15.0,
     temperature: float = 0.1,
 ) -> str:
     """Ưu tiên model suy luận sâu (gemini-3.5-flash-lite / gemini-3.7-flash) cho Thẩm phán chốt lệnh."""
@@ -271,7 +272,7 @@ def _call_judge_model(
 
     deep_env = os.getenv("TRADINGAGENTS_DEEP_THINK_LLM", "").strip()
     judge_chain: list[str] = []
-    for m in [deep_env, "gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.7-flash"]:
+    for m in [deep_env, "gemini-3.5-flash-lite", "gemini-3.7-flash", "gemini-3.8-flash", "gemini-4-hydrogen"]:
         if m and m not in judge_chain:
             judge_chain.append(m)
 
@@ -286,7 +287,7 @@ def _call_judge_model(
                     api_key=api_key,
                     timeout=timeout,
                     temperature=temperature,
-                    thinking_level="high",
+                    thinking_level="low",
                 )
             except urllib.error.HTTPError as exc:
                 last_err = exc
