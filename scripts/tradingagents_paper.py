@@ -2,7 +2,7 @@
 
 Data sources:
 - Hyperliquid perp: 3s WebSocket trades & wallet bursts, l2Book (OBI), HTTP metaAndAssetCtxs (open interest, funding, 24h volume), 1m candle baseline, SQLite 3s flow DB, and the paper outcome evaluator.
-- Liquidity & flow context in the prompt: SCAN_INFO (3s/10s/30s Z-score, CVD, whale net flow, OBI, OI%, and rolling 30s flow history).
+- Liquidity & flow context in the prompt: SCAN_INFO (3s/15s/30s Z-score, CVD, whale net flow, OBI, OI%, and rolling 30s flow history).
 
 The pinned TradingAgents council analysis source remains unchanged. BUY=LONG/SELL=SHORT are paper decisions only;
 live orders stay disabled.
@@ -749,11 +749,6 @@ def confirm_1m_price_action(
                         live_px,
                         f"CONFIRMED_1M_CLOSE(px={drift_pct:+.2f}%, Vol5s=${vol_5s:,.0f}, Vol15s=${vol_15s:,.0f}, vol={vol_mult:.2f}x, Hk={hk_dom:.2f})",
                     )
-                return (
-                    False,
-                    live_px,
-                    f"REJECT_WEAK_1M_CLOSE(px={drift_pct:+.2f}%, Vol5s=${vol_5s:,.0f}, Vol15s=${vol_15s:,.0f}, vol={vol_mult:.2f}x, Hk={hk_dom:.2f})",
-                )
 
 
 def confirm_3m_price_action(
@@ -1134,7 +1129,7 @@ def main() -> int:
             # Lọc tín hiệu quá hạn (> 8s) do Hội đồng vừa bận xử lý mã trước
             latency = time.time() - signal.timestamp
             if latency > 35.0:
-                print(f"SKIP {signal.coin}: tín hiệu trễ {latency:.1f}s > 25s")
+                print(f"SKIP {signal.coin}: tín hiệu trễ {latency:.1f}s > 35s")
                 continue
 
             symbol = f"{signal.coin}/USD"
@@ -1415,6 +1410,13 @@ def main() -> int:
                 p["model_used"] = MODEL_USED.get(sym_norm, "unknown")
 
             (OUT_DIR / "decisions.json").write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+
+            if item.decision in {"BUY", "OVERWEIGHT", "SELL", "UNDERWEIGHT"}:
+                try:
+                    import subprocess, sys
+                    subprocess.run([sys.executable, "scripts/paper_ledger.py", "record"], check=False)
+                except Exception as exc:
+                    print(f"LEDGER RECORD ERROR {symbol}: {exc}")
 
             measured = [d for d in decisions if d.return_pct is not None]
             wins = [d for d in measured if d.return_pct > 0]
