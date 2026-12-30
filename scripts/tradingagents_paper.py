@@ -978,34 +978,34 @@ def _build_rich_council_context(ticker: str, alt_sym: str) -> dict:
     trend_long = (vol_ratio >= 0.75 and tf_15m == "UP" and tf_1h != "DOWN" and ob_imb >= (-0.26 if full_align_up else -0.05))
     trend_short = (vol_ratio >= 0.75 and tf_15m == "DOWN" and tf_1h != "UP" and ob_imb <= (0.26 if full_align_dn else 0.05))
 
-        # Cửa mở riêng cho Xung lực Cá voi (đã khóa bẫy dao rơi, tường kê ảo & bán ngược sóng)
-        spoof_long = ob_imb >= 0.85 and oi_chg <= 0.015
-        spoof_short = ob_imb <= -0.85 and oi_chg <= 0.015
-        falling_knife = tf_1h == "DOWN" and rsi_1h < 28.0 and oi_chg < 0.05
-        strong_uptrend = tf_1h == "UP" and tf_15m == "UP"
+    # Cửa mở riêng cho Xung lực Cá voi (đã khóa bẫy dao rơi, tường kê ảo & bán ngược sóng)
+    spoof_long = ob_imb >= 0.85 and oi_chg <= 0.015
+    spoof_short = ob_imb <= -0.85 and oi_chg <= 0.015
+    falling_knife = tf_1h == "DOWN" and rsi_1h < 28.0 and oi_chg < 0.05
+    strong_uptrend = tf_1h == "UP" and tf_15m == "UP"
 
-        whale_long = (
-            whale_dir == "LONG"
-            and z_30s >= 1.8
-            and oi_chg > 0.002
-            and tf_1m == "UP"
-            and (vol_ratio <= 0 or vol_ratio >= 0.50)
-            and not spoof_long
-            and not falling_knife
-            and ob_imb >= (-0.25 if z_30s >= 5.0 else -0.15)
-            and rsi_1h <= 72.0
-        )
-        whale_short = (
-            whale_dir == "SHORT"
-            and z_30s <= -1.8
-            and oi_chg > 0.002
-            and tf_1m == "DOWN"
-            and (vol_ratio <= 0 or vol_ratio >= 0.50)
-            and not spoof_short
-            and not strong_uptrend
-            and ob_imb <= (0.25 if z_30s <= -5.0 else 0.15)
-            and rsi_1h >= 28.0
-        )
+    whale_long = (
+        whale_dir == "LONG"
+        and z_30s >= 1.8
+        and oi_chg > 0.002
+        and tf_1m == "UP"
+        and (vol_ratio <= 0 or vol_ratio >= 0.50)
+        and not spoof_long
+        and not falling_knife
+        and ob_imb >= (-0.25 if z_30s >= 5.0 else -0.15)
+        and rsi_1h <= 72.0
+    )
+    whale_short = (
+        whale_dir == "SHORT"
+        and z_30s <= -1.8
+        and oi_chg > 0.002
+        and tf_1m == "DOWN"
+        and (vol_ratio <= 0 or vol_ratio >= 0.50)
+        and not spoof_short
+        and not strong_uptrend
+        and ob_imb <= (0.25 if z_30s <= -5.0 else 0.15)
+        and rsi_1h >= 28.0
+    )
 
     long_ok = (memory_block_reason is None)
     short_ok = (memory_block_reason is None)
