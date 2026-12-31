@@ -1116,18 +1116,7 @@ def _apply_python_council_guards(
         smart_or_whale_sell = m["smart_wallets"] >= 1 or (m["whale_net"] <= -whale_floor and (m["obi"] <= 0.15 or m["oi_chg"] <= -0.015 or m["oi_chg"] >= 0.015))
         has_trap_flip_proof = active_sell_flow and smart_or_whale_sell
 
-    # 4. Smart Cooldown: chặn nhồi trùng chiều trong 15p, nhưng cho phép LẬT KÈO ngược chiều ngay nếu có bằng chứng bẫy/whale
-    if not veto_reason:
-        last_exec = _LAST_EXEC_TS.get(alt_sym)
-        if last_exec:
-            elapsed = time.time() - last_exec[0]
-            prev_dir = last_exec[1]
-            if prev_dir == side_dir and elapsed < 900.0:
-                veto_reason = f"Cooldown trùng chiều 15m: {alt_sym} vừa vào {prev_dir} cách đây {elapsed/60.0:.1f}p"
-            elif prev_dir != side_dir and elapsed < 900.0 and not has_trap_flip_proof:
-                veto_reason = f"Chặn lật chiều sớm ({elapsed/60.0:.1f}p) do thiếu xác nhận Botpro/Whale đảo chiều"
-
-    # 5. Chỉ khóa ngược sóng 15m/1h nếu KHÔNG có bằng chứng bẫy/Botpro/Whale lật kèo
+    # 4. Chỉ khóa ngược sóng 15m/1h nếu KHÔNG có bằng chứng bẫy/Botpro/Whale lật kèo
     if not veto_reason and not has_trap_flip_proof:
         rsi_1h: float | None = None
         trend_1h: str | None = None
