@@ -1010,6 +1010,182 @@ def _build_rich_council_context(ticker: str, alt_sym: str) -> dict:
     return context
 
 
+def _extract_live_microstructure(alt_sym: str, norm: str, rich_context: dict) -> dict[str, float]:
+    """Trích xuất chỉ số dòng tiền 3s-30s từ flowgate_live, SCAN_ROWS hoặc scanner_summary."""
+    import json as _json
+    import re as _re
+
+    metrics: dict[str, float] = {
+        "smart_wallets": 0.0,
+        "whale_net": 0.0,
+        "whale_thr": 15000.0,
+        "z_30s": 0.0,
+        "cvd_15s": 0.0,
+        "cvd_30s": 0.0,
+        "oi_chg": 0.0,
+        "obi": 0.0,
+    }
+
+    fg = rich_context.get("flowgate_live") if isinstance(rich_context, dict) else {}
+    if isinstance(fg, dict):
+        for k_src, k_dst in (
+            ("smart_wallets", "smart_wallets"),
+            ("whale_net", "whale_net"),
+            ("whale_threshold", "whale_thr"),
+            ("whale_thr", "whale_thr"),
+            ("z_30s", "z_30s"),
+            ("z30s", "z_30s"),
+            ("cvd_15s", "cvd_15s"),
+            ("cvd_30s", "cvd_30s"),
+            ("oi_pct", "oi_chg"),
+            ("oi_chg", "oi_chg"),
+            ("obi_now", "obi"),
+            ("obi", "obi"),
+        ):
+            val = fg.get(k_src)
+            if isinstance(val, (int, float)) and not isinstance(val, bool):
+                metrics[k_dst] = float(val)
+
+    scan_txt = str(rich_context.get("scanner_summary") or "") if isinstance(rich_context, dict) else ""
+    if not scan_txt and isinstance(rich_context, dict):
+        scan_txt = _json.dumps(rich_context, ensure_ascii=False)
+
+    patterns = {
+        "smart_wallets": r"smart_wallets\s*=\s*([0-9]+)",
+        "whale_net": r"net\s*=\s*([+-]?[0-9,]+(?:\.[0-9]+)?)",
+        "z_30s": r"z(?:_)?30s\s*=\s*([+-]?[0-9]+(?:\.[0-9]+)?)",
+        "cvd_15s": r"cvd15s\s*=\s*([+-]?[0-9,]+(?:\.[0-9]+)?)",
+        "cvd_30s": r"cvd30s\s*=\s*([+-]?[0-9,]+(?:\.[0-9]+)?)",
+        "oi_chg": r"oi_chg\s*=\s*([+-]?[0-9]+(?:\.[0-9]+)?)",
+        "obi": r"obi\s*=\s*([+-]?[0-9]+(?:\.[0-9]+)?)",
+    }
+    for key, pat in patterns.items():
+        if metrics[key] == 0.0:
+            m = _re.search(pat, scan_txt, _re.I)
+            if m:
+                try:
+                    metrics[key] = float(m.group(1).replace(",", ""))
+                except ValueError:
+                    pass
+    return metrics
+
+
+def _apply_python_council_guards(
+    alt_sym: str,
+    norm: str,
+    decision: str,
+    reason_txt: str,
+    rich_context: dict,
+) -> tuple[str, str]:
+    """Chốt chặn vệ sinh & mở khóa linh hoạt cho các pha lật kèo Botpro/Whale/Trap."""
+    import json as _json
+    import re as _re
+
+    if decision not in {"BUY", "OVERWEIGHT", "SELL", "UNDERWEIGHT"}:
+        return decision, reason_txt
+
+    is_buy = decision in {"BUY", "OVERWEIGHT"}
+    is_sell = decision in {"SELL", "UNDERWEIGHT"}
+    side_dir = "LONG" if is_buy else "SHORT"
+    veto_reason = ""
+
+    # 1. Chặn lý do trống hoặc rác (như TAO/USD '-')
+    clean_rsn = _re.sub(r"^[\s\-–—.:]+$", "", reason_txt or "").strip()
+    if len(clean_rsn) < 20:
+        veto_reason = "Lý do Hội đồng trống hoặc quá ngắn (<20 ký tự)"
+
+    # 2. Chặn mâu thuẫn giữa lập luận và quyết định (như PUMP/USD phân tích tăng nhưng xuất SELL)
+    if not veto_reason:
+        rsn_low = clean_rsn.lower()
+        if is_sell and any(k in rsn_low for k in ("duy trì xu hướng tăng", "đồng thuận xu hướng tăng", "xu hướng tăng mạnh", "cơ hội mua", "ưu tiên buy", "ưu tiên long")) and not any(k in rsn_low for k in ("đảo chiều giảm", "lật kèo", "bẫy tăng", "bull trap", "xả mạnh")):
+            veto_reason = "Mâu thuẫn: lập luận nhận định xu hướng tăng nhưng xuất SELL"
+        elif is_buy and any(k in rsn_low for k in ("duy trì xu hướng giảm", "đồng thuận xu hướng giảm", "xu hướng giảm mạnh", "cơ hội bán", "ưu tiên sell", "ưu tiên short")) and not any(k in rsn_low for k in ("đảo chiều tăng", "lật kèo", "bẫy giảm", "bear trap", "gom mạnh")):
+            veto_reason = "Mâu thuẫn: lập luận nhận định xu hướng giảm nhưng xuất BUY"
+
+    # 3. Kiểm tra bằng chứng bẫy thanh khoản / ví Botpro / Whale đảo chiều để mở khóa lật kèo
+    m = _extract_live_microstructure(alt_sym, norm, rich_context)
+    whale_floor = max(15000.0, m["whale_thr"] * 1.25)
+
+    has_trap_flip_proof = False
+    if is_buy:
+        active_buy_flow = m["z_30s"] >= 2.6 and m["cvd_15s"] > 0 and (m["cvd_30s"] >= 0 or m["cvd_15s"] > abs(m["cvd_30s"]) * 0.6)
+        smart_or_whale_buy = m["smart_wallets"] >= 1 or (m["whale_net"] >= whale_floor and (m["obi"] >= -0.15 or m["oi_chg"] <= -0.015 or m["oi_chg"] >= 0.015))
+        has_trap_flip_proof = active_buy_flow and smart_or_whale_buy
+    elif is_sell:
+        active_sell_flow = m["z_30s"] <= -2.6 and m["cvd_15s"] < 0 and (m["cvd_30s"] <= 0 or abs(m["cvd_15s"]) > abs(m["cvd_30s"]) * 0.6)
+        smart_or_whale_sell = m["smart_wallets"] >= 1 or (m["whale_net"] <= -whale_floor and (m["obi"] <= 0.15 or m["oi_chg"] <= -0.015 or m["oi_chg"] >= 0.015))
+        has_trap_flip_proof = active_sell_flow and smart_or_whale_sell
+
+    # 4. Smart Cooldown: chặn nhồi trùng chiều trong 15p, nhưng cho phép LẬT KÈO ngược chiều ngay nếu có bằng chứng bẫy/whale
+    if not veto_reason:
+        last_exec = _LAST_EXEC_TS.get(alt_sym)
+        if last_exec:
+            elapsed = time.time() - last_exec[0]
+            prev_dir = last_exec[1]
+            if prev_dir == side_dir and elapsed < 900.0:
+                veto_reason = f"Cooldown trùng chiều 15m: {alt_sym} vừa vào {prev_dir} cách đây {elapsed/60.0:.1f}p"
+            elif prev_dir != side_dir and elapsed < 900.0 and not has_trap_flip_proof:
+                veto_reason = f"Chặn lật chiều sớm ({elapsed/60.0:.1f}p) do thiếu xác nhận Botpro/Whale đảo chiều"
+
+    # 5. Chỉ khóa ngược sóng 15m/1h nếu KHÔNG có bằng chứng bẫy/Botpro/Whale lật kèo
+    if not veto_reason and not has_trap_flip_proof:
+        rsi_1h: float | None = None
+        trend_1h: str | None = None
+        trend_15m: str | None = None
+
+        row = SCAN_ROWS.get(alt_sym) or SCAN_ROWS.get(norm) or {}
+        feats = row.get("features") if isinstance(row, dict) else {}
+        tf = feats.get("timeframes") if isinstance(feats, dict) else {}
+        if isinstance(tf, dict):
+            tf1h = tf.get("1h") if isinstance(tf.get("1h"), dict) else {}
+            tf15m = tf.get("15m") if isinstance(tf.get("15m"), dict) else {}
+            if tf1h.get("rsi") is not None:
+                try:
+                    rsi_1h = float(tf1h["rsi"])
+                except Exception:
+                    pass
+            if tf1h.get("trend"):
+                trend_1h = str(tf1h["trend"]).upper()
+            if tf15m.get("trend"):
+                trend_15m = str(tf15m["trend"]).upper()
+
+        ctx_blob = _json.dumps(rich_context, ensure_ascii=False) if isinstance(rich_context, dict) else str(rich_context)
+        if rsi_1h is None:
+            m_rsi = _re.search(r'(?:RSI1h=|RSI 1h[^0-9]{0,12}|"rsi_1h"\s*:\s*)([0-9]+(?:\.[0-9]+)?)', ctx_blob)
+            if m_rsi:
+                rsi_1h = float(m_rsi.group(1))
+        if not trend_1h:
+            m_1h = _re.search(r'1H=(UP|DOWN|FLAT)', ctx_blob)
+            if m_1h:
+                trend_1h = m_1h.group(1)
+        if not trend_15m:
+            m_15m = _re.search(r'15M=(UP|DOWN|FLAT)', ctx_blob)
+            if m_15m:
+                trend_15m = m_15m.group(1)
+
+        if is_buy:
+            if rsi_1h is not None and rsi_1h >= 76.0:
+                veto_reason = f"Đuổi đỉnh RSI 1h={rsi_1h:.1f} >= 76 mà thiếu dấu hiệu bẫy/Botpro bứt phá"
+            elif trend_1h == "DOWN" and trend_15m == "DOWN":
+                veto_reason = "Bắt đáy ngược sóng 15m+1h DOWN mà chưa có xác nhận Botpro/Whale lật kèo"
+        elif is_sell:
+            if rsi_1h is not None and rsi_1h <= 25.0:
+                veto_reason = f"Bán đuổi đáy RSI 1h={rsi_1h:.1f} <= 25 mà thiếu dấu hiệu xả tháo/Botpro"
+            elif trend_1h == "UP" and trend_15m == "UP":
+                veto_reason = "Chặn đầu tàu ngược sóng 15m+1h UP mà chưa có xác nhận Botpro/Whale lật kèo"
+            elif trend_1h == "UP" and rsi_1h is not None and rsi_1h >= 70.0 and trend_15m != "DOWN":
+                veto_reason = f"SELL ngược 1H UP (RSI 1h={rsi_1h:.1f}) thiếu cụm cá voi/Botpro xác nhận đỉnh"
+
+    if veto_reason:
+        print(f"-> DOWNGRADE TO HOLD ({veto_reason})")
+        updated_rsn = f"{reason_txt}\n[PYTHON_VETO]: {veto_reason}".strip()
+        return "HOLD", updated_rsn
+
+    tag = " [TRAP_FLIP_UNLOCKED]" if has_trap_flip_proof else ""
+    _LAST_EXEC_TS[alt_sym] = (time.time(), side_dir)
+    return decision, f"{reason_txt}{tag}".strip()
+
+
 def run_with_retry(ticker: str, trade_date: str) -> tuple[str, float]:
     from scripts.crypto_council import run_crypto_council
 
@@ -1028,7 +1204,9 @@ def run_with_retry(ticker: str, trade_date: str) -> tuple[str, float]:
             if isinstance(res, dict) and res.get("decision"):
                 decision = str(res["decision"]).strip().upper()
                 MODEL_USED[norm] = str(res.get("model_used") or "unknown")
-                REASONS[ticker] = str(res.get("judge_verdict") or res.get("reason") or "")[:1500]
+                raw_rsn = str(res.get("judge_verdict") or res.get("reason") or "")[:1500]
+                decision, final_rsn = _apply_python_council_guards(alt_sym, norm, decision, raw_rsn, rich_context)
+                REASONS[ticker] = final_rsn[:1500]
                 if REASONS[ticker]:
                     print(f"REASON {ticker}: {REASONS[ticker][:400]}")
 
@@ -1048,6 +1226,8 @@ def run_with_retry(ticker: str, trade_date: str) -> tuple[str, float]:
 
             if isinstance(res, str) and res.strip():
                 decision = res.strip().upper()
+                decision, final_rsn = _apply_python_council_guards(alt_sym, norm, decision, "", rich_context)
+                REASONS[ticker] = final_rsn
                 CONFIDENCE_USED[norm] = 0.70
                 return decision, 0.70
 
