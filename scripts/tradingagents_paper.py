@@ -267,26 +267,28 @@ REQUIRE_DIRECTION = os.getenv("REQUIRE_DIRECTION", "1") == "1"
 SCAN_ROWS = {}
 REASONS = {}
 SHORT_NOTE = (
-    "TRADING HORIZON: intraday momentum perp triggered by 3s-30s whale orderflow, "
-    "typical hold 15m to 4h (max 12h), tight structural stop about 1.0 to 1.8 percent. "
-    "Exit on orderflow reversal, OI drop, or momentum exhaustion. "
+    "TRADING HORIZON: intraday momentum & trap-reversal perp triggered by 3s-30s Botpro/whale orderflow, "
+    "typical hold 15m to 4h (max 12h), structural hard stop -5.0% PnL (3x), breakeven lock at +2.5% PnL. "
     "BUY = LONG, SELL = SHORT, HOLD = no new position. "
-    "Prioritize capital preservation: treat Python's `anti_trap_gate` warnings as contextual guidance rather than rigid blocks; "
-    "avoid chasing exhausted trends (extreme RSI 1h), and focus council judgment on higher-timeframe key levels, peak/bottom exhaustion reversals backed by 3s whale flow, and absorption traps."
+    "Combine higher-timeframe structure (15m/1h/RSI) with real-time microstructure (smart_wallets, whale net, CVD 15s/30s, OI flush, L2 OBI): "
+    "trade with trend when clean, or execute fast counter-trend trap reversals when smart money/whales absorb liquidity and flip orderflow."
 )
 
 SHORT_RULES = (
-    "LUẬT BẮT BUỘC CỦA HỘI ĐỒNG:\n"
-    "1. Cổng ngữ cảnh (`anti_trap_gate`): Chỉ khóa cứng khi `allow_long_abc=False` và `allow_short_abc=False` (do dính Cooldown 2h hoặc trần lỗ ngày). "
-    "Các cảnh báo lệch khung `15m/1h` hoặc `RSI 1h` quá mua/quá bán là thông tin tham khảo: KHÔNG đu theo xu hướng đã kéo dài cạn lực, nhưng ĐƯỢC PHÉP bắt đảo chiều đỉnh/đáy nếu dòng tiền cá voi 3s (`z30s`, `cvd`, `taker_buy`) đảo chiều mạnh rõ rệt.\n"
-    "2. Lọc bẫy dòng tiền 3s trong `scan_line` (`z30s`, `cvd15s`, `cvd30s`, `oi_chg`, `whales`, `smart_wallets`, `obi`):\n"
-    "   - Bẫy Squeeze (không có tiền mới): Nếu `oi_chg <= 0` (OI giảm hoặc đi ngang khi giá giật mạnh) -> trả về HOLD.\n"
-    "   - Bẫy Tường hấp thụ (Absorption): Nếu BUY mà sổ lệnh lệch bán nặng (`obi <= -0.45`) hoặc SELL mà sổ lệnh đỡ mua nặng (`obi >= +0.45`) -> trả về HOLD.\n"
-    "   - Bẫy Hụt hơi / Quay xe: Nếu `z30s` đã đảo dấu ngược chiều với `cvd30s` (cá voi vừa ngừng đẩy hoặc chốt ngược trong 15s cuối) -> trả về HOLD.\n"
-    "   - Cản khung lớn: Từ chối vào lệnh nếu giá đang đâm thẳng vào kháng cự/hỗ trợ cứng khung 4h/1d mà chưa phá vỡ.\n"
-    "3. Chấm điểm CONFIDENCE & Kỷ luật vốn:\n"
-    "   - Nếu vượt qua các bộ lọc trên, mạnh dạn chốt BUY/SELL; tăng CONFIDENCE (0.80–0.95) khi có `smart_wallets >= 1`, `|z30s| >= 3.0` và `oi_chg` tăng rõ rệt.\n"
-    "   - Tuyệt đối tuân thủ trạng thái Cooldown 2h (cấm vào lại mã vừa cắt lỗ) và trần lỗ ngày < 10%."
+    "LUẬT TÁC CHIẾN LINH HOẠT CỦA HỘI ĐỒNG (THUẬN SÓNG & LẬT KÈO BẪY CÁ MẬP):\n"
+    "1. Nguyên tắc 2 chế độ vào lệnh:\n"
+    "   - Chế độ A (Thuận xu hướng): Ưu tiên khi 15m/1h đồng thuận, OI tăng kèm dòng tiền chủ động và RSI 1h chưa kiệt sức.\n"
+    "   - Chế độ B (Đánh huyệt / Lật kèo bắt bẫy Bull-Bear Trap): ĐƯỢC PHÉP đánh ngược khung 1h hoặc vào lệnh tại vùng RSI 1h cực đoan (>= 74 hoặc <= 27) khi phát hiện market-maker/cá mập vừa quét thanh khoản (stop-hunt / liquidation) và đảo chiều thực sự:\n"
+    "     + Có ví thông minh (`smart_wallets >= 1`) tham gia ngược chiều sóng cũ, HOẶC\n"
+    "     + Dòng tiền cá voi 30s (`whale_net`) bùng nổ mạnh (>= 1.3x ngưỡng) kèm `|z30s| >= 2.8`, `CVD 15s` & `CVD 30s` cùng đảo chiều mới, và sổ lệnh `OBI` hấp thụ chặn đứng phe cũ (hoặc `oi_chg < 0` cho thấy phe đuổi đỉnh/đáy vừa bị thanh lý).\n"
+    "   - Nếu KHÔNG có bằng chứng bẫy/cá voi đảo chiều mạnh như trên, cấm chặn đầu tàu ngược xu hướng 15m/1h.\n"
+    "2. Nhận diện bẫy thanh khoản & dòng tiền (`z30s`, `cvd15s`, `cvd30s`, `oi_chg`, `whales`, `smart_wallets`, `obi`):\n"
+    "   - Bẫy Kéo xả / Hụt hơi (Fakeout): Giá giật mạnh nhưng `CVD 15s` đã quay đầu ngược hướng với `CVD 30s` -> trả về HOLD.\n"
+    "   - Bẫy Tường hấp thụ (Absorption): Giá đâm vào tường kê dày (`OBI <= -0.45` khi định BUY, hoặc `OBI >= +0.45` khi định SELL) mà cá voi không ăn xuyên qua -> trả về HOLD (hoặc cân nhắc lật kèo nếu cá voi quay xe).\n"
+    "3. Kỷ luật đầu ra & Tốc độ phản ứng:\n"
+    "   - Trả về HOLD ngay nếu cả `allow_long_abc=False` và `allow_short_abc=False`.\n"
+    "   - Bắt buộc viết ít nhất 2 câu phân tích rõ dấu hiệu dòng tiền/bẫy trước khi chốt. `FINAL_DECISION` phải khớp 100% với hướng kết luận trong phần lập luận.\n"
+    "   - Chấm `CONFIDENCE` 0.82–0.95 cho các pha lật kèo có `smart_wallets >= 1` hoặc quét thanh lý + cá voi đảo chiều rõ nét."
 )
 
 
@@ -1000,8 +1002,8 @@ def _build_rich_council_context(ticker: str, alt_sym: str) -> dict:
         "allow_short_abc": short_ok,
         "warnings": trap_warnings or ["KHÔNG CÓ BẪY RÕ RÀNG"],
         "mandatory_instruction": (
-            "Chỉ CẤM vào lệnh khi allow_long_abc=False và allow_short_abc=False (khóa Cooldown/trần lỗ ngày). "
-            "Các cảnh báo trong warnings là dữ liệu tham khảo để Hội đồng tránh đu đỉnh/bắt đáy cạn lực và tự quyết định kèo thuận sóng hoặc đảo chiều có cá voi xác nhận."
+            "Ưu tiên bảo toàn vốn: đánh thuận sóng 15m/1h khi dòng tiền đồng thuận, hoặc mở lật kèo nhanh nếu có smart_wallets/cá voi bùng nổ xác nhận bẫy thanh khoản (quét SL/OI flush + CVD đảo chiều). "
+            "Cấm xuất quyết định mâu thuẫn với phần lập luận."
         ),
     }
 
