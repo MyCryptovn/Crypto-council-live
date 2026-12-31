@@ -837,7 +837,7 @@ class HyperliquidFlowGatekeeper:
             history = self.bars.get(coin)
             is_hot_coin = coin in self.hot_coin_expiry
             if not history or (not is_hot_coin and len(history) < 6):
-                return False, "Thiếu dữ liệu 3s để xác minh 15s cuối"
+                return False, "Thiếu dữ liệu 3s để xác minh 15s cuối & 5s đầu nến"
 
             recent_15s = [b for b in history if b.ts_sec >= (now_sec - 18)]
             if not is_hot_coin and len(recent_15s) < 5:
@@ -856,21 +856,27 @@ class HyperliquidFlowGatekeeper:
 
             px_move_15s = ((px_now - px_start) / px_start) * 100.0 if px_start > 0 else 0.0
 
+            # Tách riêng 5s-6s gần nhất (đầu nến 1m mới khi quét ở giây 12) để chống pha quay xe ngay mở nến
+            recent_5s = [b for b in recent_15s if b.ts_sec >= (now_sec - 6)]
+            if not recent_5s and recent_15s:
+                recent_5s = recent_15s[-2:]
+            cvd_5s = sum(b.delta_usd for b in recent_5s)
+            vol_5s = sum(b.total_vol_usd for b in recent_5s)
+            px_start_5s = recent_5s[0].open_px if recent_5s else px_now
+            px_move_5s = ((px_now - px_start_5s) / px_start_5s) * 100.0 if px_start_5s > 0 else 0.0
+
             side = intended_side.upper()
             whale_thr = self._get_whale_threshold(coin)
             base_net = abs(float(signal_whale_net))
-            return True, f"PASS: Dòng tiền 15s ổn định (CVD15s=${cvd_15s:+,.0f}, Vol15s=${vol_15s:,.0f})"
 
-            # 1. Thanh khoản 15s cuối nến + 5s đầu nến 1m đã kiểm tra ở confirm_1m_price_action, không VETO lặp ở đây
-
-            # 2. Bộ lọc sóng đa đầu tàu (BTC, ETH, SOL, HYPE, BNB) & hệ sinh thái
+            # 1. Bộ lọc sóng đa đầu tàu (BTC, ETH, SOL, HYPE, BNB) & hệ sinh thái
             wave_ok, eco_boost, wave_note = check_multi_leader_wave(
                 self.bars, coin, side, now_sec
             )
             if not wave_ok:
                 return False, wave_note
 
-            # 3. Quét & chấm điểm ví thông minh tỷ lệ thắng cao (lưu brain_memory)
+            # 2. Quét & chấm điểm ví thông minh tỷ lệ thắng cao (lưu brain_memory)
             same_wallets_set = set()
             opp_wallets_set = set()
             whale_bar_hits = 0
@@ -940,10 +946,15 @@ class HyperliquidFlowGatekeeper:
                     wr_val = best_info.get("win_rate", 0.0)
                     pf_val = best_info.get("profit_factor", 0.0)
                     smart_follow_tag = f" | SMART_FOLLOW={best_addr[:8]}..(WR={wr_val}%,PF={pf_val})"
-                    # Có ví win-rate cao dẫn hướng + chỉ số thuận -> giảm 35% ngưỡng khắt khe dòng tiền
                     veto_limit *= 1.35
 
             if side == "LONG":
+                # Kiểm tra 5s đầu nến mới: nếu vừa sang nến đã bị xả ngược & giá sập -> VETO ngay
+                if cvd_5s <= -(whale_thr * 0.45) and px_move_5s <= -0.05:
+                    return (
+                        False,
+                        f"VETO: Đảo chiều xả ngay 5s đầu nến mới (CVD5s=${cvd_5s:+,.0f}, dPx5s={px_move_5s:+.2f}%)",
+                    )
                 if (
                     whale_counter_cnt >= 2
                     and cvd_15s <= -flip_limit
@@ -973,9 +984,18 @@ class HyperliquidFlowGatekeeper:
                 if cvd_15s < -(whale_thr * 0.35) and h_buy < 0.35 and (retrace_ratio > 0.15 or h_sell >= 0.65):
                     return False, f"VETO: Lực bán quay lại áp đảo sau khi đóng nến (CVD15s=${cvd_15s:+,.0f}, HkSell={h_sell:.2f})"
                 extra = f" | {wave_note}" if wave_note else ""
-                return True, f"PASS: Dòng tiền 15s ủng hộ Long (CVD15s=${cvd_15s:+,.0f}, Hk={h_buy:.2f}/{h_sell:.2f}, Kyle={kyle_lambda:.2f}, dOBI={obi_shift:+.2f}, R={tail_ratio:.2f}{smart_follow_tag}{extra})"
+                return True, (
+                    f"PASS: Dòng tiền 15s+5s ủng hộ Long (CVD15s=${cvd_15s:+,.0f}, CVD5s=${cvd_5s:+,.0f}, "
+                    f"Hk={h_buy:.2f}/{h_sell:.2f}, Kyle={kyle_lambda:.2f}, dOBI={obi_shift:+.2f}, R={tail_ratio:.2f}{smart_follow_tag}{extra})"
+                )
 
             elif side == "SHORT":
+                # Kiểm tra 5s đầu nến mới: nếu vừa sang nến đã bị gom ngược & giá bật -> VETO ngay
+                if cvd_5s >= (whale_thr * 0.45) and px_move_5s >= 0.05:
+                    return (
+                        False,
+                        f"VETO: Đảo chiều gom mạnh ngay 5s đầu nến mới (CVD5s=${cvd_5s:+,.0f}, dPx5s={px_move_5s:+.2f}%)",
+                    )
                 if (
                     whale_counter_cnt >= 2
                     and cvd_15s >= flip_limit
@@ -1005,11 +1025,13 @@ class HyperliquidFlowGatekeeper:
                 if cvd_15s > (whale_thr * 0.35) and h_sell < 0.35 and (retrace_ratio > 0.15 or h_buy >= 0.65):
                     return False, f"VETO: Lực mua quay lại áp đảo sau khi đóng nến (CVD15s=+${cvd_15s:,.0f}, HkBuy={h_buy:.2f})"
                 extra = f" | {wave_note}" if wave_note else ""
-                return True, f"PASS: Dòng tiền 15s ủng hộ Short (CVD15s=${cvd_15s:+,.0f}, Hk={h_buy:.2f}/{h_sell:.2f}, Kyle={kyle_lambda:.2f}, dOBI={obi_shift:+.2f}, R={tail_ratio:.2f}{smart_follow_tag}{extra})"
+                return True, (
+                    f"PASS: Dòng tiền 15s+5s ủng hộ Short (CVD15s=${cvd_15s:+,.0f}, CVD5s=${cvd_5s:+,.0f}, "
+                    f"Hk={h_buy:.2f}/{h_sell:.2f}, Kyle={kyle_lambda:.2f}, dOBI={obi_shift:+.2f}, R={tail_ratio:.2f}{smart_follow_tag}{extra})"
+                )
 
             else:
                 return False, f"VETO: Hướng lệnh không hợp lệ ({side})"
-
 
     def _get_whale_threshold(self, coin: str) -> float:
         whale_map = getattr(self, "whale_min_usd", {})
