@@ -208,98 +208,139 @@ class SmartMoneyTracker:
 from typing import Any
 
 class WavePositionGuard:
-    """Đo vị thế sóng 4h/24h và cấu trúc EMA21/RSI 1h (cache 3 phút) để chống đuổi đỉnh, cấm bắt dao rơi và mở cổng bắt chân sóng."""
+    """Đo vị thế sóng 4h/24h, cấu trúc 1h và nhịp đảo chiều/giãn biên 15m."""
 
     def __init__(self) -> None:
-        self._cache: dict[str, tuple[float, dict[str, Any]]] = {}
+        self._cache_1h: dict[str, tuple[float, dict[str, Any]]] = {}
+        self._cache_15m: dict[str, tuple[float, dict[str, Any]]] = {}
+
+    @staticmethod
+    def _fetch_candles(coin: str, interval: str, lookback_sec: int, now: float) -> list[dict[str, Any]]:
+        import json as _json
+        import urllib.request as _req
+
+        payload = _json.dumps({
+            "type": "candleSnapshot",
+            "req": {
+                "coin": coin,
+                "interval": interval,
+                "startTime": int((now - lookback_sec) * 1000),
+                "endTime": int(now * 1000),
+            },
+        }).encode("utf-8")
+        req = _req.Request(
+            "https://api.hyperliquid.xyz/info",
+            data=payload,
+            headers={"Content-Type": "application/json"},
+        )
+        with _req.urlopen(req, timeout=2.5) as resp:
+            data = _json.loads(resp.read().decode("utf-8"))
+        return data if isinstance(data, list) else []
+
+    @staticmethod
+    def _calc_ema(closes: list[float]) -> tuple[float, float]:
+        ema9 = closes[0]
+        ema21 = closes[0]
+        for c in closes[1:]:
+            ema9 = c * (2.0 / 10.0) + ema9 * (1.0 - 2.0 / 10.0)
+            ema21 = c * (2.0 / 22.0) + ema21 * (1.0 - 2.0 / 22.0)
+        return ema9, ema21
+
+    @staticmethod
+    def _calc_rsi(closes: list[float], period: int = 14) -> float:
+        if len(closes) <= period:
+            return 50.0
+        diffs = [closes[i] - closes[i - 1] for i in range(1, len(closes))]
+        avg_gain = sum(max(d, 0.0) for d in diffs[:period]) / period
+        avg_loss = sum(max(-d, 0.0) for d in diffs[:period]) / period
+        for d in diffs[period:]:
+            gain = max(d, 0.0)
+            loss = max(-d, 0.0)
+            avg_gain = (avg_gain * (period - 1) + gain) / period
+            avg_loss = (avg_loss * (period - 1) + loss) / period
+        if avg_loss <= 1e-9:
+            return 100.0 if avg_gain > 0 else 50.0
+        rs = avg_gain / avg_loss
+        return 100.0 - (100.0 / (1.0 + rs))
+
+    def _get_1h(self, coin: str, now: float) -> dict[str, Any] | None:
+        cached = self._cache_1h.get(coin)
+        if cached and (now - cached[0]) < 180.0:
+            return dict(cached[1])
+        candles = self._fetch_candles(coin, "1h", 32 * 3600, now)
+        if len(candles) < 16:
+            return None
+        closes = [float(c["c"]) for c in candles]
+        highs = [float(c["h"]) for c in candles]
+        lows = [float(c["l"]) for c in candles]
+        ema9, ema21 = self._calc_ema(closes)
+        data = {
+            "ema9": ema9,
+            "ema21": ema21,
+            "rsi_1h": self._calc_rsi(closes, 14),
+            "hi_24": max(highs[-24:]),
+            "lo_24": min(lows[-24:]),
+            "hi_4": max(highs[-4:]),
+            "lo_4": min(lows[-4:]),
+        }
+        self._cache_1h[coin] = (now, data)
+        return dict(data)
+
+    def _get_15m(self, coin: str, now: float) -> dict[str, Any] | None:
+        cached = self._cache_15m.get(coin)
+        if cached and (now - cached[0]) < 60.0:
+            return dict(cached[1])
+        candles = self._fetch_candles(coin, "15m", 10 * 3600, now)
+        if len(candles) < 16:
+            return None
+        closes = [float(c["c"]) for c in candles]
+        highs = [float(c["h"]) for c in candles]
+        lows = [float(c["l"]) for c in candles]
+        ema9, ema21 = self._calc_ema(closes)
+        data = {
+            "ema9_15m": ema9,
+            "ema21_15m": ema21,
+            "rsi_15m": self._calc_rsi(closes, 14),
+            "hi_1h": max(highs[-4:]),
+            "lo_1h": min(lows[-4:]),
+        }
+        self._cache_15m[coin] = (now, data)
+        return dict(data)
 
     def inspect(self, coin: str, px_now: float) -> dict[str, Any]:
         default = {
             "valid": False,
             "trend_1h": "FLAT",
+            "trend_15m": "FLAT",
             "rsi_1h": 50.0,
+            "rsi_15m": 50.0,
             "range_24h_pct": 50.0,
             "range_4h_pct": 50.0,
+            "range_1h_pct": 50.0,
             "dist_ema21_pct": 0.0,
+            "dist_ema21_15m_pct": 0.0,
+            "wave_state": "NEUTRAL",
             "summary": "MACRO_1H:N/A",
         }
         if px_now <= 0:
             return default
 
         now = time.time()
-        cached = self._cache.get(coin)
-        if cached and (now - cached[0]) < 180.0:
-            data = dict(cached[1])
-        else:
-            try:
-                import json as _json
-                import urllib.request as _req
-
-                payload = _json.dumps({
-                    "type": "candleSnapshot",
-                    "req": {
-                        "coin": coin,
-                        "interval": "1h",
-                        "startTime": int((now - 30 * 3600) * 1000),
-                        "endTime": int(now * 1000),
-                    },
-                }).encode("utf-8")
-                req = _req.Request(
-                    "https://api.hyperliquid.xyz/info",
-                    data=payload,
-                    headers={"Content-Type": "application/json"},
-                )
-                with _req.urlopen(req, timeout=2.5) as resp:
-                    candles = _json.loads(resp.read().decode("utf-8"))
-                if not candles or len(candles) < 15:
-                    return default
-
-                closes = [float(c["c"]) for c in candles]
-                highs = [float(c["h"]) for c in candles]
-                lows = [float(c["l"]) for c in candles]
-
-                ema9 = closes[0]
-                ema21 = closes[0]
-                for c in closes[1:]:
-                    ema9 = c * (2.0 / 10.0) + ema9 * (1.0 - 2.0 / 10.0)
-                    ema21 = c * (2.0 / 22.0) + ema21 * (1.0 - 2.0 / 22.0)
-
-                diffs = [closes[i] - closes[i - 1] for i in range(1, len(closes))]
-                recent_d = diffs[-14:]
-                gains = sum(d for d in recent_d if d > 0) / 14.0
-                losses = sum(-d for d in recent_d if d < 0) / 14.0
-                rs = gains / losses if losses > 1e-9 else 100.0
-                rsi_1h = 100.0 - (100.0 / (1.0 + rs))
-
-                hi_24 = max(highs[-24:])
-                lo_24 = min(lows[-24:])
-                hi_4 = max(highs[-4:])
-                lo_4 = min(lows[-4:])
-
-                data = {
-                    "valid": True,
-                    "ema9": ema9,
-                    "ema21": ema21,
-                    "rsi_1h": rsi_1h,
-                    "hi_24": hi_24,
-                    "lo_24": lo_24,
-                    "hi_4": hi_4,
-                    "lo_4": lo_4,
-                }
-                self._cache[coin] = (now, data)
-            except Exception:
+        try:
+            d1h = self._get_1h(coin, now)
+            if not d1h:
                 return default
-
-        if not data.get("valid"):
+            d15m = self._get_15m(coin, now)
+        except Exception:
             return default
 
-        hi_24 = max(float(data["hi_24"]), px_now)
-        lo_24 = min(float(data["lo_24"]), px_now)
-        hi_4 = max(float(data["hi_4"]), px_now)
-        lo_4 = min(float(data["lo_4"]), px_now)
-        ema9 = float(data["ema9"])
-        ema21 = float(data["ema21"])
-        rsi_1h = float(data["rsi_1h"])
+        hi_24 = max(float(d1h["hi_24"]), px_now)
+        lo_24 = min(float(d1h["lo_24"]), px_now)
+        hi_4 = max(float(d1h["hi_4"]), px_now)
+        lo_4 = min(float(d1h["lo_4"]), px_now)
+        ema9 = float(d1h["ema9"])
+        ema21 = float(d1h["ema21"])
+        rsi_1h = float(d1h["rsi_1h"])
 
         r24 = ((px_now - lo_24) / (hi_24 - lo_24) * 100.0) if (hi_24 - lo_24) > 1e-9 else 50.0
         r4 = ((px_now - lo_4) / (hi_4 - lo_4) * 100.0) if (hi_4 - lo_4) > 1e-9 else 50.0
@@ -312,14 +353,58 @@ class WavePositionGuard:
         else:
             trend_1h = "FLAT"
 
+        if d15m:
+            ema9_15 = float(d15m["ema9_15m"])
+            ema21_15 = float(d15m["ema21_15m"])
+            rsi_15m = float(d15m["rsi_15m"])
+            hi_1h = max(float(d15m["hi_1h"]), px_now)
+            lo_1h = min(float(d15m["lo_1h"]), px_now)
+            r1 = ((px_now - lo_1h) / (hi_1h - lo_1h) * 100.0) if (hi_1h - lo_1h) > 1e-9 else 50.0
+            dist_ema21_15m = ((px_now - ema21_15) / ema21_15 * 100.0) if ema21_15 > 0 else 0.0
+            if px_now > ema21_15 and ema9_15 >= ema21_15 * 0.9992:
+                trend_15m = "UP"
+            elif px_now < ema21_15 and ema9_15 <= ema21_15 * 1.0008:
+                trend_15m = "DOWN"
+            else:
+                trend_15m = "FLAT"
+        else:
+            rsi_15m = rsi_1h
+            r1 = r4
+            dist_ema21_15m = dist_ema21
+            trend_15m = trend_1h
+
+        if rsi_15m >= 76.0 or dist_ema21_15m >= 2.2 or (r24 >= 92.0 and rsi_1h >= 70.0):
+            wave_state = "OVEREXTENDED_TOP"
+        elif rsi_15m <= 24.0 or dist_ema21_15m <= -2.2 or (r24 <= 8.0 and rsi_1h <= 30.0):
+            wave_state = "FALLING_KNIFE"
+        elif trend_1h in ("DOWN", "FLAT") and r24 <= 32.0 and trend_15m == "UP" and 42.0 <= rsi_15m <= 64.0:
+            wave_state = "EARLY_REVERSAL_UP"
+        elif trend_1h in ("UP", "FLAT") and r24 >= 68.0 and trend_15m == "DOWN" and 36.0 <= rsi_15m <= 58.0:
+            wave_state = "EARLY_REVERSAL_DOWN"
+        elif trend_1h == "UP" and trend_15m == "UP":
+            wave_state = "TREND_UP"
+        elif trend_1h == "DOWN" and trend_15m == "DOWN":
+            wave_state = "TREND_DOWN"
+        else:
+            wave_state = "NEUTRAL"
+
         return {
             "valid": True,
             "trend_1h": trend_1h,
+            "trend_15m": trend_15m,
             "rsi_1h": round(rsi_1h, 1),
+            "rsi_15m": round(rsi_15m, 1),
             "range_24h_pct": round(r24, 1),
             "range_4h_pct": round(r4, 1),
+            "range_1h_pct": round(r1, 1),
             "dist_ema21_pct": round(dist_ema21, 3),
-            "summary": f"1H={trend_1h}|R24={r24:.0f}%|R4={r4:.0f}%|RSI1h={rsi_1h:.1f}|dEMA21={dist_ema21:+.2f}%",
+            "dist_ema21_15m_pct": round(dist_ema21_15m, 3),
+            "wave_state": wave_state,
+            "summary": (
+                f"1H={trend_1h}|15M={trend_15m}|State={wave_state}|"
+                f"R24={r24:.0f}%|R4={r4:.0f}%|R1={r1:.0f}%|"
+                f"RSI1h={rsi_1h:.1f}|RSI15m={rsi_15m:.1f}|dEMA15m={dist_ema21_15m:+.2f}%"
+            ),
         }
 
 
@@ -1418,30 +1503,69 @@ class HyperliquidFlowGatekeeper:
         long_trap, _ = self._bot_profiler.detect_trap("LONG", z_30s, oi_pct, obi_now, cvd_15s, px_pct, h_buy)
         short_trap, _ = self._bot_profiler.detect_trap("SHORT", z_30s, oi_pct, obi_now, cvd_15s, px_pct, h_sell)
 
-        # Khóa vĩ mô theo giờ: cấm đuổi đỉnh sóng (>= 80% biên 24h) & cấm bắt dao rơi 1h
-        block_top_long = wave["valid"] and wave["range_24h_pct"] >= 80.0 and wave["range_4h_pct"] >= 82.0
-        block_knife_long = wave["valid"] and wave["trend_1h"] == "DOWN" and wave["rsi_1h"] <= 30.0 and oi_pct <= 0.015
-        block_early_short = wave["valid"] and wave["trend_1h"] == "UP" and wave["range_4h_pct"] >= 70.0 and px_pct > -0.35
+        # Khóa vĩ mô 1H + 15M: cấm đuổi đỉnh sóng/giãn biên 15m & cấm bắt dao rơi
+        block_top_long = wave["valid"] and (
+            (wave["range_24h_pct"] >= 80.0 and wave["range_4h_pct"] >= 82.0)
+            or wave.get("wave_state") == "OVEREXTENDED_TOP"
+            or wave.get("rsi_15m", 50.0) >= 76.0
+            or wave.get("dist_ema21_15m_pct", 0.0) >= 2.2
+        )
+        block_knife_long = wave["valid"] and (
+            (wave["trend_1h"] == "DOWN" and wave["rsi_1h"] <= 30.0 and oi_pct <= 0.015 and wave.get("trend_15m") != "UP")
+            or (wave.get("wave_state") == "FALLING_KNIFE" and wave.get("trend_15m") != "UP")
+        )
+        block_early_short = wave["valid"] and (
+            (wave["trend_1h"] == "UP" and wave["range_4h_pct"] >= 70.0 and px_pct > -0.35 and wave.get("trend_15m") != "DOWN")
+            or wave.get("wave_state") == "FALLING_KNIFE"
+            or wave.get("rsi_15m", 50.0) <= 24.0
+            or wave.get("dist_ema21_15m_pct", 0.0) <= -2.2
+        )
 
-        # Cổng mở bắt chân sóng hồi thuận xu hướng 1h (không cần đợi cú giật z_30s lớn)
-        pullback_long = (
+        # Cổng 1: Nhịp hồi thuận xu hướng 1H được 15M xác nhận bật lại
+        trend_pullback_long = (
             wave["valid"]
             and wave["trend_1h"] == "UP"
-            and 25.0 <= wave["range_24h_pct"] <= 68.0
-            and -0.50 <= wave["dist_ema21_pct"] <= 0.75
+            and wave.get("trend_15m") != "DOWN"
+            and 25.0 <= wave["range_24h_pct"] <= 72.0
+            and -0.50 <= wave["dist_ema21_pct"] <= 0.85
+            and 40.0 <= wave.get("rsi_15m", 50.0) <= 68.0
+            and wave.get("dist_ema21_15m_pct", 0.0) <= 1.35
             and oi_pct > 0.002
             and cvd_15s > 0
             and obi_now >= -0.15
         )
-        pullback_short = (
+        # Cổng 2: Bắt chân sóng đảo chiều sớm trên 15M ở vùng đáy 24H (không phải đợi 1H quay đầu)
+        early_bottom_long = (
+            wave["valid"]
+            and wave.get("wave_state") == "EARLY_REVERSAL_UP"
+            and 0.0 <= wave.get("dist_ema21_15m_pct", 0.0) <= 1.25
+            and oi_pct > 0.002
+            and cvd_15s > 0
+            and obi_now >= -0.15
+        )
+        pullback_long = trend_pullback_long or early_bottom_long
+
+        trend_pullback_short = (
             wave["valid"]
             and wave["trend_1h"] == "DOWN"
-            and 32.0 <= wave["range_24h_pct"] <= 75.0
-            and -0.75 <= wave["dist_ema21_pct"] <= 0.50
+            and wave.get("trend_15m") != "UP"
+            and 28.0 <= wave["range_24h_pct"] <= 75.0
+            and -0.85 <= wave["dist_ema21_pct"] <= 0.50
+            and 32.0 <= wave.get("rsi_15m", 50.0) <= 60.0
+            and wave.get("dist_ema21_15m_pct", 0.0) >= -1.35
             and oi_pct > 0.002
             and cvd_15s < 0
             and obi_now <= 0.15
         )
+        early_top_short = (
+            wave["valid"]
+            and wave.get("wave_state") == "EARLY_REVERSAL_DOWN"
+            and -1.25 <= wave.get("dist_ema21_15m_pct", 0.0) <= 0.0
+            and oi_pct > 0.002
+            and cvd_15s < 0
+            and obi_now <= 0.15
+        )
+        pullback_short = trend_pullback_short or early_top_short
 
         if (
             (use_fast_long or pullback_long or (z_30s >= 2.6 and has_whale_long and hawkes_cluster_long))
