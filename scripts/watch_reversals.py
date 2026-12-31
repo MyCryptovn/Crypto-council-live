@@ -563,7 +563,6 @@ def evaluate_hl_exit(
         # 3a. Chống cưa chân bàn: chưa từng có lãi (peak <= +0.35%), âm quá -3.00% và gãy 1m+15m hoặc gãy live 1h EMA21
         if (
             pnl_pct <= config.slow_bleed_pnl_pct
-            and never_profited
             and (htf_live_broken or (mid_tf_broken and minor_flip))
         ):
             return (
@@ -576,7 +575,6 @@ def evaluate_hl_exit(
         if (
             t0 > 0
             and age_sec >= config.stale_loser_age_sec
-            and never_profited
             and pnl_pct <= config.stale_loser_pnl_pct
             and (mid_tf_broken or flow.aligned_with_side <= 0.05)
         ):
