@@ -1171,7 +1171,6 @@ def _apply_python_council_guards(
         return "HOLD", updated_rsn
 
     tag = " [TRAP_FLIP_UNLOCKED]" if has_trap_flip_proof else ""
-    _LAST_EXEC_TS[alt_sym] = (time.time(), side_dir)
     return decision, f"{reason_txt}{tag}".strip()
 
 
