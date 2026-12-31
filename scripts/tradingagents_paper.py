@@ -89,8 +89,8 @@ WHALE_THRESHOLDS = {
 
 
 class HyperliquidMarketRadar:
-    """Radar vòng ngoài: Quét toàn bộ mã trên Hyperliquid mỗi 5s để nạp nóng altcoin mới bơm/xả."""
-    def __init__(self, gatekeeper: HyperliquidFlowGatekeeper, max_hot_slots: int = 10, poll_interval: float = 5.0):
+    """Radar vòng ngoài: Quét toàn bộ mã trên Hyperliquid mỗi 15s để nạp nóng altcoin mới bơm/xả."""
+    def __init__(self, gatekeeper: HyperliquidFlowGatekeeper, max_hot_slots: int = 10, poll_interval: float = 15.0):
         self.gatekeeper = gatekeeper
         self.max_hot_slots = max_hot_slots
         self.poll_interval = poll_interval
@@ -162,8 +162,14 @@ class HyperliquidMarketRadar:
                         break
                     self.gatekeeper.add_hot_coin(coin=coin, day_volume_usd=day_vol)
             except Exception as exc:
+                msg = str(exc)
+                if "429" in msg or "Too Many Requests" in msg:
+                    print("[RADAR WARN] Hyperliquid giới hạn 429, tạm nghỉ 60s để hồi hạn mức...")
+                    time.sleep(60.0)
+                    continue
                 print(f"[RADAR WARN] Lỗi quét Hot-Slot: {exc}")
-            time.sleep(self.poll_interval)
+            time.sleep(max(15.0, float(self.poll_interval)))
+
 
 
 SESSION_OPENED_SYMBOLS: set[str] = set()
