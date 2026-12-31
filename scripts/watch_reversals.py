@@ -228,24 +228,67 @@ def extract_position_state(pos: Mapping[str, Any]) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 # Gọi Hyperliquid Info API (l2Book + recentTrades + candleSnapshot) & SQLite 1s
 # ---------------------------------------------------------------------------
+_HL_INFO_CACHE: dict[Any, tuple[float, Any]] = {}
+_HL_429_COOLDOWN_UNTIL: float = 0.0
+
+
 def post_hl_info(payload: Mapping[str, Any], timeout: float = 6.0, retries: int = 2) -> Any:
+    global _HL_429_COOLDOWN_UNTIL
+    now_ts = time.time()
+    req_type = str(payload.get("type") or "")
+    cache_key: Any = None
+    ttl = 0.0
+
+    if req_type == "candleSnapshot":
+        req = payload.get("req") if isinstance(payload.get("req"), Mapping) else {}
+        coin = str(req.get("coin") or "")
+        interval = str(req.get("interval") or "")
+        span_min = round((int(req.get("endTime", 0)) - int(req.get("startTime", 0))) / 60000)
+        cache_key = ("candleSnapshot", coin, interval, span_min)
+        ttl_map = {"1m": 12.0, "3m": 20.0, "5m": 30.0, "15m": 60.0, "30m": 90.0, "1h": 180.0, "4h": 300.0}
+        ttl = ttl_map.get(interval, 15.0)
+        if cache_key in _HL_INFO_CACHE:
+            cached_ts, cached_val = _HL_INFO_CACHE[cache_key]
+            if (now_ts - cached_ts) <= ttl:
+                return cached_val
+
+    if now_ts < _HL_429_COOLDOWN_UNTIL:
+        if cache_key is not None and cache_key in _HL_INFO_CACHE:
+            cached_ts, cached_val = _HL_INFO_CACHE[cache_key]
+            if (now_ts - cached_ts) <= 600.0:
+                return cached_val
+        raise RuntimeError(f"HL info cooldown 429 ({req_type})")
+
     body = json.dumps(dict(payload)).encode("utf-8")
     last_err: Exception | None = None
     for attempt in range(retries + 1):
         try:
-            req = urllib.request.Request(
+            req_obj = urllib.request.Request(
                 HL_INFO_URL,
                 data=body,
                 headers={"Content-Type": "application/json"},
                 method="POST",
             )
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
-                return json.loads(resp.read().decode("utf-8"))
+            with urllib.request.urlopen(req_obj, timeout=timeout) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+                if cache_key is not None:
+                    if len(_HL_INFO_CACHE) > 200:
+                        _HL_INFO_CACHE.clear()
+                    _HL_INFO_CACHE[cache_key] = (time.time(), data)
+                return data
         except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, ValueError) as exc:
             last_err = exc
+            is_429 = (getattr(exc, "code", None) == 429) or ("429" in str(exc))
+            if is_429:
+                _HL_429_COOLDOWN_UNTIL = time.time() + 25.0
+                if cache_key is not None and cache_key in _HL_INFO_CACHE:
+                    cached_ts, cached_val = _HL_INFO_CACHE[cache_key]
+                    if (time.time() - cached_ts) <= 600.0:
+                        return cached_val
+                break
             if attempt < retries:
                 time.sleep(0.25 * (attempt + 1))
-    raise RuntimeError(f"HL info request failed ({payload.get('type')}): {last_err}")
+    raise RuntimeError(f"HL info request failed ({req_type}): {last_err}")
 
 
 def _load_db_fallback_trades(
