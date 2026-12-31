@@ -324,8 +324,8 @@ def run_crypto_council(
     fast_council = os.getenv("FAST_COUNCIL", "1").strip() != "0"
 
     judge_system_prompt = (
-        "Bạn là Trưởng Hội đồng Giao dịch Phái sinh Hyperliquid (đòn bẩy 3x, Hard SL -6.0% PnL, "
-        "chốt hòa vốn tự động khi lãi chạm +2.5% về +0.35%, phí khứ hồi ~0.07%). "
+        "Bạn là Trưởng Hội đồng Giao dịch Phái sinh Hyperliquid (đòn bẩy 3x, Hard SL -5.0% PnL, "
+        "chốt hòa vốn tự động khi lãi chạm +2.5% về +0.55%, phí khứ hồi ~0.07%). "
         "Nhiệm vụ của bạn là phân tích tổng hợp cấu trúc đa khung (1m-4h), độ giãn của sóng (RSI 1h) và dòng tiền cá voi để ra quyết định xác suất thắng cao, "
         "không bị trói buộc cứng nhắc bởi một khung thời gian đơn lẻ nhưng phải tránh đu theo xu hướng đã cạn lực.\n\n"
         "NGUYÊN TẮC ĐÁNH GIÁ 4 LỚP CỦA THẨM PHÁN:\n"
@@ -351,7 +351,7 @@ def run_crypto_council(
         judge_user_prompt = (
             f"Cặp: {symbol} | Ngày: {trade_date}\n"
             f"Dữ liệu thị trường live:\n{ctx_text}\n\n"
-            "Hãy đối chiếu nhanh cấu trúc đa khung (15m/1h/RSI), sổ lệnh L2 và dòng tiền Taker/Whale/OI/Hawkes, "
+            "Hãy đối chiếu nhanh cấu trúc đa khung (5m/15m/1h/RSI), sổ lệnh L2 và dòng tiền Taker/Whale/OI/Hawkes, "
             "viết tối đa 4 câu lập luận sắc bén rồi kết thúc bằng đúng 2 dòng:\n"
             "CONFIDENCE: 0.xx\n"
             "FINAL_DECISION: BUY (hoặc SELL hoặc HOLD)"
