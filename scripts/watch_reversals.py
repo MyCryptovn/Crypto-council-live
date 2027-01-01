@@ -615,8 +615,21 @@ def evaluate_hl_exit(
                 f"NEW_TRADE_WARMUP({remain_min}m_left) pnl={pnl_pct:+.2f}% align={flow.aligned_with_side:+.2f}",
             )
 
-        # 3a. Chống cưa chân bàn: chưa từng có lãi (peak <= +0.35%), âm quá -3.00% và gãy 1m+15m hoặc gãy live 1h EMA21
-        if (
+        # 3a. Chống cưa chân bàn & lệnh chết lâm sàng (peak <= +0.35%): cắt sớm trước khi chạm Hard SL -5.0%
+        if peak_pnl <= 0.35:
+            if pnl_pct <= -2.65 and (htf_live_broken or mid_tf_broken):
+                return (
+                    True,
+                    f"HL_DEAD_BLEED_CUT pnl={pnl_pct:+.2f}% peak={peak_pnl:+.2f}% "
+                    f"align={flow.aligned_with_side:+.2f} hk={flow.hawkes_counter:.2f}",
+                )
+            if pnl_pct <= -3.50 and flow.aligned_with_side <= 0.05:
+                return (
+                    True,
+                    f"HL_UNSUPPORTED_BLEED_CUT pnl={pnl_pct:+.2f}% peak={peak_pnl:+.2f}% "
+                    f"align={flow.aligned_with_side:+.2f} n_tr={flow.trade_count}",
+                )
+        elif (
             pnl_pct <= config.slow_bleed_pnl_pct
             and (htf_live_broken or (mid_tf_broken and minor_flip))
         ):
@@ -941,19 +954,6 @@ def run_watch_cycle(
     cache: dict[str, Any] = {}          # mids + meta + nến, dùng chung cả vòng
     now_ms = int(time.time() * 1000)
 
-    # Nạp StateEngine để đối chiếu luật SL/TP/Time-exit chung với bridge_council
-    sys_positions: dict[str, Any] = {}
-    sys_state = None
-    se = None
-    if HAS_TRADING_SYSTEM:
-        try:
-            se = StateEngine()
-            sys_state = se.snapshot()
-            for sp in sys_state.open_positions:
-                sys_positions[normalize_hl_coin(sp.symbol)] = sp
-        except Exception:
-            sys_state = None
-
     for pos in positions:
         if not _is_active_trade(pos):
             continue
@@ -998,17 +998,21 @@ def run_watch_cycle(
         dir_4h = tf.get("4h", {}).get("trend")
         dir_15m = tf.get("15m", {}).get("trend")
         m1_dir = tf.get("1m", {}).get("trend")
-
-        htf_checks = [d for d in (dir_1h, dir_4h) if d in ("UP", "DOWN")]
-        if htf_checks:
-            expected = "UP" if side == "LONG" else "DOWN"
-            state["htf_same_direction"] = all(d == expected for d in htf_checks)
-
         if dir_15m in ("UP", "DOWN"):
             state["mid_tf_broken"] = (side == "LONG" and dir_15m == "DOWN") or (side == "SHORT" and dir_15m == "UP")
 
         if m1_dir in ("UP", "DOWN"):
             state["minor_candle_flip"] = (side == "LONG" and m1_dir == "DOWN") or (side == "SHORT" and m1_dir == "UP")
+
+        e21_15m = _to_float(tf.get("15m", {}).get("ema21"))
+        if e21_15m > 0 and px > 0 and state.get("minor_candle_flip"):
+            if (side == "LONG" and px < e21_15m * 0.9992) or (side == "SHORT" and px > e21_15m * 1.0008):
+                state["mid_tf_broken"] = True
+        
+        htf_checks = [d for d in (dir_1h, dir_4h) if d in ("UP", "DOWN")]
+        if htf_checks:
+            expected = "UP" if side == "LONG" else "DOWN"
+            state["htf_same_direction"] = all(d == expected for d in htf_checks)
 
         e21_1h = _to_float(tf.get("1h", {}).get("ema21"))
         htf_live_broken = False
@@ -1070,6 +1074,7 @@ def run_watch_cycle(
                 pos["entry_reason"] = pos["reason"]
             pos["reason"] = reason.split(" ")[0]
             pos["close_reason"] = reason
+            closed_this_round += 1:
             logs.append(f"  -> ĐÓNG LỆNH: {coin} {side} ({reason})")
             _sync_close_to_state_engine(coin, px, pos["reason"])
 
