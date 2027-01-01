@@ -1191,6 +1191,7 @@ def _build_rich_council_context(ticker: str, alt_sym: str) -> dict:
     long_ok = (memory_block_reason is None)
     short_ok = (memory_block_reason is None)
 
+    trap_warnings = []
     elite_long_cnt = elite_short_cnt = trap_long_cnt = trap_short_cnt = 0
     try:
         from scripts.smart_wallet_memory import SMART_WALLET_MEM
