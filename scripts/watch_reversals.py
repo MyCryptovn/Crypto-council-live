@@ -603,11 +603,6 @@ def evaluate_hl_exit(
             f"align={flow.aligned_with_side:+.2f} hk={flow.hawkes_counter:.2f} big={opposed_large_notional:.0f}",
         )
     ):
-        return (
-            True,
-            f"HL_LOCK_PROFIT_EXIT pnl={pnl_pct:+.2f}% give={giveback_pct:.2f}% "
-            f"align={flow.aligned_with_side:+.2f} hk={flow.hawkes_counter:.2f} big={opposed_large_notional:.0f}",
-        )
 
     # 3. Đang âm (từ Hard SL tới 0%): kết hợp Hawkes + cấu trúc 1m/15m/1h + biến động OI
     if config.hard_sl_pnl_pct < pnl_pct < 0.0:
