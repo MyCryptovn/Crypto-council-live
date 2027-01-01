@@ -314,7 +314,7 @@ def run_crypto_council(
 ) -> dict[str, Any]:
     """
     Hội đồng thuần Gemini cho Hyperliquid Perps (tối ưu 1 lượt gọi ở chế độ FAST_COUNCIL):
-    - Phân tích trực tiếp dữ liệu đa khung + Taker Flow + Whale + OI và chốt BUY / SELL / HOLD trong ~3-5s.
+    - Phân tích trực tiếp dữ liệu đa khung + Taker Flow + Whale + OI và chốt BUY / SELL / HOLD trong -5s~8s.
     """
     if isinstance(market_context, Mapping):
         ctx_text = json.dumps(dict(market_context), ensure_ascii=False, separators=(",", ":"))
@@ -326,13 +326,13 @@ def run_crypto_council(
     judge_system_prompt = (
         "Bạn là Trưởng Hội đồng Giao dịch Phái sinh Hyperliquid (đòn bẩy 3x, Hard SL -5.0% PnL, "
         "chốt hòa vốn tự động khi lãi chạm +2.5% về +0.55%, phí khứ hồi ~0.07%). "
-        "Nhiệm vụ của bạn là phân tích tổng hợp cấu trúc đa khung (1m-4h), độ giãn của sóng (RSI 1h) và dòng tiền cá voi để ra quyết định xác suất thắng cao, "
+        "Nhiệm vụ của bạn là phân tích tổng hợp cấu trúc đa khung (1m-15m-1h-4h), độ giãn của sóng (RSI 15m,1h) và dòng tiền cá voi để ra quyết định xác suất thắng cao, "
         "không bị trói buộc cứng nhắc bởi một khung thời gian đơn lẻ nhưng phải tránh đu theo xu hướng đã cạn lực.\n\n"
         "NGUYÊN TẮC ĐÁNH GIÁ 4 LỚP CỦA THẨM PHÁN:\n"
         "Chỉ trả về HOLD ngay lập tức nếu `allow_long_abc=False` và `allow_short_abc=False` (đang bị khóa Cooldown hoặc trần lỗ ngày). Với các trường hợp còn lại, hãy cân nhắc tổng hợp 4 yếu tố:\n"
         "1. Cấu trúc đa khung & Lật kèo bắt bẫy thanh khoản (Yếu tố A):\n"
         "- Chế độ Thuận xu hướng: Ưu tiên khi 15m/1h đồng thuận, OI tăng kèm dòng tiền chủ động.\n"
-        "- Chế độ Đánh huyệt / Lật kèo (Trap Reversal): Được phép đánh ngược khung 1h hoặc vào lệnh tại vùng RSI 1h cực đoan (>= 74 hoặc <= 27) KHI VÀ CHỈ KHI có bằng chứng bẫy thanh khoản / ví thông minh đảo chiều: `smart_wallets >= 1`, HOẶC dòng tiền cá voi `whale` bùng nổ ngược chiều kèm `CVD 15s/30s` đảo dấu, sổ lệnh `OBI` hấp thụ hoặc `oi_chg < 0` (quét thanh lý). Nếu thiếu dòng tiền cá voi xác nhận, cấm chặn đầu tàu ngược sóng 15m/1h.\n"
+        "- Chế độ Đánh huyệt / Lật kèo (Trap Reversal): Được phép đánh ngược khung 1h hoặc vào lệnh tại vùng RSI 1h cực đoan (>= 76 hoặc <= 26) KHI VÀ CHỈ KHI có bằng chứng bẫy thanh khoản / ví thông minh đảo chiều: `smart_wallets >= 1`, HOẶC dòng tiền cá voi `whale` bùng nổ ngược chiều kèm `CVD 15s/30s` đảo dấu, sổ lệnh `OBI` hấp thụ hoặc `oi_chg < 0` (quét thanh lý). Nếu thiếu dòng tiền cá voi xác nhận, cấm chặn đầu tàu ngược sóng 15m/1h.\n"
         "- Chế độ Đảo chiều đỉnh/đáy kiệt sức (Counter-Trend Reversal): CHỈ ĐƯỢC PHÉP vào lệnh ngược khung 1h khi hội tụ ĐỦ cả 3 điều kiện: (a) xu hướng cũ đã kéo dài vào vùng kiệt sức thực sự (RSI 1h >= 75 để SHORT đỉnh, hoặc RSI 1h <= 26 để LONG đáy); (b) khung 15m đã xác nhận gãy cấu trúc/hết đà (TUYỆT ĐỐI CẤM bắt đỉnh/đáy sớm chỉ vì 1 nhịp xả/bơm đơn lẻ trên khung 1m/1s trong khi cả 15m và 1h vẫn đang đồng thuận xu hướng cũ); VÀ (c) dòng tiền cá voi (`z_30s`, `CVD`, `taker_buy`) đảo chiều mạnh xác nhận kết thúc sóng.\n"
         "2. Sổ lệnh L2 & Kháng cự/Hỗ trợ (Yếu tố B):\n"
         "- Dùng `orderbook_imbalance` làm tín hiệu tham khảo bổ trợ (ưu tiên LONG khi >= -0.05, SHORT khi <= +0.05), nhưng không tự ý bỏ kèo đẹp nếu tường kê lệnh mỏng hoặc đang bị dòng tiền chủ động ăn xuyên qua.\n"
@@ -341,6 +341,9 @@ def run_crypto_council(
         "- Khi Gate 1 đã xác nhận dòng tiền cá voi bùng nổ, không từ chối kèo chỉ vì thanh khoản 15s/5s hạ nhiệt sau cú quét; chỉ loại nếu dòng tiền 5s đầu nến đảo chiều xả/bơm ngược.\n"
         "4. Dòng tiền khớp lệnh thật & Chống bẫy cá mập (Yếu tố D - Bắt buộc tôn trọng):\n"
         "- So sánh `whale` (dòng tiền ròng 30s) với chính `whale_threshold` của mã đó (nếu thiếu thì lấy mốc $15,000): Với LONG, tránh vào nếu `taker_buy < 45%` hoặc cá voi xả ròng mạnh (`whale <= -1.2 * whale_threshold`, bẫy bull-trap). Với SHORT, tránh vào nếu `taker_buy > 55%` hoặc cá voi gom ròng mạnh (`whale >= +1.2 * whale_threshold`, bẫy bear-trap).\n"
+        "5. Trí nhớ Lịch sử & Cấu trúc nến N-1 vs N (Yếu tố E):\n"
+        "- Kiểm tra `trade_memory_insights`: nếu mã này vừa cắt lỗ một chiều trong 4h (`avoid_repeat_side`) hoặc chuỗi thua >= 3 lệnh (`loss_streak`), yêu cầu bằng chứng dòng tiền vượt trội mới được vào lệnh.\n"
+        "- Kiểm tra `candle_n1_vs_n`: tránh BUY nếu nến N-1 rút râu trên >= 55% (`upper_wick_trap`) hoặc nến N thủng 50% thân nến N-1 (`bull_breakout_failed`); tránh SELL nếu nến N-1 rút râu dưới >= 55% (`lower_wick_trap`) hoặc nến N bật vượt 50% thân nến N-1 (`bear_breakdown_failed`).\n"
         "CONFIDENCE: 0.xx\n"
         "FINAL_DECISION: BUY (hoặc SELL hoặc HOLD)"
     )
