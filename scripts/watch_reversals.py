@@ -16,7 +16,6 @@ from typing import Any, Iterable, Mapping
 try:
     from scripts.trading_system.state_engine import StateEngine
     from scripts.trading_system.paper_gate import PaperGate
-    from scripts.trading_system.reflex_engine import manage_open_position
     HAS_TRADING_SYSTEM = True
 except Exception:
     HAS_TRADING_SYSTEM = False
@@ -383,18 +382,20 @@ def compute_hl_book_imbalance(book: Mapping[str, Any] | None, top_levels: int = 
     bid_notional = 0.0
     ask_notional = 0.0
 
-    for lvl in list(bids)[:top_levels]:
+    for i, lvl in enumerate(list(bids)[:top_levels]):
         if isinstance(lvl, Mapping):
-            bid_notional += max(0.0, _to_float(lvl.get("px")) * _to_float(lvl.get("sz")))
+            w = 1.0 / (1.0 + 0.35 * i)
+            bid_notional += w * max(0.0, _to_float(lvl.get("px")) * _to_float(lvl.get("sz")))
 
-    for lvl in list(asks)[:top_levels]:
+    for i, lvl in enumerate(list(asks)[:top_levels]):
         if isinstance(lvl, Mapping):
-            ask_notional += max(0.0, _to_float(lvl.get("px")) * _to_float(lvl.get("sz")))
+            w = 1.0 / (1.0 + 0.35 * i)
+            ask_notional += w * max(0.0, _to_float(lvl.get("px")) * _to_float(lvl.get("sz")))
 
     denom = bid_notional + ask_notional
     if denom <= 0.0:
         return 0.0
-    return max(-3.0, min(1.0, (bid_notional - ask_notional) / denom))
+    return max(-1.0, min(1.0, (bid_notional - ask_notional) / denom))
 
 
 def compute_hl_flow_snapshot(
@@ -561,8 +562,14 @@ def evaluate_hl_exit(
             True,
             f"HL_PROTECT_PROFIT_EXIT pnl={pnl_pct:+.2f}% peak={peak_pnl:+.2f}% align={flow.aligned_with_side:+.2f}",)
             
-    # 1. Đang có lãi và bị giật ngược (nếu đỉnh lãi >= +5% thì siết giveback còn 2.0% để không nhả nửa lãi)
-    dyn_giveback_thr = 2.00 if peak_pnl >= 5.00 else config.giveback_exit_pct
+    # 1. Đang có lãi và bị giật ngược: nới biên chịu hồi theo ATR% 1m nếu chưa có cá voi / Hawkes ngược chiều
+    atr_pct_1m = _to_float(state.get("atr_pct_1m"))
+    base_giveback_thr = 2.00 if peak_pnl >= 5.00 else config.giveback_exit_pct
+    if has_big_counter_burst or has_hawkes_surge:
+        dyn_giveback_thr = base_giveback_thr
+    else:
+        dyn_giveback_thr = min(3.40, max(base_giveback_thr, atr_pct_1m * 2.35))
+
     if (
         pnl_pct >= config.min_pnl_giveback
         and giveback_pct >= dyn_giveback_thr
@@ -571,18 +578,29 @@ def evaluate_hl_exit(
     ):
         return (
             True,
-            f"HL_GIVEBACK_EXIT pnl={pnl_pct:+.2f}% give={giveback_pct:.2f}% "
+            f"HL_GIVEBACK_EXIT pnl={pnl_pct:+.2f}% give={giveback_pct:.2f}%(thr={dyn_giveback_thr:.2f}%) "
             f"align={flow.aligned_with_side:+.2f} hk={flow.hawkes_counter:.2f}({flow.hawkes_accel:+.2f}) big={opposed_large_notional:.0f}",
         )
 
-    # 2. Đang có lãi lớn (>= +4.5% ở 3x) -> Chỉ khóa lãi khi có cá voi xả ngược thật HOẶC gãy cấu trúc 15m (tránh cắt non khi big=0)
+    # 2. Đang có lãi lớn (>= +4.5% ở 3x) -> Khóa lãi linh hoạt theo ATR% khi big=0, siết chặt ngay khi có cá voi ngược chiều
+    dyn_lock_giveback = (
+        config.lock_profit_giveback_pct
+        if (has_big_counter_burst or has_hawkes_surge)
+        else min(3.50, max(config.lock_profit_giveback_pct, atr_pct_1m * 2.40))
+    )
     if (
         pnl_pct >= config.lock_profit_pnl_pct
-        and giveback_pct >= config.lock_profit_giveback_pct
+        and giveback_pct >= dyn_lock_giveback
         and (
             (has_big_counter_burst and flow.aligned_with_side <= -0.15)
             or (mid_tf_broken and flow.aligned_with_side <= config.lock_profit_min_align)
             or (mid_tf_broken and flow.hawkes_counter >= config.hawkes_lock_profit_thr and flow.hawkes_accel > 0.15)
+        )
+    ):
+        return (
+            True,
+            f"HL_LOCK_PROFIT_EXIT pnl={pnl_pct:+.2f}% give={giveback_pct:.2f}%(thr={dyn_lock_giveback:.2f}%) "
+            f"align={flow.aligned_with_side:+.2f} hk={flow.hawkes_counter:.2f} big={opposed_large_notional:.0f}",
         )
     ):
         return (
@@ -717,7 +735,7 @@ def _rsi(closes: list[float], n: int = 14) -> float | None:
 
 
 def hl_candle_summary(coin: str, interval: str, minutes: int, now_ms: int) -> dict:
-    """Nến đã đóng -> EMA9/EMA21/RSI14. Chỉ đọc."""
+    """Nến đã đóng -> EMA9/EMA21/RSI14/ATR%. Chỉ đọc."""
     start = now_ms - minutes * 60_000
     rows = post_hl_info(
         {
@@ -746,6 +764,19 @@ def hl_candle_summary(coin: str, interval: str, minutes: int, now_ms: int) -> di
     e21 = _ema(closes[-60:], 21)
     if e9 is None or e21 is None:
         return {"valid": False, "n": len(closes)}
+
+    tr_pcts: list[float] = []
+    for idx in range(1, len(closed)):
+        prev_c = _to_float(closed[idx - 1].get("c"))
+        hi = _to_float(closed[idx].get("h"))
+        lo = _to_float(closed[idx].get("l"))
+        cur_c = _to_float(closed[idx].get("c"))
+        if prev_c > 0 and hi > 0 and lo > 0 and cur_c > 0:
+            tr = max(hi - lo, abs(hi - prev_c), abs(lo - prev_c))
+            tr_pcts.append((tr / prev_c) * 100.0 * LEVERAGE)
+    atr_window = tr_pcts[-14:]
+    atr_pct = (sum(atr_window) / len(atr_window)) if atr_window else 0.0
+
     return {
         "valid": True,
         "n": len(closes),
@@ -753,6 +784,7 @@ def hl_candle_summary(coin: str, interval: str, minutes: int, now_ms: int) -> di
         "ema9": e9,
         "ema21": e21,
         "rsi14": _rsi(closes),
+        "atr_pct": round(atr_pct, 4),
         "trend": "UP" if e9 > e21 else "DOWN",
     }
 
@@ -991,20 +1023,10 @@ def run_watch_cycle(
         state["htf_live_broken"] = htf_live_broken
         if htf_live_broken:
             state["htf_same_direction"] = False
+        state["atr_pct_1m"] = _to_float(tf.get("1m", {}).get("atr_pct"))
+        state["atr_pct_15m"] = _to_float(tf.get("15m", {}).get("atr_pct"))
 
-        # 1. Kiểm tra trước bằng luật chuẩn của reflex_engine (HARD_SL / TP / MAX_HOLD)
-        reflex_reason = None
-        if sys_state is not None and coin in sys_positions:
-            try:
-                raw_reflex = manage_open_position(sys_positions[coin], px, sys_state)
-                if raw_reflex and raw_reflex != "HARD_SL" and cur_pnl >= 0.50:
-                    reflex_reason = raw_reflex
-                if se is not None:
-                    se.save()
-            except Exception:
-                reflex_reason = None
-
-        # 2. Kiểm tra tiếp bằng dòng tiền thực tế L2 + recentTrades + Hawkes Process
+        # Kiểm tra bằng dòng tiền thực tế L2 + recentTrades + Hawkes Process
         try:
             book, trades = fetch_hl_market_flow_inputs(
                 coin=coin,
@@ -1028,16 +1050,10 @@ def run_watch_cycle(
                 from smart_wallet_memory import evaluate_watch_smart_wallets
             state["smart_wallet_info"] = evaluate_watch_smart_wallets(trades, side)
 
-            if reflex_reason:
-                should_exit, reason = True, f"REFLEX_{reflex_reason} pnl={cur_pnl:+.2f}%"
-            else:
-                should_exit, reason = evaluate_hl_exit(state=state, flow=flow, config=config, pos_ref=pos)
+            should_exit, reason = evaluate_hl_exit(state=state, flow=flow, config=config, pos_ref=pos)
         except Exception as exc:
-            if reflex_reason:
-                should_exit, reason = True, f"REFLEX_{reflex_reason} pnl={cur_pnl:+.2f}%"
-            else:
-                logs.append(f"  [HL] {coin} {side} warn=flow {exc} -> GIỮ LỆNH AN TOÀN")
-                continue
+            logs.append(f"  [HL] {coin} {side} warn=flow {exc} -> GIỮ LỆNH AN TOÀN")
+            continue
 
         oi_txt = f"{ctx['oi_usd']:,.0f}" if ctx["oi_usd"] else "NA"
         logs.append(
