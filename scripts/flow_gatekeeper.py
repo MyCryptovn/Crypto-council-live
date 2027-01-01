@@ -894,8 +894,8 @@ class HyperliquidFlowGatekeeper:
                     if b.delta_usd >= whale_thr:
                         whale_bar_hits += 1
 
-            tracker_dict = getattr(getattr(self, "tracker", None), "smart_wallets", None)
-            elite_same, elite_opp = SMART_WALLET_MEM.inspect_wallets(
+                        tracker_dict = getattr(getattr(self, "tracker", None), "smart_wallets", None)
+            elite_same, elite_opp, trap_same, trap_opp = SMART_WALLET_MEM.inspect_with_traps(
                 list(same_wallets_set), list(opp_wallets_set), tracker_dict
             )
 
@@ -905,6 +905,14 @@ class HyperliquidFlowGatekeeper:
                 return (
                     False,
                     f"VETO: Ví Smart Wallet win-rate cao đánh ngược chiều ({top_addr[:8]}.. WR={top_info['win_rate']}%)",
+                )
+
+            # Nếu chỉ có cụm ví FOMO/bẫy (>= 2 ví WR <= 36%) lao vào mà không có ví thắng đi cùng -> VETO
+            if len(trap_same) >= 2 and not elite_same:
+                t_addr, t_info = trap_same[0]
+                return (
+                    False,
+                    f"VETO: Bẫy FOMO ({len(trap_same)} ví bot/thua lỗ lao vào, vd {t_addr[:8]}.. WR={t_info['win_rate']}%)",
                 )
 
             whale_counter_cnt = len(opp_wallets_set) if opp_wallets_set else whale_bar_hits
@@ -1446,11 +1454,20 @@ class HyperliquidFlowGatekeeper:
         total_15s = buy_15s + sell_15s
         vol_15s = sum(b.total_vol_usd for b in recent_15s)
 
+        try:
+            from scripts.smart_wallet_memory import SMART_WALLET_MEM
+        except ImportError:
+            from smart_wallet_memory import SMART_WALLET_MEM
+
         has_full_baseline = len(deltas_3s) >= MIN_HISTORY_SEC
         if has_full_baseline:
-            rolling_30s = np.convolve(deltas_3s, np.ones(10), mode="valid")
-            mean_30s = np.mean(rolling_30s)
-            std_30s = np.std(rolling_30s) + 1e-6
+            # Dùng cửa sổ 20 phút gần nhất (400 nến 3s) & giới hạn biên độ nhiễu để Z30s không bị xẹp sau cú sập lớn
+            deltas_local = deltas_3s[-400:]
+            rolling_30s = np.convolve(deltas_local, np.ones(10), mode="valid")
+            mean_30s = float(np.mean(rolling_30s))
+            raw_std = float(np.std(rolling_30s))
+            robust_std = float(np.percentile(np.abs(rolling_30s - mean_30s), 85)) * 1.65
+            std_30s = (min(raw_std, robust_std) if robust_std > 1e-6 else raw_std) + 1e-6
             z_30s = (cvd_30s - mean_30s) / std_30s
             buy_dominance = (buy_15s / total_15s) if total_15s > 0 else 0.5
         else:
@@ -1458,15 +1475,24 @@ class HyperliquidFlowGatekeeper:
             z_30s = (buy_dominance - 0.5) * 30.0 if total_15s > 0 else 0.0
 
         whale_thr = self._get_whale_threshold(coin)
-        # Đồng bộ half_life_sec=15.0 với _build_coin_diag
         h_buy, h_sell, accel_buy, accel_sell = self._compute_hawkes_metrics(
             recent_30s, whale_thr, half_life_sec=15.0, accel_lag_sec=8.0
         )
 
         buyers_15s = set().union(*(b.whale_buyers for b in recent_15s))
         sellers_15s = set().union(*(b.whale_sellers for b in recent_15s))
-        smart_buyers = [w for w in buyers_15s if w in self.tracker.smart_wallets]
-        smart_sellers = [w for w in sellers_15s if w in self.tracker.smart_wallets]
+        buyers_30s = set().union(*(b.whale_buyers for b in recent_30s))
+        sellers_30s = set().union(*(b.whale_sellers for b in recent_30s))
+
+        elite_pool = SMART_WALLET_MEM.elite_wallets
+        trap_pool = SMART_WALLET_MEM.trap_wallets
+
+        smart_buyers = [w for w in buyers_15s if w in self.tracker.smart_wallets or w in elite_pool]
+        smart_sellers = [w for w in sellers_15s if w in self.tracker.smart_wallets or w in elite_pool]
+        smart_buyers_30s = [w for w in buyers_30s if w in self.tracker.smart_wallets or w in elite_pool]
+        smart_sellers_30s = [w for w in sellers_30s if w in self.tracker.smart_wallets or w in elite_pool]
+        trap_buyers_30s = [w for w in buyers_30s if w in trap_pool]
+        trap_sellers_30s = [w for w in sellers_30s if w in trap_pool]
 
         hawkes_fast_long = (h_buy >= 1.15 and accel_buy >= -0.15) or (h_buy >= 2.0 and accel_buy > 0.25)
         hawkes_fast_short = (h_sell >= 1.15 and accel_sell >= -0.15) or (h_sell >= 2.0 and accel_sell > 0.25)
@@ -1589,21 +1615,56 @@ class HyperliquidFlowGatekeeper:
         )
         pullback_short = trend_pullback_short or early_top_short
 
+        # Cổng 3: Sóng gom/xả bền bỉ (Grind-up/down) có Ví thắng cao tham gia (không cần 1 lệnh cá voi đơn lẻ khổng lồ)
+        grind_flow_min = max(3_000.0, whale_thr * 0.22)
+        smart_grind_long = (
+            len(smart_buyers_30s) >= 1
+            and len(smart_buyers_30s) > len(trap_buyers_30s)
+            and z_30s >= 1.35
+            and cvd_30s >= grind_flow_min
+            and cvd_15s > 0
+            and h_buy >= 0.75
+            and obi_now >= -0.15
+            and (not wave["valid"] or wave["trend_1h"] != "DOWN" or wave.get("trend_15m") == "UP")
+        )
+        smart_grind_short = (
+            len(smart_sellers_30s) >= 1
+            and len(smart_sellers_30s) > len(trap_sellers_30s)
+            and z_30s <= -1.35
+            and cvd_30s <= -grind_flow_min
+            and cvd_15s < 0
+            and h_sell >= 0.75
+            and obi_now <= 0.15
+            and (not wave["valid"] or wave["trend_1h"] != "UP" or wave.get("trend_15m") == "DOWN")
+        )
+
+        trap_fomo_long = len(trap_buyers_30s) >= 2 and len(smart_buyers_30s) == 0
+        trap_fomo_short = len(trap_sellers_30s) >= 2 and len(smart_sellers_30s) == 0
+
         if (
-            (use_fast_long or pullback_long or (z_30s >= 2.6 and has_whale_long and hawkes_cluster_long))
+            (use_fast_long or pullback_long or smart_grind_long or (z_30s >= 2.6 and has_whale_long and hawkes_cluster_long))
             and 0.06 <= px_pct <= 1.35
             and oi_pct > 0.002
             and vol_15s >= min_vol_15s
-            and (whale_net >= min_whale_net or (pullback_long and cvd_15s >= min_vol_15s * 0.45))
+            and (
+                whale_net >= min_whale_net
+                or (pullback_long and cvd_15s >= min_vol_15s * 0.45)
+                or (smart_grind_long and cvd_30s >= grind_flow_min)
+            )
             and not is_absorbed
             and not long_trap
+            and not trap_fomo_long
             and not block_top_long
             and not block_knife_long
             and not (obi_now < -0.60 and cvd_30s > 0)
         ):
-            mode = "HOT_ALTCOIN_FAST" if not has_full_baseline else ("SMART_MONEY_FAST_15S" if use_fast_long else "WHALE_CLUSTER_30S")
+            mode = (
+                "HOT_ALTCOIN_FAST"
+                if not has_full_baseline
+                else ("SMART_MONEY_FAST_15S" if use_fast_long else ("SMART_MONEY_GRIND_30S" if smart_grind_long else "WHALE_CLUSTER_30S"))
+            )
             hk_bonus = min(0.06, max(0.0, accel_buy * 0.03))
-            conf = min(0.95, 0.65 + (0.15 if smart_buyers else 0.0) + min(0.15, (z_30s - 2.0) * 0.04) + hk_bonus)
+            conf = min(0.95, 0.65 + (0.15 if smart_buyers_30s else 0.0) + min(0.15, (z_30s - 1.35) * 0.04) + hk_bonus)
             signal = FlowSignal(
                 coin=coin,
                 direction="LONG",
@@ -1618,26 +1679,35 @@ class HyperliquidFlowGatekeeper:
                 obi=round(obi_now, 3),
                 whale_count=len(unique_buyers),
                 whale_net_usd=round(whale_net, 1),
-                smart_wallets_involved=smart_buyers,
+                smart_wallets_involved=smart_buyers_30s,
                 confidence_score=round(conf, 2),
                 hawkes_intensity=round(h_buy, 2),
                 hawkes_accel=round(accel_buy, 2),
             )
-            
+
         elif (
-            (use_fast_short or pullback_short or (z_30s <= -2.1 and has_whale_short and hawkes_cluster_short))
+            (use_fast_short or pullback_short or smart_grind_short or (z_30s <= -2.1 and has_whale_short and hawkes_cluster_short))
             and -1.35 <= px_pct <= -0.06
             and oi_pct > -0.15
             and vol_15s >= min_vol_15s
-            and (whale_net <= -min_whale_net or (pullback_short and cvd_15s <= -min_vol_15s * 0.45))
+            and (
+                whale_net <= -min_whale_net
+                or (pullback_short and cvd_15s <= -min_vol_15s * 0.45)
+                or (smart_grind_short and cvd_30s <= -grind_flow_min)
+            )
             and not is_absorbed
             and not short_trap
+            and not trap_fomo_short
             and not block_early_short
             and not (obi_now > 0.60 and cvd_30s < 0)
         ):
-            mode = "HOT_ALTCOIN_FAST" if not has_full_baseline else ("SMART_MONEY_FAST_15S" if use_fast_short else "WHALE_CLUSTER_30S")
+            mode = (
+                "HOT_ALTCOIN_FAST"
+                if not has_full_baseline
+                else ("SMART_MONEY_FAST_15S" if use_fast_short else ("SMART_MONEY_GRIND_30S" if smart_grind_short else "WHALE_CLUSTER_30S"))
+            )
             hk_bonus = min(0.06, max(0.0, accel_sell * 0.03))
-            conf = min(0.95, 0.65 + (0.15 if smart_sellers else 0.0) + min(0.15, (abs(z_30s) - 2.0) * 0.04) + hk_bonus)
+            conf = min(0.95, 0.65 + (0.15 if smart_sellers_30s else 0.0) + min(0.15, (abs(z_30s) - 1.35) * 0.04) + hk_bonus)
             signal = FlowSignal(
                 coin=coin,
                 direction="SHORT",
@@ -1652,12 +1722,12 @@ class HyperliquidFlowGatekeeper:
                 obi=round(obi_now, 3),
                 whale_count=len(unique_sellers),
                 whale_net_usd=round(whale_net, 1),
-                smart_wallets_involved=smart_sellers,
+                smart_wallets_involved=smart_sellers_30s,
                 confidence_score=round(conf, 2),
                 hawkes_intensity=round(h_sell, 2),
                 hawkes_accel=round(accel_sell, 2),
             )
-
+            
         if signal is not None:
             self.last_alert_ts[coin] = now_ts
             if self.signal_queue.full():
