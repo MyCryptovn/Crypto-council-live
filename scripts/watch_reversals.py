@@ -1074,7 +1074,7 @@ def run_watch_cycle(
                 pos["entry_reason"] = pos["reason"]
             pos["reason"] = reason.split(" ")[0]
             pos["close_reason"] = reason
-            closed_this_round += 1:
+            closed_this_round += 1
             logs.append(f"  -> ĐÓNG LỆNH: {coin} {side} ({reason})")
             _sync_close_to_state_engine(coin, px, pos["reason"])
 
