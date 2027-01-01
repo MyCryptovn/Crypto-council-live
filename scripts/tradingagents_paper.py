@@ -628,13 +628,21 @@ def run_tradingagents(ticker: str, trade_date: str) -> str:
 
         veto_msg = ""
         avoid_side = ((mem_summary.get("coin_history") or {}).get("avoid_repeat_side")) if isinstance(mem_summary, dict) else None
+        elite_long = int(gate.get("elite_smart_wallets_long") or 0)
+        elite_short = int(gate.get("elite_smart_wallets_short") or 0)
+        trap_long = int(gate.get("trap_fomo_wallets_long") or 0)
+        trap_short = int(gate.get("trap_fomo_wallets_short") or 0)
 
-        if decision in {"SELL", "UNDERWEIGHT"} and t1h == "UP" and t15m == "UP" and (rsi1h is None or rsi1h < 74.0):
+        if decision in {"SELL", "UNDERWEIGHT"} and t1h == "UP" and t15m != "DOWN" and (rsi1h is None or rsi1h < 74.0) and elite_short == 0:
             rsi_txt = f"{rsi1h:.1f}" if rsi1h is not None else "?"
-            veto_msg = f"[Chốt chặn 15m/1h]: VETO SELL ngược sóng (15m=UP, 1h=UP, RSI1h={rsi_txt} < 74)"
-        elif decision in {"BUY", "OVERWEIGHT"} and t1h == "DOWN" and t15m == "DOWN" and (rsi1h is None or rsi1h > 26.0):
+            veto_msg = f"[Chốt chặn 15m/1h]: VETO SELL ngược sóng 1h=UP (15m={t15m or '?'}, RSI1h={rsi_txt}, elite_short=0)"
+        elif decision in {"BUY", "OVERWEIGHT"} and t1h == "DOWN" and t15m != "UP" and (rsi1h is None or rsi1h > 26.0) and elite_long == 0:
             rsi_txt = f"{rsi1h:.1f}" if rsi1h is not None else "?"
-            veto_msg = f"[Chốt chặn 15m/1h]: VETO BUY ngược sóng (15m=DOWN, 1h=DOWN, RSI1h={rsi_txt} > 26)"
+            veto_msg = f"[Chốt chặn 15m/1h]: VETO BUY ngược sóng 1h=DOWN (15m={t15m or '?'}, RSI1h={rsi_txt}, elite_long=0)"
+        elif decision in {"BUY", "OVERWEIGHT"} and trap_long >= 2 and elite_long == 0:
+            veto_msg = f"[Chốt chặn Ví Bẫy]: VETO BUY theo cụm {trap_long} ví FOMO/thua lỗ (elite_long=0)"
+        elif decision in {"SELL", "UNDERWEIGHT"} and trap_short >= 2 and elite_short == 0:
+            veto_msg = f"[Chốt chặn Ví Bẫy]: VETO SELL theo cụm {trap_short} ví bán tháo/thua lỗ (elite_short=0)"
         elif decision in {"BUY", "OVERWEIGHT"} and avoid_side == "BUY":
             veto_msg = f"[Chốt chặn Trí nhớ]: VETO lặp lại BUY trên {coin_only} (vừa cắt lỗ chiều BUY trong 4h gần đây)"
         elif decision in {"SELL", "UNDERWEIGHT"} and avoid_side == "SELL":
@@ -1183,32 +1191,32 @@ def _build_rich_council_context(ticker: str, alt_sym: str) -> dict:
     long_ok = (memory_block_reason is None)
     short_ok = (memory_block_reason is None)
 
-    trap_warnings = []
-    if memory_block_reason:
-        trap_warnings.append(memory_block_reason)
-    if not (trend_long or surge_long or early_long or whale_long):
-        trap_warnings.append(f"LƯU Ý NGỮ CẢNH LONG: Chưa đạt chuẩn thuận khung tự động (1m={tf_1m}, 5m={tf_5m}, 15m={tf_15m}, 1h={tf_1h}, vol={vol_ratio:.2f}x) -> Hội đồng tự cân nhắc nếu bắt đáy kiệt sức có cá voi gom.")
-    if not (trend_short or surge_short or early_short or whale_short):
-        trap_warnings.append(f"LƯU Ý NGỮ CẢNH SHORT: Chưa đạt chuẩn thuận khung tự động (1m={tf_1m}, 5m={tf_5m}, 15m={tf_15m}, 1h={tf_1h}, vol={vol_ratio:.2f}x) -> Hội đồng tự cân nhắc nếu xả đỉnh kiệt sức có cá voi bán.")
-    if rsi_1h >= 74:
-        trap_warnings.append(f"CẢNH BÁO ĐÀ TĂNG KÉO DÀI: RSI 1h={rsi_1h:.1f} vùng quá mua -> Tránh FOMO đuổi LONG; ưu tiên canh tín hiệu cá voi xả chốt đỉnh để SHORT đảo chiều.")
-    if rsi_1h <= 26:
-        trap_warnings.append(f"CẢNH BÁO ĐÀ GIẢM KÉO DÀI: RSI 1h={rsi_1h:.1f} vùng quá bán -> Tránh FOMO đuổi SHORT; ưu tiên canh tín hiệu cá voi gom đáy để LONG đảo chiều.")
-    if vol_ratio > 0 and vol_ratio < 0.75 and not (whale_long or whale_short):
-        trap_warnings.append(f"THANH KHOẢN YẾU: volume_ratio={vol_ratio:.2f} < 0.75 -> Dễ bị trượt giá hoặc kéo râu giả.")
-    if whale_long and not (trend_long or surge_long or early_long):
-        trap_warnings.append(f"XUNG LỰC CÁ VOI 3S LONG: Z={z_30s:+.2f}, OI={oi_chg:+.4f}%, 1m={tf_1m}.")
-    elif early_long and not trend_long:
-        trap_warnings.append(f"CHÂN SÓNG SỚM LONG: 1m+5m+15m đồng thuận UP kèm vol {vol_ratio:.2f}x và OB {ob_imb:+.2f}.")
-    elif surge_long and not trend_long:
-        trap_warnings.append(f"SURGE LONG: Volume nổ {vol_ratio:.2f}x kèm 5m+15m UP.")
+    elite_long_cnt = elite_short_cnt = trap_long_cnt = trap_short_cnt = 0
+    try:
+        from scripts.smart_wallet_memory import SMART_WALLET_MEM
+        gk = ACTIVE_GATEKEEPER
+        if gk is not None and hasattr(gk, "bars"):
+            bars_c = list(gk.bars.get(norm) or [])[-12:]
+            if bars_c:
+                b_set = set().union(*(b.whale_buyers for b in bars_c))
+                s_set = set().union(*(b.whale_sellers for b in bars_c))
+                e_pool = SMART_WALLET_MEM.elite_wallets
+                t_pool = SMART_WALLET_MEM.trap_wallets
+                elite_long_cnt = sum(1 for w in b_set if w in e_pool)
+                elite_short_cnt = sum(1 for w in s_set if w in e_pool)
+                trap_long_cnt = sum(1 for w in b_set if w in t_pool)
+                trap_short_cnt = sum(1 for w in s_set if w in t_pool)
+    except Exception:
+        pass
 
-    if whale_short and not (trend_short or surge_short or early_short):
-        trap_warnings.append(f"XUNG LỰC CÁ VOI 3S SHORT: Z={z_30s:+.2f}, OI={oi_chg:+.4f}%, 1m={tf_1m}.")
-    elif early_short and not trend_short:
-        trap_warnings.append(f"CHÂN SÓNG SỚM SHORT: 1m+5m+15m đồng thuận DOWN kèm vol {vol_ratio:.2f}x và OB {ob_imb:+.2f}.")
-    elif surge_short and not trend_short:
-        trap_warnings.append(f"SURGE SHORT: Volume nổ {vol_ratio:.2f}x kèm 5m+15m DOWN.")
+    if trap_long_cnt >= 2 and elite_long_cnt == 0:
+        trap_warnings.append(f"BẪY FOMO LONG: {trap_long_cnt} ví thua lỗ lao vào mua nhưng 0 ví Smart Wallet tham gia -> Cấm đuổi LONG.")
+    if trap_short_cnt >= 2 and elite_short_cnt == 0:
+        trap_warnings.append(f"BẪY BÁN THÁO SHORT: {trap_short_cnt} ví thua lỗ bán tháo nhưng 0 ví Smart Wallet bán -> Cấm đuổi SHORT.")
+    if elite_long_cnt >= 1:
+        trap_warnings.append(f"SMART WALLET GOM LONG: Có {elite_long_cnt} ví tỷ lệ thắng cao (>=62%) đang mua trong 30s.")
+    if elite_short_cnt >= 1:
+        trap_warnings.append(f"SMART WALLET XẢ SHORT: Có {elite_short_cnt} ví tỷ lệ thắng cao (>=62%) đang bán trong 30s.")
 
     context["anti_trap_gate"] = {
         "tf_1m": tf_1m,
@@ -1220,12 +1228,17 @@ def _build_rich_council_context(ticker: str, alt_sym: str) -> dict:
         "rsi_1h": round(rsi_1h, 2),
         "whale_3s_z10s": round(z_30s, 2),
         "whale_3s_oi_chg": round(oi_chg, 4),
+        "elite_smart_wallets_long": elite_long_cnt,
+        "elite_smart_wallets_short": elite_short_cnt,
+        "trap_fomo_wallets_long": trap_long_cnt,
+        "trap_fomo_wallets_short": trap_short_cnt,
         "daily_pnl_pct": round(daily_pnl_pct, 2),
         "allow_long_abc": long_ok,
         "allow_short_abc": short_ok,
         "warnings": trap_warnings or ["KHÔNG CÓ BẪY RÕ RÀNG"],
         "mandatory_instruction": (
-            "Ưu tiên bảo toàn vốn: đánh thuận sóng 15m/1h khi dòng tiền đồng thuận, hoặc mở lật kèo nhanh nếu có smart_wallets/cá voi bùng nổ xác nhận bẫy thanh khoản (quét SL/OI flush + CVD đảo chiều). "
+            "Ưu tiên bảo toàn vốn: đánh thuận sóng 15m/1h khi dòng tiền đồng thuận. "
+            "Cấm bắt đáy/đỉnh ngược khung 1h khi khung 15m đang đi ngang/điều chỉnh nếu elite_smart_wallets = 0. "
             "Cấm xuất quyết định mâu thuẫn với phần lập luận."
         ),
     }
