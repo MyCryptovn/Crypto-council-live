@@ -74,15 +74,15 @@ class HLWatchConfig:
     lock_profit_giveback_pct: float = 1.80
     lock_profit_min_align: float = -0.30
 
-    mild_loss_floor_pct: float = -3.5         # vùng âm -3.5% (giá -1.5%) giám sát dòng tiền cắt sớm
+    mild_loss_floor_pct: float = -3.0         # vùng âm -3.0% (giá -1.5%) giám sát dòng tiền cắt sớm
     mild_loss_cut_align: float = -0.55         # sổ lệnh + dòng tiền cùng đè ngược rõ
     mild_loss_burst_align: float = -0.35       # có cá voi đánh ngược hoặc Hawkes bùng lên
     min_age_before_flow_cut_sec: float = 480.0  # 8 phút đầu mở lệnh: tránh cắt non nhiễu mở nến
-    flow_cut_confirm_rounds: int = 6           # mặc định 6 vòng (~3 phút với chu kỳ 30s)
-    fast_cut_confirm_rounds: int = 4           # chỉ cần 4 vòng (~2 phút) nếu gãy 1m liên tiếp + Hawkes xấu + tụt OI
+    flow_cut_confirm_rounds: int = 4           # mặc định 4 vòng (~2 phút với chu kỳ 30s)
+    fast_cut_confirm_rounds: int = 4           # chỉ cần 4 vòng (~1 phút) nếu gãy 1m liên tiếp + Hawkes xấu + tụt OI
     slow_bleed_pnl_pct: float = -3.00          # âm quá -3.0% (giá -1.05%) mà chưa từng có lãi -> cắt
-    stale_loser_age_sec: float = 4500.0        # mở quá 75 phút mà vẫn âm >= -2.1% và chưa từng có lãi -> cắt
-    stale_loser_pnl_pct: float = -2.10
+    stale_loser_age_sec: float = 4500.0        # mở quá 75 phút mà vẫn âm >= -2.2% và chưa từng có lãi -> cắt
+    stale_loser_pnl_pct: float = -2.20
 
     
     @classmethod
@@ -309,7 +309,7 @@ def _load_db_fallback_trades(
             cur = conn.execute(
                 """
                 SELECT ts_sec, close_px, buy_vol_usd, sell_vol_usd
-                FROM flow_1s
+                FROM flow_3s
                 WHERE coin = ? AND ts_sec >= ? AND ts_sec <= ?
                 ORDER BY ts_sec ASC
                 """,
@@ -361,7 +361,7 @@ def fetch_hl_market_flow_inputs(
             if ts >= cutoff_ms:
                 recent_trades.append(dict(tr))
 
-    # Nếu REST recentTrades chỉ có quá ít mẫu (< 12 lệnh), bổ sung từ SQLite 1s nếu tươi
+    # Nếu REST recentTrades chỉ có quá ít mẫu (< 12 lệnh), bổ sung từ SQLite 3s nếu tươi
     if len(recent_trades) < 12 and flow_db_path:
         db_trades = _load_db_fallback_trades(flow_db_path, hl_coin, cutoff_ms, now_ms)
         if len(db_trades) > len(recent_trades):
@@ -394,7 +394,7 @@ def compute_hl_book_imbalance(book: Mapping[str, Any] | None, top_levels: int = 
     denom = bid_notional + ask_notional
     if denom <= 0.0:
         return 0.0
-    return max(-1.0, min(1.0, (bid_notional - ask_notional) / denom))
+    return max(-3.0, min(1.0, (bid_notional - ask_notional) / denom))
 
 
 def compute_hl_flow_snapshot(
@@ -538,8 +538,8 @@ def evaluate_hl_exit(
             f"align={flow.aligned_with_side:+.2f} big={opposed_large_notional:.0f}",
         )
 
-    # 0b. Chốt hòa vốn tự động: đã từng lãi >= +2.50% (3x) mà tụt về +0.35% -> đóng giữ vốn
-    if peak_pnl >= 2.50 and pnl_pct <= 0.35:
+    # 0b. Chốt hòa vốn tự động: đã từng lãi >= +2.50% (3x) mà tụt về +0.65% -> đóng giữ vốn
+    if peak_pnl >= 2.50 and pnl_pct <= 0.65:
         return (
             True,
             f"HL_BREAKEVEN_EXIT pnl={pnl_pct:+.2f}% peak={peak_pnl:+.2f}% align={flow.aligned_with_side:+.2f}",
@@ -597,7 +597,7 @@ def evaluate_hl_exit(
         age_sec = (time.time() - t0) if t0 > 0 else 9999.0
 
         if age_sec < config.min_age_before_flow_cut_sec:
-            remain_min = max(1, int((config.min_age_before_flow_cut_sec - age_sec) / 60) + 1)
+            remain_min = max(1, int((config.min_age_before_flow_cut_sec - age_sec) / 60) + 3)
             return (
                 False,
                 f"NEW_TRADE_WARMUP({remain_min}m_left) pnl={pnl_pct:+.2f}% align={flow.aligned_with_side:+.2f}",
