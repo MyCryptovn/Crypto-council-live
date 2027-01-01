@@ -546,32 +546,46 @@ def evaluate_hl_exit(
             f"HL_BREAKEVEN_EXIT pnl={pnl_pct:+.2f}% peak={peak_pnl:+.2f}% align={flow.aligned_with_side:+.2f}",
         )
 
-    # 0c. Khóa lãi cứng (Hard Trailing) không phụ thuộc Hawkes/15m: giữ tối thiểu 55% đỉnh lãi
-    if peak_pnl >= 4.50:
-        max_allow_giveback = max(2.20, peak_pnl * 0.45)
+    # 0c. Khóa lãi theo từng nấc đỉnh (không để lệnh lãi >= +1.80% biến thành lệnh lỗ)
+    if peak_pnl >= 4.00:
+        max_allow_giveback = max(1.50, peak_pnl * 0.40)
         if (giveback_pct >= max_allow_giveback and flow.aligned_with_side < 0.0) or (
-            giveback_pct >= peak_pnl * 0.55
+            giveback_pct >= peak_pnl * 0.50
         ):
             return (
                 True,
                 f"HL_HARD_TRAILING_EXIT pnl={pnl_pct:+.2f}% peak={peak_pnl:+.2f}% "
                 f"give={giveback_pct:.2f}% align={flow.aligned_with_side:+.2f} hk={flow.hawkes_counter:.2f}",
             )
-    elif peak_pnl >= 3.00 and pnl_pct <= 1.20 and flow.aligned_with_side <= -0.15:
-        return (
-            True,
-            f"HL_PROTECT_PROFIT_EXIT pnl={pnl_pct:+.2f}% peak={peak_pnl:+.2f}% align={flow.aligned_with_side:+.2f}",)
-            
-    # 1. Đang có lãi và bị giật ngược: nới biên chịu hồi theo ATR% 1m nếu chưa có cá voi / Hawkes ngược chiều
+    elif peak_pnl >= 2.60:
+        # Đã lãi >= +2.60% (vd +3.02%, +3.73%): giữ tối thiểu 52% đỉnh lãi khi dòng tiền quay đầu
+        protect_floor = round(peak_pnl * 0.52, 2)
+        if pnl_pct <= protect_floor and (flow.aligned_with_side <= -0.15 or mid_tf_broken or has_hawkes_surge):
+            return (
+                True,
+                f"HL_PROTECT_PROFIT_EXIT pnl={pnl_pct:+.2f}% peak={peak_pnl:+.2f}% "
+                f"floor={protect_floor:+.2f}% align={flow.aligned_with_side:+.2f}",
+            )
+    elif peak_pnl >= 1.80:
+        # Đã lãi >= +1.80% (như NEAR +2.26%): cấm tuyệt đối để tụt thành lệnh lỗ
+        if pnl_pct <= 0.35 or (
+            pnl_pct <= 0.70 and (flow.aligned_with_side <= -0.25 or mid_tf_broken or has_hawkes_surge)
+        ):
+            return (
+                True,
+                f"HL_BREAKEVEN_EXIT pnl={pnl_pct:+.2f}% peak={peak_pnl:+.2f}% align={flow.aligned_with_side:+.2f}",
+            )
+
+    # 1. Đang có lãi và bị giật ngược: hạ sàn xét giveback xuống +0.85% để bắt trọn kèo đỉnh +2.2%..+2.8%
     atr_pct_1m = _to_float(state.get("atr_pct_1m"))
-    base_giveback_thr = 2.00 if peak_pnl >= 5.00 else config.giveback_exit_pct
+    base_giveback_thr = 1.65 if peak_pnl >= 4.00 else config.giveback_exit_pct
     if has_big_counter_burst or has_hawkes_surge:
         dyn_giveback_thr = base_giveback_thr
     else:
-        dyn_giveback_thr = min(3.40, max(base_giveback_thr, atr_pct_1m * 2.35))
+        dyn_giveback_thr = min(2.60, max(base_giveback_thr, atr_pct_1m * 2.10))
 
     if (
-        pnl_pct >= config.min_pnl_giveback
+        pnl_pct >= min(config.min_pnl_giveback, 0.85)
         and giveback_pct >= dyn_giveback_thr
         and (mid_tf_broken or has_big_counter_burst)
         and (flow.aligned_with_side <= config.giveback_min_align or has_hawkes_surge)
@@ -581,7 +595,7 @@ def evaluate_hl_exit(
             f"HL_GIVEBACK_EXIT pnl={pnl_pct:+.2f}% give={giveback_pct:.2f}%(thr={dyn_giveback_thr:.2f}%) "
             f"align={flow.aligned_with_side:+.2f} hk={flow.hawkes_counter:.2f}({flow.hawkes_accel:+.2f}) big={opposed_large_notional:.0f}",
         )
-
+            
     # 2. Đang có lãi lớn (>= +4.5% ở 3x) -> Khóa lãi linh hoạt theo ATR% khi big=0, siết chặt ngay khi có cá voi ngược chiều
     dyn_lock_giveback = (
         config.lock_profit_giveback_pct
@@ -865,7 +879,7 @@ def hl_market_context(coin: str, cache: dict, now_ms: int, timeout: float = 6.0)
     # 3. Cache metaAndAssetCtx toàn cục 30s (giảm >85% tải API nặng)
     meta_entry = _GLOBAL_HL_CACHE.get("meta_entry")
     if not meta_entry or (now_s - meta_entry[0]) > 30.0:
-        data = post_hl_info({"type": "metaAndAssetCtx"}, timeout=timeout)
+        data = post_hl_info({"type": "metaAndAssetCtxs"}, timeout=timeout)
         names = [u.get("name") for u in data[0].get("universe", [])] if isinstance(data, list) and len(data) > 0 and isinstance(data[0], dict) else []
         ctxs = data[1] if isinstance(data, list) and len(data) > 1 and isinstance(data[1], list) else []
         if names and ctxs:
