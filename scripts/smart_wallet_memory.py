@@ -115,12 +115,59 @@ def evaluate_wallet_fills(fills: List[Dict[str, Any]]) -> Optional[Dict[str, Any
     }
 
 
+def evaluate_trap_wallet(fills: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """Nhận diện ví bot FOMO / ví thua lỗ triền miên (WR <= 36%, PF <= 0.72) để làm chỉ báo ngược."""
+    wins = 0
+    losses = 0
+    gross_profit = 0.0
+    gross_loss = 0.0
+
+    for f in fills[:600]:
+        try:
+            closed_pnl = float(f.get("closedPnl", 0.0))
+            fee = float(f.get("fee", 0.0))
+        except (TypeError, ValueError):
+            continue
+        if abs(closed_pnl) < 1e-6:
+            continue
+
+        net = closed_pnl - fee
+        if net > 0:
+            wins += 1
+            gross_profit += net
+        elif net < 0:
+            losses += 1
+            gross_loss += abs(net)
+
+    total_closed = wins + losses
+    if total_closed < 12:
+        return None
+
+    win_rate = wins / total_closed
+    net_pnl = gross_profit - gross_loss
+    profit_factor = gross_profit / max(gross_loss, 1.0)
+
+    if win_rate > 0.36 or profit_factor > 0.72 or net_pnl > -1500.0:
+        return None
+
+    trap_score = round(min(1.0, (0.42 - win_rate) * 2.5 + (0.85 - profit_factor) * 0.6), 3)
+    return {
+        "trap_score": trap_score,
+        "win_rate": round(win_rate * 100.0, 1),
+        "profit_factor": round(profit_factor, 2),
+        "net_pnl_usd": round(net_pnl, 1),
+        "closed_trades": total_closed,
+        "updated_at": int(time.time()),
+    }
+
+
 class SmartWalletMemory:
-    """Bộ nhớ dùng chung giữa hl-live và hl-watch để quét & lưu ví tỷ lệ thắng cao."""
+    """Bộ nhớ dùng chung giữa hl-live và hl-watch để quét & lưu ví thắng cao + ví bẫy FOMO."""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self.elite_wallets: Dict[str, Dict[str, Any]] = {}
+        self.trap_wallets: Dict[str, Dict[str, Any]] = {}
         self.checked_ts: Dict[str, float] = {}
         self._queue: List[str] = []
         self._last_disk_mtime: float = 0.0
@@ -136,6 +183,7 @@ class SmartWalletMemory:
                     raw = json.loads(MEMORY_DB_PATH.read_text(encoding="utf-8"))
                     if isinstance(raw, dict):
                         self.elite_wallets = raw.get("elite_wallets", raw)
+                        self.trap_wallets = raw.get("trap_wallets", {})
                         self._last_disk_mtime = mtime
         except Exception:
             pass
@@ -150,11 +198,21 @@ class SmartWalletMemory:
                     reverse=True,
                 )[:80]
             )
+            ranked_traps = dict(
+                sorted(
+                    self.trap_wallets.items(),
+                    key=lambda kv: float(kv[1].get("trap_score", 0.0)),
+                    reverse=True,
+                )[:80]
+            )
             self.elite_wallets = ranked
+            self.trap_wallets = ranked_traps
             payload = {
                 "updated_at": int(time.time()),
                 "count": len(ranked),
+                "trap_count": len(ranked_traps),
                 "elite_wallets": ranked,
+                "trap_wallets": ranked_traps,
             }
             tmp_path = MEMORY_DB_PATH.with_suffix(f".tmp.{os.getpid()}")
             tmp_path.write_text(
@@ -188,25 +246,42 @@ class SmartWalletMemory:
             try:
                 fills = _fetch_user_fills(addr)
                 profile = evaluate_wallet_fills(fills)
+                trap_profile = None if profile else evaluate_trap_wallet(fills)
                 with self._lock:
                     self._reload_if_newer()
+                    changed = False
                     if profile and profile["score"] >= 0.65:
                         self.elite_wallets[addr] = profile
-                        self._save_to_disk()
-                    elif addr in self.elite_wallets:
-                        del self.elite_wallets[addr]
+                        self.trap_wallets.pop(addr, None)
+                        changed = True
+                    elif trap_profile:
+                        self.trap_wallets[addr] = trap_profile
+                        self.elite_wallets.pop(addr, None)
+                        changed = True
+                    else:
+                        if addr in self.elite_wallets:
+                            del self.elite_wallets[addr]
+                            changed = True
+                        if addr in self.trap_wallets:
+                            del self.trap_wallets[addr]
+                            changed = True
+                    if changed:
                         self._save_to_disk()
             except Exception:
                 pass
-            # Giãn nhịp 4s/ví để luôn nằm trong ngưỡng an toàn API Hyperliquid
             time.sleep(4.0)
 
-    def inspect_wallets(
+    def inspect_with_traps(
         self,
         same_side_wallets: List[str],
         opp_side_wallets: List[str],
         tracker_wallets: Optional[Dict[str, float]] = None,
-    ) -> Tuple[List[Tuple[str, Dict[str, Any]]], List[Tuple[str, Dict[str, Any]]]]:
+    ) -> Tuple[
+        List[Tuple[str, Dict[str, Any]]],
+        List[Tuple[str, Dict[str, Any]]],
+        List[Tuple[str, Dict[str, Any]]],
+        List[Tuple[str, Dict[str, Any]]],
+    ]:
         candidates = list(set(same_side_wallets + opp_side_wallets))
         if tracker_wallets:
             candidates.extend(list(tracker_wallets.keys())[:25])
@@ -214,6 +289,8 @@ class SmartWalletMemory:
 
         elite_same: List[Tuple[str, Dict[str, Any]]] = []
         elite_opp: List[Tuple[str, Dict[str, Any]]] = []
+        trap_same: List[Tuple[str, Dict[str, Any]]] = []
+        trap_opp: List[Tuple[str, Dict[str, Any]]] = []
         with self._lock:
             self._reload_if_newer()
             if isinstance(tracker_wallets, dict):
@@ -225,13 +302,30 @@ class SmartWalletMemory:
             for addr in set(same_side_wallets):
                 if addr in self.elite_wallets:
                     elite_same.append((addr, self.elite_wallets[addr]))
+                elif addr in self.trap_wallets:
+                    trap_same.append((addr, self.trap_wallets[addr]))
             for addr in set(opp_side_wallets):
                 if addr in self.elite_wallets:
                     elite_opp.append((addr, self.elite_wallets[addr]))
+                elif addr in self.trap_wallets:
+                    trap_opp.append((addr, self.trap_wallets[addr]))
 
         elite_same.sort(key=lambda x: x[1].get("score", 0.0), reverse=True)
         elite_opp.sort(key=lambda x: x[1].get("score", 0.0), reverse=True)
-        return elite_same, elite_opp
+        trap_same.sort(key=lambda x: x[1].get("trap_score", 0.0), reverse=True)
+        trap_opp.sort(key=lambda x: x[1].get("trap_score", 0.0), reverse=True)
+        return elite_same, elite_opp, trap_same, trap_opp
+
+    def inspect_wallets(
+        self,
+        same_side_wallets: List[str],
+        opp_side_wallets: List[str],
+        tracker_wallets: Optional[Dict[str, float]] = None,
+    ) -> Tuple[List[Tuple[str, Dict[str, Any]]], List[Tuple[str, Dict[str, Any]]]]:
+        e_same, e_opp, _, _ = self.inspect_with_traps(
+            same_side_wallets, opp_side_wallets, tracker_wallets
+        )
+        return e_same, e_opp
 
 
 SMART_WALLET_MEM = SmartWalletMemory()
