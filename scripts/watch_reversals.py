@@ -63,25 +63,25 @@ class HLWatchConfig:
     hawkes_counter_exit_thr: float = 1.75      # cường độ xả ngược vượt 1.35x ngưỡng cá voi tránh nhiễu lệnh
     hawkes_lock_profit_thr: float = 1.65       # cường độ xả ngược khi đang có lãi tốt
 
-    # Luật thoát lệnh ưu tiên dòng tiền + Hawkes (đã hiệu chỉnh cho đòn bẩy 3x)
-    hard_sl_pnl_pct: float = -5.00             # cắt lỗ cứng -5.0% trên vốn 3x (= -2.0% giá gốc trên sàn)
-    min_pnl_giveback: float = 1.80             # lãi tối thiểu +1.8% (giá +0.6%) để xét giveback
-    giveback_exit_pct: float = 2.20            # mức trả lại từ đỉnh lãi (%) khi dòng tiền xấu
-    giveback_min_align: float = -0.30          # aligned_with_side <= -0.25 nghĩa là phe ngược đè rõ
+    # Luật thoát lệnh ưu tiên dòng tiền + Hawkes (hiệu chỉnh an toàn cho đòn bẩy 3x)
+    hard_sl_pnl_pct: float = -3.20             # cắt lỗ cứng -3.2% trên vốn 3x (= -1.07% giá sàn)
+    min_pnl_giveback: float = 1.40             # lãi tối thiểu +1.4% để xét chốt lời khi dòng tiền xấu
+    giveback_exit_pct: float = 1.35            # mức trả lại tối đa từ đỉnh lãi (%) khi dòng tiền xấu
+    giveback_min_align: float = -0.25          # phe ngược đè rõ
 
-    lock_profit_pnl_pct: float = 4.50          # vùng lãi tốt +4.5% (giá +1.5%) cần bảo vệ chặt
-    lock_profit_giveback_pct: float = 1.80
-    lock_profit_min_align: float = -0.30
+    lock_profit_pnl_pct: float = 2.80          # vùng lãi tốt từ +2.8% cần khóa chặt lợi nhuận
+    lock_profit_giveback_pct: float = 1.10
+    lock_profit_min_align: float = -0.25
 
-    mild_loss_floor_pct: float = -3.0         # vùng âm -3.0% (giá -1.5%) giám sát dòng tiền cắt sớm
-    mild_loss_cut_align: float = -0.55         # sổ lệnh + dòng tiền cùng đè ngược rõ
-    mild_loss_burst_align: float = -0.35       # có cá voi đánh ngược hoặc Hawkes bùng lên
-    min_age_before_flow_cut_sec: float = 480.0  # 8 phút đầu mở lệnh: tránh cắt non nhiễu mở nến
-    flow_cut_confirm_rounds: int = 4           # mặc định 4 vòng (~2 phút với chu kỳ 30s)
-    fast_cut_confirm_rounds: int = 4           # chỉ cần 4 vòng (~1 phút) nếu gãy 1m liên tiếp + Hawkes xấu + tụt OI
-    slow_bleed_pnl_pct: float = -3.00          # âm quá -3.0% (giá -1.05%) mà chưa từng có lãi -> cắt
-    stale_loser_age_sec: float = 4500.0        # mở quá 75 phút mà vẫn âm >= -2.2% và chưa từng có lãi -> cắt
-    stale_loser_pnl_pct: float = -2.20
+    mild_loss_floor_pct: float = -1.80         # vùng âm -1.8% giám sát dòng tiền cắt sớm
+    mild_loss_cut_align: float = -0.45         # sổ lệnh + dòng tiền cùng đè ngược rõ
+    mild_loss_burst_align: float = -0.30       # có cá voi đánh ngược hoặc Hawkes bùng lên
+    min_age_before_flow_cut_sec: float = 300.0 # 5 phút đầu mở lệnh (vẫn cho cắt khẩn cấp nếu lệnh chết hẳn)
+    flow_cut_confirm_rounds: int = 3           # 3 vòng xác nhận (~15-30s)
+    fast_cut_confirm_rounds: int = 2           # 2 vòng xác nhận nhanh nếu gãy 1m + Hawkes ngược
+    slow_bleed_pnl_pct: float = -1.85          # âm quá -1.85% mà dòng tiền/khung gãy -> cắt ngay
+    stale_loser_age_sec: float = 3600.0        # mở quá 60 phút mà vẫn âm <= -1.50% -> cắt
+    stale_loser_pnl_pct: float = -1.50
 
     
     @classmethod
@@ -608,22 +608,35 @@ def evaluate_hl_exit(
         t0 = _to_float((pos_ref or {}).get("t0"))
         age_sec = (time.time() - t0) if t0 > 0 else 9999.0
 
+        # Cắt khẩn cấp ngay cả trong 5 phút đầu nếu lệnh chết hẳn (chưa từng xanh > +0.25%) và đang bị xả/bơm ngược
+        if (
+            age_sec >= 90.0
+            and peak_pnl <= 0.25
+            and pnl_pct <= -1.65
+            and (flow.aligned_with_side <= -0.20 or flow.hawkes_counter >= 1.40 or htf_live_broken)
+        ):
+            return (
+                True,
+                f"HL_DEAD_BLEED_CUT(early) pnl={pnl_pct:+.2f}% peak={peak_pnl:+.2f}% "
+                f"align={flow.aligned_with_side:+.2f} hk={flow.hawkes_counter:.2f}",
+            )
+
         if age_sec < config.min_age_before_flow_cut_sec:
-            remain_min = max(1, int((config.min_age_before_flow_cut_sec - age_sec) / 60) + 3)
+            remain_min = max(1, int((config.min_age_before_flow_cut_sec - age_sec) / 60) + 1)
             return (
                 False,
                 f"NEW_TRADE_WARMUP({remain_min}m_left) pnl={pnl_pct:+.2f}% align={flow.aligned_with_side:+.2f}",
             )
 
-        # 3a. Chống cưa chân bàn & lệnh chết lâm sàng (peak <= +0.35%): cắt sớm trước khi chạm Hard SL -5.0%
-        if peak_pnl <= 0.35:
-            if pnl_pct <= -2.65 and (htf_live_broken or mid_tf_broken):
+        # 3a. Chống cưa chân bàn & lệnh chết lâm sàng (peak <= +0.80%): cắt sớm quanh -1.65%..-2.10%
+        if peak_pnl <= 0.80:
+            if pnl_pct <= -1.65 and (htf_live_broken or mid_tf_broken or flow.aligned_with_side <= -0.20):
                 return (
                     True,
                     f"HL_DEAD_BLEED_CUT pnl={pnl_pct:+.2f}% peak={peak_pnl:+.2f}% "
                     f"align={flow.aligned_with_side:+.2f} hk={flow.hawkes_counter:.2f}",
                 )
-            if pnl_pct <= -3.50 and flow.aligned_with_side <= 0.05:
+            if pnl_pct <= -2.10 and flow.aligned_with_side <= 0.05:
                 return (
                     True,
                     f"HL_UNSUPPORTED_BLEED_CUT pnl={pnl_pct:+.2f}% peak={peak_pnl:+.2f}% "
@@ -631,7 +644,7 @@ def evaluate_hl_exit(
                 )
         elif (
             pnl_pct <= config.slow_bleed_pnl_pct
-            and (htf_live_broken or (mid_tf_broken and minor_flip))
+            and (htf_live_broken or mid_tf_broken or flow.aligned_with_side <= -0.20)
         ):
             return (
                 True,
@@ -639,7 +652,7 @@ def evaluate_hl_exit(
                 f"align={flow.aligned_with_side:+.2f} hk={flow.hawkes_counter:.2f}",
             )
 
-        # 3b. Cắt lệnh lì quá giờ: giữ > 90 phút (5400s) mà chưa từng có lãi và vẫn âm <= -2.10%
+        # 3b. Cắt lệnh lì quá giờ: giữ > 60 phút mà vẫn âm <= -1.50%
         if (
             t0 > 0
             and age_sec >= config.stale_loser_age_sec
@@ -651,7 +664,6 @@ def evaluate_hl_exit(
                 True,
                 f"HL_STALE_LOSER_CUT age={mins_open}m pnl={pnl_pct:+.2f}% peak={peak_pnl:+.2f}% "
                 f"align={flow.aligned_with_side:+.2f}",
-            )
 
         # 3c. Trần thời gian tối đa: giữ quá 2 tiếng mà vẫn âm <= -1.50% -> đóng dứt khoát
         if t0 > 0 and age_sec >= 7200.0 and pnl_pct <= -1.50:
@@ -796,37 +808,101 @@ def hl_candle_summary(coin: str, interval: str, minutes: int, now_ms: int) -> di
     }
 
 
+_GLOBAL_HL_CACHE: dict[str, Any] = {}
+
+
+def _read_live_bar_from_sqlite(hl_coin: str, max_age_sec: int = 12) -> dict[str, float]:
+    """Đọc giá close_px, OI, funding mới nhất từ SQLite flow_3s của hl-live (0 REST request)."""
+    import sqlite3
+
+    db_candidates = [
+        os.getenv("HL_FLOW_DB", "").strip(),
+        "/root/bot/brain_memory/hl_gatekeeper.db",
+        "/root/bot_data/hl_gatekeeper.db",
+        "/root/bot/hl_gatekeeper.db",
+    ]
+    now_s = int(time.time())
+    for db_p in db_candidates:
+        if not db_p or not os.path.exists(db_p):
+            continue
+        try:
+            with sqlite3.connect(f"file:{db_p}?mode=ro", uri=True, timeout=1.5) as conn:
+                row = conn.execute(
+                    "SELECT ts_sec, close_px, oi_coins, funding FROM flow_3s WHERE coin = ? ORDER BY ts_sec DESC LIMIT 1",
+                    (hl_coin,),
+                ).fetchone()
+                if row and (now_s - int(row[0])) <= max_age_sec and float(row[1]) > 0:
+                    return {
+                        "mark": float(row[1]),
+                        "oi_units": float(row[2] or 0.0),
+                        "funding": float(row[3] or 0.0),
+                    }
+        except Exception:
+            continue
+    return {}
+
+
 def hl_market_context(coin: str, cache: dict, now_ms: int, timeout: float = 6.0) -> dict:
-    """Mark, OI (USD), funding, volume 24h + nến 1m/15m/1h/4h. Cache theo vòng."""
-    if "mids" not in cache:
-        mids = post_hl_info({"type": "allMids"}, timeout=timeout)
-        cache["mids"] = mids if isinstance(mids, dict) else {}
-    if "meta" not in cache:
-        data = post_hl_info({"type": "metaAndAssetCtxs"}, timeout=timeout)
+    """Ưu tiên giá live từ SQLite flow_3s + cache toàn cục theo TTL để triệt tiêu lỗi 429."""
+    now_s = time.time()
+    hl_coin = normalize_hl_coin(coin)
+
+    # 1. Đọc trực tiếp giá live 3s từ hl-live (không tốn request API)
+    live_sql = _read_live_bar_from_sqlite(hl_coin, max_age_sec=12)
+    mark = _to_float(live_sql.get("mark"))
+
+    # 2. Chỉ gọi allMids dự phòng khi SQLite trễ > 12s, cache chung 8s
+    if mark <= 0:
+        mids_entry = _GLOBAL_HL_CACHE.get("mids_entry")
+        if not mids_entry or (now_s - mids_entry[0]) > 8.0:
+            mids = post_hl_info({"type": "allMids"}, timeout=timeout)
+            if isinstance(mids, dict) and mids:
+                mids_entry = (now_s, mids)
+                _GLOBAL_HL_CACHE["mids_entry"] = mids_entry
+        mids_dict = mids_entry[1] if mids_entry else {}
+        mark = _to_float(mids_dict.get(hl_coin))
+
+    # 3. Cache metaAndAssetCtx toàn cục 30s (giảm >85% tải API nặng)
+    meta_entry = _GLOBAL_HL_CACHE.get("meta_entry")
+    if not meta_entry or (now_s - meta_entry[0]) > 30.0:
+        data = post_hl_info({"type": "metaAndAssetCtx"}, timeout=timeout)
         names = [u.get("name") for u in data[0].get("universe", [])] if isinstance(data, list) and len(data) > 0 and isinstance(data[0], dict) else []
         ctxs = data[1] if isinstance(data, list) and len(data) > 1 and isinstance(data[1], list) else []
-        cache["meta"] = {n: c for n, c in zip(names, ctxs) if n and isinstance(c, dict)}
+        if names and ctxs:
+            meta_entry = (now_s, {n: c for n, c in zip(names, ctxs) if n and isinstance(c, dict)})
+            _GLOBAL_HL_CACHE["meta_entry"] = meta_entry
+    meta_dict = meta_entry[1] if meta_entry else {}
 
-    hl_coin = normalize_hl_coin(coin)
-    ctx = cache["meta"].get(hl_coin, {})
-    mark = _to_float(cache["mids"].get(hl_coin)) or _to_float(ctx.get("markPx"))
-    oi_units = _to_float(ctx.get("openInterest"))
+    ctx = meta_dict.get(hl_coin, {})
+    if mark <= 0:
+        mark = _to_float(ctx.get("markPx"))
+    oi_units = _to_float(live_sql.get("oi_units")) or _to_float(ctx.get("openInterest"))
+    funding_val = _to_float(live_sql.get("funding")) or _to_float(ctx.get("funding"))
 
-    key = f"candles:{hl_coin}"
-    if key not in cache:
-        cache[key] = {
-            "1m": hl_candle_summary(hl_coin, "1m", 180, now_ms),
-            "15m": hl_candle_summary(hl_coin, "15m", 60 * 15 * 5, now_ms),
-            "1h": hl_candle_summary(hl_coin, "1h", 60 * 24 * 10, now_ms),
-            "4h": hl_candle_summary(hl_coin, "4h", 60 * 240 * 5, now_ms),
-        }
+    # 4. Cache nến theo đúng chu kỳ khung (1m=15s, 15m=45s, 1h=120s, 4h=300s)
+    tf_box: dict[str, Any] = {}
+    tf_specs = (
+        ("1m", 180, 15.0),
+        ("15m", 60 * 15 * 5, 45.0),
+        ("1h", 60 * 24 * 10, 120.0),
+        ("4h", 60 * 240 * 5, 300.0),
+    )
+    for tf_name, lookback_min, ttl_sec in tf_specs:
+        c_key = f"candle:{hl_coin}:{tf_name}"
+        c_entry = _GLOBAL_HL_CACHE.get(c_key)
+        if not c_entry or (now_s - c_entry[0]) > ttl_sec:
+            res = hl_candle_summary(hl_coin, tf_name, lookback_min, now_ms)
+            if isinstance(res, dict) and res.get("valid"):
+                c_entry = (now_s, res)
+                _GLOBAL_HL_CACHE[c_key] = c_entry
+        tf_box[tf_name] = c_entry[1] if c_entry else {"valid": False}
 
     return {
         "mark": mark if mark > 0 else None,
         "oi_usd": oi_units * mark if mark > 0 else None,
-        "funding": _to_float(ctx.get("funding")),
+        "funding": funding_val,
         "vol24h_usd": _to_float(ctx.get("dayNtlVlm")),
-        "tf": cache[key],
+        "tf": tf_box,
     }
 
 
