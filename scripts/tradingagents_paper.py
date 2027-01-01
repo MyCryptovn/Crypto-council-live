@@ -1254,7 +1254,7 @@ def _extract_live_microstructure(alt_sym: str, norm: str, rich_context: dict) ->
     metrics: dict[str, float] = {
         "smart_wallets": 0.0,
         "whale_net": 0.0,
-        "whale_thr": 15000.0,
+        "whale_thr": 5000.0 if is_small_alt(alt_sym) else 15000.0,
         "z_30s": 0.0,
         "cvd_15s": 0.0,
         "cvd_30s": 0.0,
@@ -1352,11 +1352,35 @@ def _apply_python_council_guards(
         smart_or_whale_sell = m["smart_wallets"] >= 1 or (m["whale_net"] <= -whale_floor and (m["obi"] <= 0.15 or m["oi_chg"] <= -0.015 or m["oi_chg"] >= 0.015))
         has_trap_flip_proof = active_sell_flow and smart_or_whale_sell
 
-    # 4. Chỉ khóa ngược sóng 15m/1h nếu KHÔNG có bằng chứng bẫy/Botpro/Whale lật kèo
-    if not veto_reason and not has_trap_flip_proof:
+    # 4. Đối chiếu Smart Wallet / Ví Bẫy + khóa ngược sóng 15m/1h
+    atg = rich_context.get("anti_trap_gate") if isinstance(rich_context, dict) and isinstance(rich_context.get("anti_trap_gate"), dict) else {}
+    elite_long = int(atg.get("elite_smart_wallets_long") or 0)
+    elite_short = int(atg.get("elite_smart_wallets_short") or 0)
+    trap_long = int(atg.get("trap_fomo_wallets_long") or 0)
+    trap_short = int(atg.get("trap_fomo_wallets_short") or 0)
+
+    # Chặn cứng bẫy FOMO nếu không có Smart Wallet đi cùng (kể cả khi has_trap_flip_proof bật)
+    if not veto_reason:
+        if is_buy and trap_long >= 2 and elite_long == 0:
+            veto_reason = f"Bẫy FOMO LONG ({trap_long} ví thua lỗ lao vào, elite_long=0)"
+        elif is_sell and trap_short >= 2 and elite_short == 0:
+            veto_reason = f"Bẫy bán tháo SHORT ({trap_short} ví thua lỗ xả đuổi, elite_short=0)"
+
+    # Chỉ cho phép has_trap_flip_proof mở khóa ngược sóng khi có ít nhất 1 ví Smart Wallet thật xác nhận
+    real_flip_unlocked = bool(
+        has_trap_flip_proof
+        and ((is_buy and elite_long >= 1 and trap_long < 2) or (is_sell and elite_short >= 1 and trap_short < 2))
+    )
+
+    if not veto_reason and not real_flip_unlocked:
         rsi_1h: float | None = None
-        trend_1h: str | None = None
-        trend_15m: str | None = None
+        trend_1h: str | None = str(atg.get("tf_1h")).upper() if atg.get("tf_1h") else None
+        trend_15m: str | None = str(atg.get("tf_15m")).upper() if atg.get("tf_15m") else None
+        if atg.get("rsi_1h") is not None:
+            try:
+                rsi_1h = float(atg["rsi_1h"])
+            except Exception:
+                pass
 
         row = SCAN_ROWS.get(alt_sym) or SCAN_ROWS.get(norm) or {}
         feats = row.get("features") if isinstance(row, dict) else {}
@@ -1364,14 +1388,14 @@ def _apply_python_council_guards(
         if isinstance(tf, dict):
             tf1h = tf.get("1h") if isinstance(tf.get("1h"), dict) else {}
             tf15m = tf.get("15m") if isinstance(tf.get("15m"), dict) else {}
-            if tf1h.get("rsi") is not None:
+            if rsi_1h is None and tf1h.get("rsi") is not None:
                 try:
                     rsi_1h = float(tf1h["rsi"])
                 except Exception:
                     pass
-            if tf1h.get("trend"):
+            if not trend_1h and tf1h.get("trend"):
                 trend_1h = str(tf1h["trend"]).upper()
-            if tf15m.get("trend"):
+            if not trend_15m and tf15m.get("trend"):
                 trend_15m = str(tf15m["trend"]).upper()
 
         ctx_blob = _json.dumps(rich_context, ensure_ascii=False) if isinstance(rich_context, dict) else str(rich_context)
@@ -1380,33 +1404,31 @@ def _apply_python_council_guards(
             if m_rsi:
                 rsi_1h = float(m_rsi.group(1))
         if not trend_1h:
-            m_1h = _re.search(r'1H=(UP|DOWN|FLAT)', ctx_blob)
+            m_1h = _re.search(r'(?:1H=|"tf_1h"\s*:\s*")(UP|DOWN|FLAT|SIDEWAYS)', ctx_blob)
             if m_1h:
                 trend_1h = m_1h.group(1)
         if not trend_15m:
-            m_15m = _re.search(r'15M=(UP|DOWN|FLAT)', ctx_blob)
+            m_15m = _re.search(r'(?:15M=|"tf_15m"\s*:\s*")(UP|DOWN|FLAT|SIDEWAYS)', ctx_blob)
             if m_15m:
                 trend_15m = m_15m.group(1)
 
         if is_buy:
-            if rsi_1h is not None and rsi_1h >= 76.0:
-                veto_reason = f"Đuổi đỉnh RSI 1h={rsi_1h:.1f} >= 76 mà thiếu dấu hiệu bẫy/Botpro bứt phá"
-            elif trend_1h == "DOWN" and trend_15m == "DOWN":
-                veto_reason = "Bắt đáy ngược sóng 15m+1h DOWN mà chưa có xác nhận Botpro/Whale lật kèo"
+            if rsi_1h is not None and rsi_1h >= 75.0 and elite_long == 0:
+                veto_reason = f"Đuổi đỉnh RSI 1h={rsi_1h:.1f} >= 75 mà thiếu Smart Wallet bứt phá"
+            elif trend_1h == "DOWN" and trend_15m != "UP" and elite_long == 0:
+                veto_reason = f"Bắt đáy ngược sóng 1h=DOWN (15m={trend_15m or '?'}) khi chưa có Smart Wallet gom"
         elif is_sell:
-            if rsi_1h is not None and rsi_1h <= 25.0:
-                veto_reason = f"Bán đuổi đáy RSI 1h={rsi_1h:.1f} <= 25 mà thiếu dấu hiệu xả tháo/Botpro"
-            elif trend_1h == "UP" and trend_15m == "UP":
-                veto_reason = "Chặn đầu tàu ngược sóng 15m+1h UP mà chưa có xác nhận Botpro/Whale lật kèo"
-            elif trend_1h == "UP" and rsi_1h is not None and rsi_1h >= 70.0 and trend_15m != "DOWN":
-                veto_reason = f"SELL ngược 1H UP (RSI 1h={rsi_1h:.1f}) thiếu cụm cá voi/Botpro xác nhận đỉnh"
+            if rsi_1h is not None and rsi_1h <= 26.0 and elite_short == 0:
+                veto_reason = f"Bán đuổi đáy RSI 1h={rsi_1h:.1f} <= 26 mà thiếu Smart Wallet xả tháo"
+            elif trend_1h == "UP" and trend_15m != "DOWN" and elite_short == 0:
+                veto_reason = f"Chặn đầu tàu ngược sóng 1h=UP (15m={trend_15m or '?'}) khi chưa có Smart Wallet xả"
 
     if veto_reason:
         print(f"-> DOWNGRADE TO HOLD ({veto_reason})")
         updated_rsn = f"{reason_txt}\n[PYTHON_VETO]: {veto_reason}".strip()
         return "HOLD", updated_rsn
 
-    tag = " [TRAP_FLIP_UNLOCKED]" if has_trap_flip_proof else ""
+    tag = " [TRAP_FLIP_UNLOCKED]" if real_flip_unlocked else ""
     return decision, f"{reason_txt}{tag}".strip()
 
 
@@ -1702,75 +1724,33 @@ def main() -> int:
                         signal_price=signal.price,
                     )
 
-                    # Nếu phát hiện bẫy cá voi đảo chiều (FLIP_SHORT / FLIP_LONG) khi chưa có vị thế mở
-                    if False and not passed and not is_open and veto_reason.startswith(("FLIP_SHORT", "FLIP_LONG")):
-                        flipped_decision = "SELL" if veto_reason.startswith("FLIP_SHORT") else "BUY"
-                        intended_side = "SHORT" if flipped_decision == "SELL" else "LONG"
-                        item.decision = flipped_decision
-                        conf = round(max(conf * 0.9, 0.72), 2)
-                        if symbol in SCAN_ROWS and "scores" in SCAN_ROWS[symbol]:
-                            SCAN_ROWS[symbol]["scores"]["direction"] = intended_side
-                        REASONS[ticker] = f"{REASONS.get(ticker, '')} | [{veto_reason}]".strip()
-                        print(f"{rank:02d} {symbol:12} -> FLIP TO {item.decision} ({veto_reason})")
-                        passed = True
-
                     if not passed:
                         print(f"{rank:02d} {symbol:12} -> DOWNGRADE TO HOLD ({veto_reason})")
                         item.decision = "HOLD"
                         conf = 0.0
                         REASONS[ticker] = f"{REASONS.get(ticker, '')} | [{veto_reason}]".strip()
                     else:
-                        is_flipped = veto_reason.startswith(("FLIP_SHORT", "FLIP_LONG"))
-                        flip_anchor_px = mark_px
-                        ok_1m, confirmed_px, note_1m = confirm_3m_price_action(symbol, item.decision, mark_px, gatekeeper=gatekeeper)
+                        ok_1m, confirmed_px, note_1m = confirm_3m_price_action(
+                            symbol, item.decision, mark_px, gatekeeper=gatekeeper
+                        )
                         if not ok_1m:
                             print(f"{rank:02d} {symbol:12} -> DOWNGRADE TO HOLD ({note_1m})")
                             item.decision = "HOLD"
                             conf = 0.0
                             REASONS[ticker] = f"{REASONS.get(ticker, '')} | [1M_GATE: {note_1m}]".strip()
                         else:
-                            # Chốt chặn 15s cuối bằng Gate 2 Hawkes sau khi qua nến 1m
+                            # Chốt chặn 15s cuối nến cũ + 5s đầu nến 1m mới so với giá Hội đồng duyệt (mark_px)
                             passed_final, final_veto = gatekeeper.verify_before_execution(
                                 coin_hl,
                                 intended_side,
                                 signal_whale_net=signal.whale_net_usd,
-                                signal_price=signal.price,
+                                signal_price=mark_px if mark_px > 0 else signal.price,
                             )
-
-                            # Cho phép lật kèo ở nhịp kiểm tra cuối nếu cá voi úp bô ngay sau khi đóng nến 1m
-                            if False and not passed_final and not is_open and final_veto.startswith(("FLIP_SHORT", "FLIP_LONG")):
-                                flipped_decision = "SELL" if final_veto.startswith("FLIP_SHORT") else "BUY"
-                                new_side = "SHORT" if flipped_decision == "SELL" else "LONG"
-                                confirm_fn = globals().get("confirm_1m_price_action")
-                                if callable(confirm_fn):
-                                    ok_1m_flip, confirmed_px_flip, note_1m_flip = confirm_fn(
-                                        symbol, flipped_decision, confirmed_px, gatekeeper=gatekeeper, wait_sec=20
-                                    )
-                                else:
-                                    ok_1m_flip, confirmed_px_flip, note_1m_flip = confirm_3m_price_action(
-                                        symbol, flipped_decision, confirmed_px, gatekeeper=gatekeeper
-                                    )
-                                if ok_1m_flip:
-                                    flip_anchor_px = confirmed_px
-                                    intended_side = new_side
-                                    item.decision = flipped_decision
-                                    confirmed_px = confirmed_px_flip
-                                    note_1m = note_1m_flip
-                                    conf = round(max(conf * 0.9, 0.72), 2)
-                                    is_flipped = True
-
-                                    if symbol in SCAN_ROWS and "scores" in SCAN_ROWS[symbol]:
-                                        SCAN_ROWS[symbol]["scores"]["direction"] = intended_side
-                                    REASONS[ticker] = f"{REASONS.get(ticker, '')} | [{final_veto}]".strip()
-                                    print(f"{rank:02d} {symbol:12} -> FLIP TO {item.decision} ({final_veto})")
-                                    passed_final = True
-
-                            ref_drift_px = flip_anchor_px if is_flipped else signal.price
-                            max_drift = 0.010 if is_flipped else 0.008
+                            ref_drift_px = mark_px if mark_px > 0 else signal.price
+                            max_drift = 0.008
                             price_drift_pct = (
                                 abs(confirmed_px - ref_drift_px) / ref_drift_px if ref_drift_px > 0 else 0.0
                             )
-
                             if not passed_final:
                                 print(f"{rank:02d} {symbol:12} -> DOWNGRADE TO HOLD ({final_veto})")
                                 item.decision = "HOLD"
