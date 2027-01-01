@@ -357,6 +357,197 @@ def _pull_live_flowgate(coin: str) -> dict:
     return snap
 
 
+def _build_trade_memory_summary(coin_only: str) -> dict:
+    """Tổng hợp lịch sử thắng/thua từ trade_memory.json để Hội đồng tự rút kinh nghiệm trước khi vào lệnh."""
+    mem_data = _sync_trade_memory()
+    closed = mem_data.get("closed_trades") or []
+    if not closed:
+        return {"total_closed": 0, "note": "Chưa có dữ liệu lịch sử đóng lệnh."}
+
+    now_ts = time.time()
+    recent_15 = closed[-15:]
+    wins_15 = sum(1 for t in recent_15 if float(t.get("pnl_pct") or 0.0) > 0)
+    losses_15 = sum(1 for t in recent_15 if float(t.get("pnl_pct") or 0.0) < 0)
+    net_pnl_15 = round(sum(float(t.get("pnl_pct") or 0.0) for t in recent_15), 2)
+
+    # Đếm chuỗi thua liên tiếp gần nhất & lý do cắt lỗ phổ biến
+    loss_streak = 0
+    for t in reversed(recent_15):
+        if float(t.get("pnl_pct") or 0.0) < 0:
+            loss_streak += 1
+        else:
+            break
+
+    reason_counts: dict[str, int] = {}
+    for t in recent_15:
+        if float(t.get("pnl_pct") or 0.0) < 0:
+            rsn = str(t.get("reason") or "UNKNOWN")
+            reason_counts[rsn] = reason_counts.get(rsn, 0) + 1
+
+    # Thống kê riêng đồng coin đang xét
+    coin_trades = [
+        t for t in closed
+        if str(t.get("symbol") or t.get("pair") or "").upper().replace("/USD", "") == coin_only
+    ]
+    coin_recent = coin_trades[-5:]
+    coin_wins = sum(1 for t in coin_trades if float(t.get("pnl_pct") or 0.0) > 0)
+    coin_losses = sum(1 for t in coin_trades if float(t.get("pnl_pct") or 0.0) < 0)
+    coin_net = round(sum(float(t.get("pnl_pct") or 0.0) for t in coin_trades), 2)
+
+    avoid_repeat_side = None
+    coin_last_list = []
+    for t in coin_recent:
+        act = str(t.get("action") or "").upper()
+        pnl = round(float(t.get("pnl_pct") or 0.0), 2)
+        rsn = str(t.get("reason") or "")
+        t_ts = float(t.get("closed_ts") or 0.0)
+        mins_ago = int((now_ts - t_ts) / 60) if t_ts > 0 else 9999
+        coin_last_list.append({
+            "side": act,
+            "pnl_pct": pnl,
+            "reason": rsn,
+            "mins_ago": mins_ago,
+        })
+        # Nếu mã này vừa cắt lỗ (<= -1.8%) trong vòng 4 tiếng gần đây -> cảnh báo lặp lại cùng chiều
+        if pnl <= -1.80 and mins_ago <= 240 and act in {"BUY", "SELL"}:
+            avoid_repeat_side = act
+
+    lessons = []
+    if loss_streak >= 3:
+        lessons.append(f"CẢNH BÁO CHUỖI THUA: Đang thua {loss_streak} lệnh liên tiếp -> siết chặt chọn lọc, chỉ vào kèo có dòng tiền cá voi đồng thuận đa khung.")
+    if reason_counts.get("HL_SLOW_BLEED_CUT", 0) + reason_counts.get("HL_STALE_LOSER_CUT", 0) >= 2:
+        lessons.append("BÀI HỌC CƯA CHÂN BÀN: Nhiều lệnh gần đây bị dính SLOW_BLEED/STALE_LOSER do thiếu xung lực tiếp diễn -> tránh vào khi volume_ratio yếu hoặc đi ngang.")
+    if avoid_repeat_side:
+        lessons.append(f"VẾT XE ĐỔ TRÊN {coin_only}: Mã này vừa thua chiều {avoid_repeat_side} trong 4h qua -> không lặp lại {avoid_repeat_side} nếu chưa đảo chiều cấu trúc rõ rệt.")
+
+    return {
+        "total_closed": len(closed),
+        "global_last_15": {
+            "wins": wins_15,
+            "losses": losses_15,
+            "win_rate_pct": round((wins_15 / len(recent_15)) * 100.0, 1),
+            "net_pnl_pct": net_pnl_15,
+            "loss_streak": loss_streak,
+            "loss_reasons": reason_counts,
+        },
+        "coin_history": {
+            "coin": coin_only,
+            "total": len(coin_trades),
+            "wins": coin_wins,
+            "losses": coin_losses,
+            "net_pnl_pct": coin_net,
+            "avoid_repeat_side": avoid_repeat_side,
+            "last_trades": coin_last_list,
+        },
+        "lessons": lessons,
+    }
+
+
+def _analyze_n1_vs_n_candles(coin_only: str) -> dict:
+    """So sánh nến 1m vừa đóng (N-1) với nến 1m đang chạy (N) để phát hiện râu từ chối & bẫy phá vỡ giả."""
+    now_ts = time.time()
+    cur_m = (int(now_ts) // 60) * 60
+    prev_m = cur_m - 60
+    elapsed_n = max(1.0, now_ts - cur_m)
+
+    n1 = None
+    n0 = None
+
+    gk = ACTIVE_GATEKEEPER
+    if gk is not None and hasattr(gk, "bars"):
+        try:
+            with gk._lock:
+                hist_bars = list(gk.bars.get(coin_only, []))
+                cur_bar = gk.current_bar.get(coin_only)
+                all_bars = hist_bars + ([cur_bar] if cur_bar is not None else [])
+            b_n1 = [b for b in all_bars if prev_m <= b.ts_sec < cur_m]
+            b_n0 = [b for b in all_bars if b.ts_sec >= cur_m]
+            if len(b_n1) >= 3 and len(b_n0) >= 1:
+                n1 = {
+                    "o": b_n1[0].open_px,
+                    "c": b_n1[-1].close_px,
+                    "h": max(b.high_px for b in b_n1 if b.high_px > 0),
+                    "l": min(b.low_px for b in b_n1 if b.low_px < float("inf")),
+                    "vol": sum(b.total_vol_usd for b in b_n1),
+                    "cvd": sum(b.delta_usd for b in b_n1),
+                }
+                n0 = {
+                    "o": b_n0[0].open_px,
+                    "c": b_n0[-1].close_px,
+                    "h": max(b.high_px for b in b_n0 if b.high_px > 0),
+                    "l": min(b.low_px for b in b_n0 if b.low_px < float("inf")),
+                    "vol": sum(b.total_vol_usd for b in b_n0),
+                    "cvd": sum(b.delta_usd for b in b_n0),
+                }
+        except Exception:
+            n1 = n0 = None
+
+    if n1 is None or n0 is None:
+        try:
+            rows = hyper_post({
+                "type": "candleSnapshot",
+                "req": {
+                    "coin": coin_only,
+                    "interval": "1m",
+                    "startTime": int((now_ts - 240) * 1000),
+                    "endTime": int(now_ts * 1000),
+                },
+            })
+            if isinstance(rows, list) and len(rows) >= 2:
+                rows.sort(key=lambda r: float(r.get("t") or 0))
+                r1, r0 = rows[-2], rows[-1]
+                n1 = {
+                    "o": float(r1["o"]), "c": float(r1["c"]),
+                    "h": float(r1["h"]), "l": float(r1["l"]),
+                    "vol": float(r1.get("v") or 0) * float(r1["c"]), "cvd": 0.0,
+                }
+                n0 = {
+                    "o": float(r0["o"]), "c": float(r0["c"]),
+                    "h": float(r0["h"]), "l": float(r0["l"]),
+                    "vol": float(r0.get("v") or 0) * float(r0["c"]), "cvd": 0.0,
+                }
+        except Exception:
+            return {"valid": False}
+
+    if not n1 or not n0 or n1["o"] <= 0 or n0["o"] <= 0:
+        return {"valid": False}
+
+    rng_n1 = max(1e-12, n1["h"] - n1["l"])
+    upper_wick_n1 = max(0.0, n1["h"] - max(n1["o"], n1["c"])) / rng_n1
+    lower_wick_n1 = max(0.0, min(n1["o"], n1["c"]) - n1["l"]) / rng_n1
+    mid_body_n1 = (n1["o"] + n1["c"]) / 2.0
+
+    n1_bull = n1["c"] > n1["o"]
+    n1_bear = n1["c"] < n1["o"]
+
+    # Bẫy tăng giá (bull trap): N-1 rút râu trên >= 55% HOẶC N-1 xanh nhưng nến N thủng 50% thân N-1 kèm CVD âm
+    upper_wick_trap = upper_wick_n1 >= 0.55
+    bull_breakout_failed = n1_bull and (n0["c"] < mid_body_n1) and (n0["cvd"] <= 0.0)
+
+    # Bẫy giảm giá (bear trap): N-1 rút râu dưới >= 55% HOẶC N-1 đỏ nhưng nến N bật vượt 50% thân N-1 kèm CVD dương
+    lower_wick_trap = lower_wick_n1 >= 0.55
+    bear_breakdown_failed = n1_bear and (n0["c"] > mid_body_n1) and (n0["cvd"] >= 0.0)
+
+    vol_pace_ratio = round(((n0["vol"] / elapsed_n) / (n1["vol"] / 60.0)), 2) if n1["vol"] > 0 else 1.0
+
+    return {
+        "valid": True,
+        "elapsed_n_sec": round(elapsed_n, 1),
+        "n1_dir": "UP" if n1_bull else ("DOWN" if n1_bear else "FLAT"),
+        "n1_chg_pct": round(((n1["c"] - n1["o"]) / n1["o"]) * 100.0, 3),
+        "n0_chg_pct": round(((n0["c"] - n0["o"]) / n0["o"]) * 100.0, 3),
+        "upper_wick_n1_pct": round(upper_wick_n1 * 100.0, 1),
+        "lower_wick_n1_pct": round(lower_wick_n1 * 100.0, 1),
+        "cvd_n1_usd": round(n1["cvd"], 0),
+        "cvd_n0_usd": round(n0["cvd"], 0),
+        "vol_pace_n0_vs_n1": vol_pace_ratio,
+        "upper_wick_trap": upper_wick_trap,
+        "lower_wick_trap": lower_wick_trap,
+        "bull_breakout_failed": bull_breakout_failed,
+        "bear_breakdown_failed": bear_breakdown_failed,
+    }
+
+
 def run_tradingagents(ticker: str, trade_date: str) -> str:
     """Run crypto-native multi-agent council over Hyperliquid market context."""
     from scripts.crypto_council import run_crypto_council
@@ -382,6 +573,13 @@ def run_tradingagents(ticker: str, trade_date: str) -> str:
             "note": "Số liệu 15s cuối nến & 5s đầu nến mới gửi kèm để Hội đồng xét đồng thời trước khi chốt lệnh.",
         }
 
+    # Nối trí nhớ lịch sử giao dịch & cấu trúc nến N-1 vs N cho Hội đồng
+    mem_summary = _build_trade_memory_summary(coin_only)
+    candle_n1_n = _analyze_n1_vs_n_candles(coin_only)
+    if isinstance(context, dict):
+        context["trade_memory_insights"] = mem_summary
+        context["candle_n1_vs_n"] = candle_n1_n
+
     res = run_crypto_council(
         symbol=alt_sym,
         trade_date=trade_date,
@@ -390,7 +588,7 @@ def run_tradingagents(ticker: str, trade_date: str) -> str:
     decision = str(res.get("decision", "HOLD")).strip().upper()
     verdict = str(res.get("judge_verdict", ""))
 
-    # Chốt chặn cứng chống bắt đỉnh/đáy ngược sóng khi 15m và 1h vẫn đồng thuận
+    # Chốt chặn cứng: chống bắt đỉnh/đáy ngược sóng 15m/1h + bẫy nến N-1 vs N + lặp chiều vừa SL
     try:
         def _norm_dir(val: object) -> str | None:
             s = str(val or "").strip().upper()
@@ -429,12 +627,30 @@ def run_tradingagents(ticker: str, trade_date: str) -> str:
                     rsi1h = float(m_rsi.group(1))
 
         veto_msg = ""
+        avoid_side = ((mem_summary.get("coin_history") or {}).get("avoid_repeat_side")) if isinstance(mem_summary, dict) else None
+
         if decision in {"SELL", "UNDERWEIGHT"} and t1h == "UP" and t15m == "UP" and (rsi1h is None or rsi1h < 74.0):
             rsi_txt = f"{rsi1h:.1f}" if rsi1h is not None else "?"
             veto_msg = f"[Chốt chặn 15m/1h]: VETO SELL ngược sóng (15m=UP, 1h=UP, RSI1h={rsi_txt} < 74)"
         elif decision in {"BUY", "OVERWEIGHT"} and t1h == "DOWN" and t15m == "DOWN" and (rsi1h is None or rsi1h > 26.0):
             rsi_txt = f"{rsi1h:.1f}" if rsi1h is not None else "?"
             veto_msg = f"[Chốt chặn 15m/1h]: VETO BUY ngược sóng (15m=DOWN, 1h=DOWN, RSI1h={rsi_txt} > 26)"
+        elif decision in {"BUY", "OVERWEIGHT"} and avoid_side == "BUY":
+            veto_msg = f"[Chốt chặn Trí nhớ]: VETO lặp lại BUY trên {coin_only} (vừa cắt lỗ chiều BUY trong 4h gần đây)"
+        elif decision in {"SELL", "UNDERWEIGHT"} and avoid_side == "SELL":
+            veto_msg = f"[Chốt chặn Trí nhớ]: VETO lặp lại SELL trên {coin_only} (vừa cắt lỗ chiều SELL trong 4h gần đây)"
+        elif decision in {"BUY", "OVERWEIGHT"} and isinstance(candle_n1_n, dict) and candle_n1_n.get("valid"):
+            if candle_n1_n.get("upper_wick_trap") or candle_n1_n.get("bull_breakout_failed"):
+                veto_msg = (
+                    f"[Bộ lọc nến N-1/N]: VETO BUY bẫy đỉnh (râu trên N-1={candle_n1_n.get('upper_wick_n1_pct')}%, "
+                    f"CVD_N={candle_n1_n.get('cvd_n0_usd'):+,.0f}$)"
+                )
+        elif decision in {"SELL", "UNDERWEIGHT"} and isinstance(candle_n1_n, dict) and candle_n1_n.get("valid"):
+            if candle_n1_n.get("lower_wick_trap") or candle_n1_n.get("bear_breakdown_failed"):
+                veto_msg = (
+                    f"[Bộ lọc nến N-1/N]: VETO SELL bẫy đáy (râu dưới N-1={candle_n1_n.get('lower_wick_n1_pct')}%, "
+                    f"CVD_N={candle_n1_n.get('cvd_n0_usd'):+,.0f}$)"
+                )
 
         if veto_msg:
             decision = "HOLD"
@@ -445,6 +661,7 @@ def run_tradingagents(ticker: str, trade_date: str) -> str:
     REASONS[ticker] = verdict[:1500]
     print(f"REASON {ticker}: {REASONS[ticker][:600]}")
     return decision
+
 
 def is_small_alt(symbol: str) -> bool:
     """Nhận diện altcoin nhỏ dựa trên volume 24h từ scanner."""
