@@ -894,7 +894,7 @@ class HyperliquidFlowGatekeeper:
                     if b.delta_usd >= whale_thr:
                         whale_bar_hits += 1
 
-                        tracker_dict = getattr(getattr(self, "tracker", None), "smart_wallets", None)
+            tracker_dict = getattr(getattr(self, "tracker", None), "smart_wallets", None)
             elite_same, elite_opp, trap_same, trap_opp = SMART_WALLET_MEM.inspect_with_traps(
                 list(same_wallets_set), list(opp_wallets_set), tracker_dict
             )
