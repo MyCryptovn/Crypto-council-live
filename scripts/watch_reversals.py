@@ -663,7 +663,7 @@ def evaluate_hl_exit(
             return (
                 True,
                 f"HL_STALE_LOSER_CUT age={mins_open}m pnl={pnl_pct:+.2f}% peak={peak_pnl:+.2f}% "
-                f"align={flow.aligned_with_side:+.2f}",
+                f"align={flow.aligned_with_side:+.2f}")
 
         # 3c. Trần thời gian tối đa: giữ quá 2 tiếng mà vẫn âm <= -1.50% -> đóng dứt khoát
         if t0 > 0 and age_sec >= 7200.0 and pnl_pct <= -1.50:
