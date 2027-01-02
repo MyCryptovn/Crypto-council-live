@@ -929,36 +929,43 @@ def confirm_1m_price_action(
             # 4. Đánh giá tổng hợp tại 5s đầu của cây nến 1m kế tiếp
             if elapsed >= target_duration:
                 eval_sec = int(now_eval)
-                # Đúng 5-6s đầu nến 1m kế tiếp (2 thanh 3s) & đúng 15s chốt (5 thanh 3s khớp Gate 2)
-                close_5s_bars = [b for b in all_bars if b.ts_sec >= (eval_sec - 6)]
-                recent_15s_bars = [b for b in all_bars if b.ts_sec >= (eval_sec - 18)]
+                new_candle_start = ((eval_sec + 2) // 60) * 60
 
-                vol_5s = sum(b.total_vol_usd for b in close_5s_bars)
-                vol_15s = sum(b.total_vol_usd for b in recent_15s_bars)
+                # Tách bạch rành mạch: 15s cuối nến 1m cũ vs 5s đầu nến 1m mới
+                last_15s_old_bars = [
+                    b for b in all_bars if (new_candle_start - 15) <= b.ts_sec < new_candle_start
+                ]
+                open_5s_new_bars = [b for b in all_bars if b.ts_sec >= new_candle_start]
+                if not open_5s_new_bars:
+                    open_5s_new_bars = [b for b in all_bars if b.ts_sec >= (eval_sec - 5)]
 
-                # Thanh khoản 15s/5s đã được Gate 1 & Hội đồng xét trước; hậu kiểm chỉ chặn xả/bơm rút râu ngược chiều tại giây khớp lệnh
-                cvd_close_5s = sum(b.delta_usd for b in close_5s_bars)
-                px_5s_ago = close_5s_bars[0].open_px if close_5s_bars else live_px
+                vol_15s = sum(b.total_vol_usd for b in last_15s_old_bars)
+                cvd_15s_old = sum(b.delta_usd for b in last_15s_old_bars)
+                vol_5s = sum(b.total_vol_usd for b in open_5s_new_bars)
+                cvd_close_5s = sum(b.delta_usd for b in open_5s_new_bars)
+
+                px_5s_ago = open_5s_new_bars[0].open_px if open_5s_new_bars else live_px
                 px_close_move_pct = ((live_px - px_5s_ago) / px_5s_ago * 100.0) if px_5s_ago > 0 else 0.0
 
+                # Chặn xả/bơm rút râu ngược chiều ngay 5s đầu nến mới
                 if is_long and (
-                    cvd_close_5s < -(whale_thr * 0.55)
-                    or px_close_move_pct < -0.22
+                    cvd_close_5s < -(whale_thr * 0.45)
+                    or px_close_move_pct < -0.20
                 ):
                     return (
                         False,
                         live_px,
-                        f"REJECT_1M_CLOSE_PUMP: Xả 5s đầu nến 1m (CVD5s=${cvd_close_5s:+,.0f}, ΔPx5s={px_close_move_pct:+.2f}%)",
-                )
+                        f"REJECT_1M_OPEN_DUMP: Xả 5s đầu nến 1m (CVD5s=${cvd_close_5s:+,.0f}, ΔPx5s={px_close_move_pct:+.2f}%)",
+                    )
 
                 if not is_long and (
-                    cvd_close_5s > (whale_thr * 0.55)
-                    or px_close_move_pct > 0.22
+                    cvd_close_5s > (whale_thr * 0.45)
+                    or px_close_move_pct > 0.20
                 ):
                     return (
                         False,
                         live_px,
-                        f"REJECT_1M_CLOSE_PUMP: Bơm rút râu 5s đầu nến 1m (CVD5s=${cvd_close_5s:+,.0f}, ΔPx5s={px_close_move_pct:+.2f}%)",
+                        f"REJECT_1M_OPEN_PUMP: Bơm rút râu 5s đầu nến 1m (CVD5s=${cvd_close_5s:+,.0f}, ΔPx5s={px_close_move_pct:+.2f}%)",
                     )
 
                 # Tính tốc độ thanh khoản nền theo trung vị 15 phút trước đó (5 thanh 3s = 15s)
@@ -971,17 +978,32 @@ def confirm_1m_price_action(
                 live_rate = vol_live / max(1.0, elapsed)
                 vol_mult = (live_rate / median_rate) if median_rate > 1e-6 else 1.0
 
+                # Kiểm tra đồng thời 15s cuối nến cũ + 5s đầu nến mới không bị mất thanh khoản
+                min_open_5s_vol = max(400.0, median_rate * 2.0)
+                open_5s_active = vol_5s >= min_open_5s_vol
+                old_15s_ok = (cvd_15s_old >= -(whale_thr * 0.35)) if is_long else (cvd_15s_old <= (whale_thr * 0.35))
+
                 price_ok = (live_px >= ref_px * 0.9985) if is_long else (live_px <= ref_px * 1.0015)
                 flow_ok = (cvd_live >= -(whale_thr * 0.25)) if is_long else (cvd_live <= (whale_thr * 0.25))
                 obi_ok = (live_obi >= -0.35) if is_long else (live_obi <= 0.35)
                 strong_follow = (drift_pct >= 0.15 and flow_ok) if is_long else (drift_pct <= -0.15 and flow_ok)
 
-                if (price_ok and flow_ok and obi_ok and (vol_mult >= 0.45 or hk_dom >= 0.65)) or strong_follow:
+                if open_5s_active and old_15s_ok and (
+                    (price_ok and flow_ok and obi_ok and (vol_mult >= 0.45 or hk_dom >= 0.65))
+                    or strong_follow
+                ):
                     return (
                         True,
                         live_px,
-                        f"CONFIRMED_1M_CLOSE(px={drift_pct:+.2f}%, Vol5s=${vol_5s:,.0f}, Vol15s=${vol_15s:,.0f}, vol={vol_mult:.2f}x, Hk={hk_dom:.2f})",
+                        f"CONFIRMED_1M_CLOSE(px={drift_pct:+.2f}%, Vol15s=${vol_15s:,.0f}, Vol5s=${vol_5s:,.0f}, CVD5s=${cvd_close_5s:+,.0f}, vol={vol_mult:.2f}x)",
                     )
+
+                # Đóng dứt điểm đúng giây thứ 5 của nến mới nếu không đạt chuẩn (không lặp lố sang giây 10-25)
+                return (
+                    False,
+                    live_px,
+                    f"REJECT_1M_CLOSE_WEAK(px={drift_pct:+.2f}%, Vol15s=${vol_15s:,.0f}, Vol5s=${vol_5s:,.0f}, CVD5s=${cvd_close_5s:+,.0f})",
+                )
 
 
 def confirm_3m_price_action(
