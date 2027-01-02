@@ -1717,6 +1717,8 @@ def main() -> int:
                     conf = 0.0
                 elif intended_side != signal.direction and not is_open:
                     print(f"{rank:02d} {symbol:12} -> DOWNGRADE TO HOLD (Hội đồng {item.decision} ngược sóng cá voi {signal.direction})")
+                    item.decision = "HOLD"
+                    conf = 0.0
                 else:
                     passed, veto_reason = gatekeeper.verify_before_execution(
                         coin_hl,
@@ -1748,7 +1750,7 @@ def main() -> int:
                                 signal_price=mark_px if mark_px > 0 else signal.price,
                             )
                             ref_drift_px = mark_px if mark_px > 0 else signal.price
-                            max_drift = 0.008
+                            max_drift = 0.003
                             price_drift_pct = (
                                 abs(confirmed_px - ref_drift_px) / ref_drift_px if ref_drift_px > 0 else 0.0
                             )
