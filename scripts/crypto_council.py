@@ -314,7 +314,7 @@ def run_crypto_council(
 ) -> dict[str, Any]:
     """
     Hội đồng thuần Gemini cho Hyperliquid Perps (tối ưu 1 lượt gọi ở chế độ FAST_COUNCIL):
-    - Phân tích trực tiếp dữ liệu đa khung + Taker Flow + Whale + OI và chốt BUY / SELL / HOLD trong -5s~8s.
+    - Phân tích trực tiếp dữ liệu đa khung + Taker Flow + Whale + OI và chốt BUY / SELL / HOLD trong -5s~10s.
     """
     if isinstance(market_context, Mapping):
         ctx_text = json.dumps(dict(market_context), ensure_ascii=False, separators=(",", ":"))
@@ -333,7 +333,7 @@ def run_crypto_council(
         "1. Cấu trúc đa khung & Lật kèo bắt bẫy thanh khoản (Yếu tố A):\n"
         "- Chế độ Thuận xu hướng: Ưu tiên khi 15m/1h đồng thuận, OI tăng kèm dòng tiền chủ động.\n"
         "- Chế độ Đánh huyệt / Lật kèo (Trap Reversal): Được phép đánh ngược khung 1h hoặc vào lệnh tại vùng RSI 1h cực đoan (>= 76 hoặc <= 26) KHI VÀ CHỈ KHI có bằng chứng bẫy thanh khoản / ví thông minh đảo chiều: `smart_wallets >= 1`, HOẶC dòng tiền cá voi `whale` bùng nổ ngược chiều kèm `CVD 15s/30s` đảo dấu, sổ lệnh `OBI` hấp thụ hoặc `oi_chg < 0` (quét thanh lý). Nếu thiếu dòng tiền cá voi xác nhận, cấm chặn đầu tàu ngược sóng 15m/1h.\n"
-        "- Chế độ Đảo chiều đỉnh/đáy kiệt sức (Counter-Trend Reversal): CHỈ ĐƯỢC PHÉP vào lệnh ngược khung 1h khi hội tụ ĐỦ cả 3 điều kiện: (a) xu hướng cũ đã kéo dài vào vùng kiệt sức thực sự (RSI 1h >= 75 để SHORT đỉnh, hoặc RSI 1h <= 26 để LONG đáy); (b) khung 15m đã xác nhận gãy cấu trúc/hết đà (TUYỆT ĐỐI CẤM bắt đỉnh/đáy sớm chỉ vì 1 nhịp xả/bơm đơn lẻ trên khung 1m/1s trong khi cả 15m và 1h vẫn đang đồng thuận xu hướng cũ); VÀ (c) dòng tiền cá voi (`z_30s`, `CVD`, `taker_buy`) đảo chiều mạnh xác nhận kết thúc sóng.\n"
+        "- Chế độ Đảo chiều đỉnh/đáy kiệt sức (Counter-Trend Reversal): CHỈ ĐƯỢC PHÉP vào lệnh ngược khung 1h khi hội tụ ĐỦ cả 3 điều kiện: (a) xu hướng cũ đã kéo dài vào vùng kiệt sức thực sự (RSI 1h >= 75 để SHORT đỉnh, hoặc RSI 1h <= 26 để LONG đáy); (b) khung 15m đã xác nhận gãy cấu trúc/hết đà (TUYỆT ĐỐI CẤM bắt đỉnh/đáy sớm chỉ vì 1 nhịp xả/bơm đơn lẻ trên khung 1m/3s trong khi cả 15m và 1h vẫn đang đồng thuận xu hướng cũ); VÀ (c) dòng tiền cá voi (`z_30s`, `CVD`, `taker_buy`) đảo chiều mạnh xác nhận kết thúc sóng.\n"
         "2. Sổ lệnh L2 & Kháng cự/Hỗ trợ (Yếu tố B):\n"
         "- Dùng `orderbook_imbalance` làm tín hiệu tham khảo bổ trợ (ưu tiên LONG khi >= -0.05, SHORT khi <= +0.05), nhưng không tự ý bỏ kèo đẹp nếu tường kê lệnh mỏng hoặc đang bị dòng tiền chủ động ăn xuyên qua.\n"
         "3. Khối lượng & Thanh khoản (Yếu tố C):\n"
