@@ -1431,14 +1431,14 @@ class HyperliquidFlowGatekeeper:
             if len(history) < min_required:
                 return
 
-            bars_slice = list(history)[-3600:]  # Lấy tối đa 3h (3,600 nến 3s) để tránh giữ lock lâu
+            bars_slice = list(history)[-1000:]  # Lấy tối đa 3h (1000 nến 3s) để tránh giữ lock lâu
             recent_30s = bars_slice[-10:]
             recent_15s = recent_30s[-5:]
 
-            # DOWNTIME GAP GUARD: 10 nến 3s chuẩn dài 27s (cho phép trễ tối đa 32s)
+            # DOWNTIME GAP GUARD: 10 nến 3s chuẩn dài 30s (cho phép trễ tối đa 33s)
             if recent_30s[0].ts_sec < self.boot_ts:
                 return
-            if (recent_30s[-1].ts_sec - recent_30s[0].ts_sec) > 32:
+            if (recent_30s[-1].ts_sec - recent_30s[0].ts_sec) > 33:
                 return
 
             deltas_3s = np.array([b.delta_usd for b in bars_slice], dtype=np.float64)
@@ -1461,8 +1461,8 @@ class HyperliquidFlowGatekeeper:
 
         has_full_baseline = len(deltas_3s) >= MIN_HISTORY_SEC
         if has_full_baseline:
-            # Dùng cửa sổ 20 phút gần nhất (400 nến 3s) & giới hạn biên độ nhiễu để Z30s không bị xẹp sau cú sập lớn
-            deltas_local = deltas_3s[-400:]
+            # Dùng cửa sổ 15 phút gần nhất (400 nến 3s) & giới hạn biên độ nhiễu để Z30s không bị xẹp sau cú sập lớn
+            deltas_local = deltas_3s[-300:]
             rolling_30s = np.convolve(deltas_local, np.ones(10), mode="valid")
             mean_30s = float(np.mean(rolling_30s))
             raw_std = float(np.std(rolling_30s))
@@ -1521,7 +1521,7 @@ class HyperliquidFlowGatekeeper:
         # Kiểm tra hấp thụ trên đúng khung 15s (không mâu thuẫn với px_pct của window 30s)
         px_15s_start = recent_15s[0].open_px
         px_pct_15s = ((px_now - px_15s_start) / px_15s_start) * 100.0 if px_15s_start > 0 else 0.0
-        abs_vol_limit = max(50_000.0, whale_thr * 4.0)
+        abs_vol_limit = max(20_000.0, whale_thr * 4.0)
         is_absorbed = (vol_15s > abs_vol_limit) and (abs(px_pct_15s) < 0.06)
 
         min_whale_net = whale_thr * (1.0 if not has_full_baseline else 1.2)
@@ -1553,7 +1553,7 @@ class HyperliquidFlowGatekeeper:
 
         # Khóa vĩ mô 1H + 15M: cấm đuổi đỉnh sóng/giãn biên 15m & cấm bắt dao rơi
         block_top_long = wave["valid"] and (
-            (wave["range_24h_pct"] >= 80.0 and wave["range_4h_pct"] >= 82.0)
+            (wave["range_24h_pct"] >= 76.0 and wave["range_4h_pct"] >= 80.0)
             or wave.get("wave_state") == "OVEREXTENDED_TOP"
             or wave.get("rsi_15m", 50.0) >= 76.0
             or wave.get("dist_ema21_15m_pct", 0.0) >= 2.2
@@ -1586,8 +1586,8 @@ class HyperliquidFlowGatekeeper:
         early_bottom_long = (
             wave["valid"]
             and wave.get("wave_state") == "EARLY_REVERSAL_UP"
-            and 0.0 <= wave.get("dist_ema21_15m_pct", 0.0) <= 1.25
-            and oi_pct > 0.002
+            and -0.65 <= wave.get("dist_ema21_15m_pct", 0.0) <= 0.85
+            and oi_pct > -0.08
             and cvd_15s > 0
             and obi_now >= -0.15
         )
@@ -1608,8 +1608,8 @@ class HyperliquidFlowGatekeeper:
         early_top_short = (
             wave["valid"]
             and wave.get("wave_state") == "EARLY_REVERSAL_DOWN"
-            and -1.25 <= wave.get("dist_ema21_15m_pct", 0.0) <= 0.0
-            and oi_pct > 0.002
+            and -0.85 <= wave.get("dist_ema21_15m_pct", 0.0) <= 0.65
+            and oi_pct > -0.08
             and cvd_15s < 0
             and obi_now <= 0.15
         )
@@ -1620,7 +1620,7 @@ class HyperliquidFlowGatekeeper:
         smart_grind_long = (
             len(smart_buyers_30s) >= 1
             and len(smart_buyers_30s) > len(trap_buyers_30s)
-            and z_30s >= 1.35
+            and z_30s >= 2.1
             and cvd_30s >= grind_flow_min
             and cvd_15s > 0
             and h_buy >= 0.75
@@ -1630,7 +1630,7 @@ class HyperliquidFlowGatekeeper:
         smart_grind_short = (
             len(smart_sellers_30s) >= 1
             and len(smart_sellers_30s) > len(trap_sellers_30s)
-            and z_30s <= -1.35
+            and z_30s <= -2.1
             and cvd_30s <= -grind_flow_min
             and cvd_15s < 0
             and h_sell >= 0.75
@@ -1664,7 +1664,7 @@ class HyperliquidFlowGatekeeper:
                 else ("SMART_MONEY_FAST_15S" if use_fast_long else ("SMART_MONEY_GRIND_30S" if smart_grind_long else "WHALE_CLUSTER_30S"))
             )
             hk_bonus = min(0.06, max(0.0, accel_buy * 0.03))
-            conf = min(0.95, 0.65 + (0.15 if smart_buyers_30s else 0.0) + min(0.15, (z_30s - 1.35) * 0.04) + hk_bonus)
+            conf = min(0.95, 0.65 + (0.15 if smart_buyers_30s else 0.0) + min(0.15, max(0.0, (z_30s - 2.1) * 0.04)) + hk_bonus)
             signal = FlowSignal(
                 coin=coin,
                 direction="LONG",
@@ -1707,7 +1707,7 @@ class HyperliquidFlowGatekeeper:
                 else ("SMART_MONEY_FAST_15S" if use_fast_short else ("SMART_MONEY_GRIND_30S" if smart_grind_short else "WHALE_CLUSTER_30S"))
             )
             hk_bonus = min(0.06, max(0.0, accel_sell * 0.03))
-            conf = min(0.95, 0.65 + (0.15 if smart_sellers_30s else 0.0) + min(0.15, (abs(z_30s) - 1.35) * 0.04) + hk_bonus)
+            conf = min(0.95, 0.65 + (0.15 if smart_sellers_30s else 0.0) + min(0.15, max(0.0, (abs(z_30s) - 2.1) * 0.04)) + hk_bonus)
             signal = FlowSignal(
                 coin=coin,
                 direction="SHORT",
