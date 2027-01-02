@@ -1559,11 +1559,12 @@ class HyperliquidFlowGatekeeper:
             or wave.get("dist_ema21_15m_pct", 0.0) >= 2.2
         )
         block_knife_long = wave["valid"] and (
-            (wave["trend_1h"] == "DOWN" and wave["rsi_1h"] <= 30.0 and oi_pct <= 0.015 and wave.get("trend_15m") != "UP")
+            (wave["trend_1h"] == "DOWN" and wave["rsi_1h"] <= 46.0 and wave.get("wave_state") != "EARLY_REVERSAL_UP")
             or (wave.get("wave_state") == "FALLING_KNIFE" and wave.get("trend_15m") != "UP")
         )
         block_early_short = wave["valid"] and (
-            (wave["trend_1h"] == "UP" and wave["range_4h_pct"] >= 70.0 and px_pct > -0.35 and wave.get("trend_15m") != "DOWN")
+            (wave["trend_1h"] == "UP" and wave["rsi_1h"] >= 54.0 and wave.get("wave_state") != "EARLY_REVERSAL_DOWN")
+            or (wave["trend_1h"] == "UP" and wave["range_4h_pct"] >= 70.0 and px_pct > -0.35 and wave.get("trend_15m") != "DOWN")
             or wave.get("wave_state") == "FALLING_KNIFE"
             or wave.get("rsi_15m", 50.0) <= 24.0
             or wave.get("dist_ema21_15m_pct", 0.0) <= -2.2
