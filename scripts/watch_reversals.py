@@ -539,8 +539,8 @@ def evaluate_hl_exit(
             f"align={flow.aligned_with_side:+.2f} big={opposed_large_notional:.0f}",
         )
 
-    # 0b. Chốt hòa vốn tự động: đã từng lãi >= +2.50% (3x) mà tụt về +0.65% -> đóng giữ vốn
-    if peak_pnl >= 2.50 and pnl_pct <= 0.65:
+    # 0b. Chốt hòa vốn tự động: đã từng lãi >= +2.50% (3x) mà tụt về +0.35% -> đóng giữ vốn
+    if peak_pnl >= 2.50 and pnl_pct <= 0.35:
         return (
             True,
             f"HL_BREAKEVEN_EXIT pnl={pnl_pct:+.2f}% peak={peak_pnl:+.2f}% align={flow.aligned_with_side:+.2f}",
@@ -622,19 +622,6 @@ def evaluate_hl_exit(
         t0 = _to_float((pos_ref or {}).get("t0"))
         age_sec = (time.time() - t0) if t0 > 0 else 9999.0
 
-        # Cắt khẩn cấp ngay cả trong 5 phút đầu nếu lệnh chết hẳn (chưa từng xanh > +0.25%) và đang bị xả/bơm ngược
-        if (
-            age_sec >= 90.0
-            and peak_pnl <= 0.25
-            and pnl_pct <= -1.65
-            and (flow.aligned_with_side <= -0.20 or flow.hawkes_counter >= 1.40 or htf_live_broken)
-        ):
-            return (
-                True,
-                f"HL_DEAD_BLEED_CUT(early) pnl={pnl_pct:+.2f}% peak={peak_pnl:+.2f}% "
-                f"align={flow.aligned_with_side:+.2f} hk={flow.hawkes_counter:.2f}",
-            )
-
         if age_sec < config.min_age_before_flow_cut_sec:
             remain_min = max(1, int((config.min_age_before_flow_cut_sec - age_sec) / 60) + 1)
             return (
@@ -642,21 +629,7 @@ def evaluate_hl_exit(
                 f"NEW_TRADE_WARMUP({remain_min}m_left) pnl={pnl_pct:+.2f}% align={flow.aligned_with_side:+.2f}",
             )
 
-        # 3a. Chống cưa chân bàn & lệnh chết lâm sàng (peak <= +0.80%): cắt sớm quanh -1.65%..-2.10%
-        if peak_pnl <= 0.80:
-            if pnl_pct <= -1.65 and (htf_live_broken or mid_tf_broken or flow.aligned_with_side <= -0.20):
-                return (
-                    True,
-                    f"HL_DEAD_BLEED_CUT pnl={pnl_pct:+.2f}% peak={peak_pnl:+.2f}% "
-                    f"align={flow.aligned_with_side:+.2f} hk={flow.hawkes_counter:.2f}",
-                )
-            if pnl_pct <= -2.10 and flow.aligned_with_side <= 0.05:
-                return (
-                    True,
-                    f"HL_UNSUPPORTED_BLEED_CUT pnl={pnl_pct:+.2f}% peak={peak_pnl:+.2f}% "
-                    f"align={flow.aligned_with_side:+.2f} n_tr={flow.trade_count}",
-                )
-        elif (
+        if (
             pnl_pct <= config.slow_bleed_pnl_pct
             and (htf_live_broken or mid_tf_broken or flow.aligned_with_side <= -0.20)
         ):
