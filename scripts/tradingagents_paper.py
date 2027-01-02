@@ -1132,8 +1132,8 @@ def _build_rich_council_context(ticker: str, alt_sym: str) -> dict:
             if t_sym == symbol_clean and t_pnl < 0 and (now_ts - t_ts) < 7200:
                 mins_left = int((7200 - (now_ts - t_ts)) / 60)
                 memory_block_reason = f"COOLDOWN_2H: {symbol_clean} vừa cắt lỗ ({t_pnl:.2f}%), khóa thêm {mins_left} phút."
-        if daily_pnl_pct <= -10.0:
-            memory_block_reason = f"DAILY_LOSS_HALT: Lỗ trong ngày đã chạm {daily_pnl_pct:.2f}% <= -10.0%."
+        if daily_pnl_pct <= -20.0:
+            memory_block_reason = f"DAILY_LOSS_HALT: Lỗ trong ngày đã chạm {daily_pnl_pct:.2f}% <= -20.0%."
     except Exception:
         pass
 
