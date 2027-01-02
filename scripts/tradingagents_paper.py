@@ -1132,8 +1132,8 @@ def _build_rich_council_context(ticker: str, alt_sym: str) -> dict:
             if t_sym == symbol_clean and t_pnl < 0 and (now_ts - t_ts) < 7200:
                 mins_left = int((7200 - (now_ts - t_ts)) / 60)
                 memory_block_reason = f"COOLDOWN_2H: {symbol_clean} vừa cắt lỗ ({t_pnl:.2f}%), khóa thêm {mins_left} phút."
-        if daily_pnl_pct <= -20.0:
-            memory_block_reason = f"DAILY_LOSS_HALT: Lỗ trong ngày đã chạm {daily_pnl_pct:.2f}% <= -20.0%."
+        if daily_pnl_pct <= -30.0:
+            memory_block_reason = f"DAILY_LOSS_HALT: Lỗ trong ngày đã chạm {daily_pnl_pct:.2f}% <= -30.0%."
     except Exception:
         pass
 
@@ -1436,13 +1436,13 @@ def _apply_python_council_guards(
                 trend_15m = m_15m.group(1)
 
         if is_buy:
-            if rsi_1h is not None and rsi_1h >= 75.0 and elite_long == 0:
-                veto_reason = f"Đuổi đỉnh RSI 1h={rsi_1h:.1f} >= 75 mà thiếu Smart Wallet bứt phá"
+            if rsi_1h is not None and rsi_1h >= 56.0 and elite_long == 0:
+                veto_reason = f"Đuổi đỉnh RSI 1h={rsi_1h:.1f} >= 56 mà thiếu Smart Wallet bứt phá"
             elif trend_1h == "DOWN" and trend_15m != "UP" and elite_long == 0:
                 veto_reason = f"Bắt đáy ngược sóng 1h=DOWN (15m={trend_15m or '?'}) khi chưa có Smart Wallet gom"
         elif is_sell:
-            if rsi_1h is not None and rsi_1h <= 26.0 and elite_short == 0:
-                veto_reason = f"Bán đuổi đáy RSI 1h={rsi_1h:.1f} <= 26 mà thiếu Smart Wallet xả tháo"
+            if rsi_1h is not None and rsi_1h <= 44.0 and elite_short == 0:
+                veto_reason = f"Bán đuổi đáy RSI 1h={rsi_1h:.1f} <= 44 mà thiếu Smart Wallet xả tháo"
             elif trend_1h == "UP" and trend_15m != "DOWN" and elite_short == 0:
                 veto_reason = f"Chặn đầu tàu ngược sóng 1h=UP (15m={trend_15m or '?'}) khi chưa có Smart Wallet xả"
 
@@ -1551,7 +1551,7 @@ def main() -> int:
     radar.start()
 
     MAX_OPEN_POSITIONS = 5
-    COOLDOWN_PER_COIN_SEC = 180  # Không phân tích lại cùng 1 mã khi thanh khoản yếu trong 3 phút
+    COOLDOWN_PER_COIN_SEC = 3000  # Không phân tích lại cùng 1 mã khi thanh khoản yếu trong 5 phút
     last_council_ts: dict[str, float] = {}
     decisions: list[Decision] = []
 
